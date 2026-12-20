@@ -49,7 +49,7 @@ services:
       start_period: 20s
 
   cloudflared:
-    # Existing Cloudflare tunnel. Run with: docker compose --profile tunnel up -d cloudflared
+    # Permanent named Cloudflare tunnel. Run with: docker compose --profile tunnel up -d cloudflared
     # Set REGARDLESS_TUNNEL_TOKEN in .env and point the tunnel hostname to http://127.0.0.1:3000.
     profiles: ["tunnel"]
     image: cloudflare/cloudflared:latest
@@ -58,6 +58,18 @@ services:
     environment:
       TUNNEL_TOKEN: ${REGARDLESS_TUNNEL_TOKEN:-}
     command: ["tunnel", "--no-autoupdate", "run"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  cloudflared-quick:
+    # Temporary free tunnel for testing. Run: npm run tunnel:quick
+    # Cloudflare gives a random trycloudflare.com URL that changes on restart.
+    profiles: ["quick"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    network_mode: host
+    command: ["tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:${PORT:-3000}"]
     depends_on:
       app:
         condition: service_healthy

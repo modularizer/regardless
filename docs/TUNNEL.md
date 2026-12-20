@@ -2,7 +2,21 @@
 
 Any operator can host Regardless with Docker Compose and their own Cloudflare tunnel. The static client stays on GitHub Pages and connects to that host.
 
-## Host setup (repeat for each host)
+## Quick tunnel option (temporary)
+
+For a fast test without a Cloudflare account, keep the app running and use:
+
+```sh
+npm run tunnel:quick -- --open
+```
+
+This starts the `quick` Docker profile, reads the random `trycloudflare.com` URL, saves OTP and sync settings, and prints the connection link and QR codes. The URL changes when the tunnel restarts, so do not use it for a permanent host. Remove that container before starting the named tunnel:
+
+```sh
+docker compose --profile quick down
+```
+
+## Permanent named tunnel setup (repeat for each host)
 
 1. In the Cloudflare dashboard, copy an existing tunnel token and choose its public hostname. Route the hostname to `http://127.0.0.1:3000`.
 2. In the checkout, add the token to `.env` as `REGARDLESS_TUNNEL_TOKEN=...` (or use `--token-file`). Do not pass the token on the command line.
