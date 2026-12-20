@@ -2,6 +2,34 @@
 
 Any operator can host Regardless with Docker Compose and their own Cloudflare tunnel. The static client stays on GitHub Pages and connects to that host.
 
+## One-command setup (recommended)
+
+From a checkout with Docker running:
+
+```sh
+npm run host:setup
+```
+
+On a terminal the script asks for a permanent named tunnel or a temporary quick tunnel. For a named tunnel it asks for the public hostname and the Cloudflare tunnel token (hidden input), then:
+
+- writes the hostname, OTP secret, token, sync origin, and sync token to `.env`;
+- writes `public/tunnel.json`;
+- starts the app, database, and named `cloudflared` container with Docker Compose;
+- prints the private connection link, terminal QR codes, and a local page with both QR codes;
+- saves the setup QR page in the system temp folder (it contains secrets).
+
+Non-interactive examples:
+
+```sh
+# Permanent named Cloudflare tunnel
+npm run host:setup -- --host https://weather.example.com --token-file /path/to/tunnel-token --open
+
+# Temporary quick tunnel
+npm run host:setup -- --quick --open
+```
+
+For a custom static site, add `--site https://your.site/`. Commit and push `public/tunnel.json` when it should be published to your static site. Existing installs can use `--dev` to reuse the development Compose target.
+
 ## Quick tunnel option (temporary)
 
 For a fast test without a Cloudflare account, keep the app running and use:

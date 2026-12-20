@@ -45,7 +45,8 @@
     "sync:token": "node scripts/weather-sync-token.mjs",
     "connect:link": "node scripts/connect-link.mjs",
     "tunnel:setup": "node scripts/tunnel-setup.mjs",
-    "tunnel:quick": "node scripts/tunnel-quick.mjs"
+    "tunnel:quick": "node scripts/tunnel-quick.mjs",
+    "host:setup": "node scripts/host-setup.mjs"
   },
   "dependencies": {
     "@modularizer/plat": "^0.17.2",

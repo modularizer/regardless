@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { createConnectionLink, writeEnvFile } from "./connect-link.mjs";
 import { readHostEnv } from "./host-env.mjs";
-import { openQrPage, renderTerminalQr } from "./qr-render.mjs";
+import { openSetupPage, renderTerminalQr } from "./qr-render.mjs";
 import { setupTunnel } from "./tunnel-setup.mjs";
 
 const run = promisify(execFile);
@@ -38,7 +38,7 @@ export async function setupQuickTunnel({
   timeoutMs = 45_000,
 } = {}) {
   if (start) {
-    await run("docker", ["compose", "--profile", "quick", "up", "-d", "cloudflared-quick"], { cwd: root });
+    await run("docker", ["compose", "--profile", "quick", "up", "-d", "--no-deps", "cloudflared-quick"], { cwd: root });
   }
   const host = await waitForTunnelUrl(timeoutMs);
   const current = readHostEnv(envFile);
@@ -71,7 +71,7 @@ async function main(argv) {
   console.log("Connection link (private token):\n" + result.link);
   console.log("Scan in Google Authenticator:\n" + renderTerminalQr(result.otpauth));
   console.log("Connection QR:\n" + renderTerminalQr(result.link));
-  if (options.open) openQrPage(result.link);
+  if (options.open) openSetupPage(result.otpauth, result.link);
   console.log("Restart the app, then commit and push public/tunnel.json if this is your public site.");
 }
 

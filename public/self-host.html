@@ -60,6 +60,11 @@
         <a class="download" href="./downloads/regardless-source.tar.gz" download>Download source archive</a>
         <pre><code>chmod +x regardless-docker.sh
 REGARDLESS_STATIC_SITE_URL=https://your.site/ ./regardless-docker.sh</code></pre>
+        <p>From a source checkout, one command sets up Docker, Cloudflare tunnel, Google Authenticator pairing, and connection QR codes:</p>
+        <pre><code>npm run host:setup
+# or a temporary test tunnel:
+npm run host:setup -- --quick --open</code></pre>
+        <p>See <a href="https://github.com/modularizer/regardless/blob/main/docs/TUNNEL.md">tunnel setup docs</a> for named tunnel tokens and admin QR sharing.</p>
       </section>
       <section>
         <h2>Single-file server</h2>
