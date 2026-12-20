@@ -38,4 +38,4 @@ Use the existing authenticated agent gateway or, on loopback, an active pairing 
 
 Recipes contain data, not HTML, CSS, scripts, file paths or remote asset URLs. Width, URL length, chart data, render concurrency and encoded size are bounded. For longer recipes, use POST. No data is fetched from an arbitrary URL supplied in a request. This endpoint composes the supplied data or the current paired board snapshot; it does not screenshot arbitrary pages.
 
-Browse actual fixed sample renders, copy reusable recipes, and discover props at `/component-library.html` or `GET /componentCatalog`. The catalog's public previews take a sample ID, fixed width, and preset, never custom data. For actual data use authenticated rendering or the paired board.
+Browse actual fixed sample renders, copy reusable recipes, and discover props at `/component-library` or `GET /componentCatalog`. The catalog's public previews take a sample ID, fixed width, and preset, never custom data. For actual data use authenticated rendering or the paired board.

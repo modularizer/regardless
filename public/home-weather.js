@@ -56,7 +56,7 @@ function readSaved() {
 }
 const state = readSaved();
 const query = new URLSearchParams(location.search);
-if (query.get("homeAction") === "journal") location.replace("./explore.html?" + query);
+if (query.get("homeAction") === "journal") location.replace("./explore?" + query);
 // A weather link describes the view, not the viewer or any private records.
 const forecastSlugs = {
   gfs: "gfs_seamless", ecmwf: "ecmwf_ifs025", icon: "icon_seamless",

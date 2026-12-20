@@ -29,7 +29,7 @@ test("uses only approved images and navigates with actions, never posting data",
   const w = worker(),
     payload = {
       title: "Forecast changed",
-      path: "/ask.html",
+      path: "/ask",
       image: "/pwa-icon-512.png",
       actions: [
         { action: "chart", title: "Forecast", path: "/" },
@@ -48,7 +48,7 @@ test("uses only approved images and navigates with actions, never posting data",
   await w.event("notificationclick", { notification, action: "chart" });
   expect(w.open).toHaveBeenCalledWith("https://regardless.test/");
   await w.event("notificationclick", { notification, action: "external" });
-  expect(w.open).toHaveBeenLastCalledWith("https://regardless.test/ask.html");
+  expect(w.open).toHaveBeenLastCalledWith("https://regardless.test/ask");
   expect(notification.close).toHaveBeenCalledTimes(2);
 });
 test("removes unsupported content and rejects malformed or oversized payloads", async () => {
@@ -56,7 +56,7 @@ test("removes unsupported content and rejects malformed or oversized payloads", 
     payload = { title: "Test", path: "https://external.test", image: "/homeAsset/private-secret" };
   await w.event("push", { data: { text: () => JSON.stringify(payload), json: () => payload } });
   expect(w.show.mock.calls[0][1]).not.toHaveProperty("image");
-  expect(w.show.mock.calls[0][1].data.path).toBe("/ask.html");
+  expect(w.show.mock.calls[0][1].data.path).toBe("/ask");
   await w.event("push", { data: { text: () => "x".repeat(2500), json: vi.fn() } });
   await w.event("push", {
     data: {

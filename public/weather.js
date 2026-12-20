@@ -186,7 +186,7 @@ fetch("./getServiceStatus")
       if (!state.place) return;
       const { latitude, longitude, name } = webcamSelection();
       const link = event.currentTarget;
-      link.href = "./webcam-analysis.html?" + new URLSearchParams({ latitude, longitude, place: name });
+      link.href = "./webcam-analysis?" + new URLSearchParams({ latitude, longitude, place: name });
     });
     $("webcam-destination").hidden = false;
     $("webcam-pane").hidden = state.openWorkspace !== "webcam-pane";

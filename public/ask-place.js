@@ -64,7 +64,7 @@ function setAskLocation(next, sources) {
   $("ask-near-me").hidden = true;
   $("ask-location-status").textContent = "";
   sourceStudio.href =
-    "./source-studio.html?" +
+    "./source-studio?" +
     new URLSearchParams({ latitude: next.latitude, longitude: next.longitude, place: next.name, timezone: next.timezone });
   void askNearby(next, sources);
   personalHome.render();

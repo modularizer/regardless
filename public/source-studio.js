@@ -15,7 +15,7 @@ const types = [
     tag: "Forecast",
     text: "Set up an approved forecast source and review what it captures.",
     tip: "The capture monitor shows existing sources. A new publisher needs an owner-approved connector or feed configuration.",
-    href: "./agent-capture.html",
+    href: "./agent-capture",
   },
   {
     id: "camera",
@@ -24,7 +24,7 @@ const types = [
     tag: "Images",
     text: "Save a direct JPEG or PNG, then read the sky or an instrument display.",
     tip: "Review the direct image link in the camera tool. A camera webpage or streaming video isn’t an image feed.",
-    href: "./webcam-analysis.html",
+    href: "./webcam-analysis",
     coords: true,
   },
   {
@@ -34,7 +34,7 @@ const types = [
     tag: "Measurements",
     text: "Bring your own sensor, Home Assistant, or a supported thermostat.",
     tip: "Follow local sensor setup. Don’t paste LAN links or access tokens into this public-link box.",
-    href: "./sensors.html",
+    href: "./sensors",
   },
   {
     id: "marine",
@@ -43,7 +43,7 @@ const types = [
     tag: "Water",
     text: "Save an offshore forecast or pull observations from a NOAA station.",
     tip: "Choose Offshore model or NOAA station in the marine tool. Enter the station ID for a station reading.",
-    href: "./marine.html",
+    href: "./marine",
     coords: true,
   },
   {
@@ -53,7 +53,7 @@ const types = [
     tag: "Outdoor reports",
     text: "Log conditions, add a GPX, or import a permitted grooming feed.",
     tip: "Only use grooming exports you’re authorized to collect. A public report page is not permission to scrape or mirror it.",
-    href: "./sports.html",
+    href: "./sports",
   },
   {
     id: "journal",

@@ -65,17 +65,17 @@ describe("web push boundaries", () => {
     const valid = {
       title: "Weather changed",
       body: "Rain now starts at 3.",
-      path: "/watch.html",
+      path: "/watch",
       image: "/pwa-icon-512.png",
       actions: [
-        { action: "compare", title: "See forecast", path: "/ask.html" },
+        { action: "compare", title: "See forecast", path: "/ask" },
         { action: "home", title: "Home", path: "/" },
       ],
     };
     expect(parsePushMessage(valid)).toEqual(valid);
     expect(parsePushMessage({ title: "Hello" })).toEqual({ title: "Hello", path: "/" });
     const rejected = [
-      { path: "/ask.html?ask=run" },
+      { path: "/ask?ask=run" },
       { path: "//other.com/" },
       { path: "/pwa-icon-512.png" },
       { image: "/wardrobePhoto/private" },

@@ -31,18 +31,18 @@ const shortcuts = {
   "weather-reports": { label: "Find reports", prefill: "Find weather reports: ", icon: "search" },
   "saved-reports": { label: "Saved reports", ask: "Show saved weather reports", icon: "bookmark" },
   "forecast-compare": { label: "Compare forecasts", ask: "How do forecast sources differ this week?", icon: "wave" },
-  journal: { label: "Record weather", path: "/explore.html?homeAction=journal", icon: "book" },
-  sources: { label: "Add a source", path: "/source-studio.html", icon: "plus" },
+  journal: { label: "Record weather", path: "/explore?homeAction=journal", icon: "book" },
+  sources: { label: "Add a source", path: "/source-studio", icon: "plus" },
 };
 const fixedBookmarks = {
   "/": "Forecast",
-  "/wardrobe.html": "Wardrobe",
-  "/sports.html": "Trails",
-  "/marine.html": "Marine",
-  "/sensors.html": "Sensors",
-  "/watch.html": "Watch an area",
-  "/source-studio.html": "Source Studio",
-  "/component-library.html": "Components",
+  "/wardrobe": "Wardrobe",
+  "/sports": "Trails",
+  "/marine": "Marine",
+  "/sensors": "Sensors",
+  "/watch": "Watch an area",
+  "/source-studio": "Source Studio",
+  "/component-library": "Components",
 };
 const paths = {
   thermometer: "M9 13.5V5a3 3 0 0 1 6 0v8.5a5 5 0 1 1-6 0ZM12 8v8",
@@ -261,7 +261,7 @@ export function mountPersonalHome({
       buttons.append(act);
     }
     for (const entry of layout.bookmarks) {
-      if (!entry.path.startsWith("/ask.html?q=") && !supports("bookmarks", entry.path)) continue;
+      if (!entry.path.startsWith("/ask?q=") && !supports("bookmarks", entry.path)) continue;
       const a = linkFor(entry.path, entry.label);
       if (a) {
         a.className = "home-chip";
@@ -384,7 +384,7 @@ export function mountPersonalHome({
   }
   async function pinQuestion(question) {
     if (typeof question !== "string" || !question.trim()) return;
-    const path = "/ask.html?q=" + encodeURIComponent(question.trim().slice(0, 240));
+    const path = "/ask?q=" + encodeURIComponent(question.trim().slice(0, 240));
     if (layout.bookmarks.some((b) => b.path === path)) {
       status("Already bookmarked.");
       return;

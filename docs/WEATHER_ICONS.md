@@ -1,6 +1,6 @@
 # Weather icon studio
 
-Open `/icons.html` or follow the icon link in the dashboard's sources. **Weather** sets the example inputs; **Style** controls palette, shading, background, line weight, accent, wind markers, and export size. **Use on dashboard** saves only visual style to this browser. It never substitutes the studio's weather inputs for the forecast. Copy and download produce standalone SVG with no script or remote assets.
+Open `/icons` or follow the icon link in the dashboard's sources. **Weather** sets the example inputs; **Style** controls palette, shading, background, line weight, accent, wind markers, and export size. **Use on dashboard** saves only visual style to this browser. It never substitutes the studio's weather inputs for the forecast. Copy and download produce standalone SVG with no script or remote assets.
 
 ## One renderer
 

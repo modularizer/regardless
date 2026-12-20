@@ -102,7 +102,7 @@ async function load() {
     if (response.status === 401 || response.status === 403) {
       $("dashboard").hidden = true;
       const link = element("a", "Open AI tools");
-      link.href = "./ai-tools.html";
+      link.href = "./ai-tools";
       $("status").replaceChildren(document.createTextNode("Host sign-in required. "), link);
       return;
     }

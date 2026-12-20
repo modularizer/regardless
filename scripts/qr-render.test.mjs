@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { openQrPage, openSetupPage, qrMatrix, qrSvg, renderTerminalQr } from "./qr-render.mjs";
 
 test("renders a QR matrix, terminal blocks, and inline SVG", () => {
-  const text = "https://modularizer.github.io/regardless/browser-weather-sync.html#server=https%3A%2F%2Fhub.example&token=abc";
+  const text = "https://modularizer.github.io/regardless/browser-weather-sync#server=https%3A%2F%2Fhub.example&token=abc";
   const matrix = qrMatrix(text);
   assert.equal(matrix.length > 20, true);
   assert.equal(matrix.length, matrix[0].length);
@@ -19,8 +19,8 @@ test("renders a QR matrix, terminal blocks, and inline SVG", () => {
 
 test("writes a self-contained local QR page without opening a browser", () => {
   const text = "https://example.com/#token=private";
-  const { file, html } = openQrPage(text, { open: false, filename: "regardless-qr-test.html" });
-  assert.equal(file.endsWith("regardless-qr-test.html"), true);
+  const { file, html } = openQrPage(text, { open: false, filename: "regardless-qr-test" });
+  assert.equal(file.endsWith("regardless-qr-test"), true);
   assert.equal(html.includes("<svg"), true);
   assert.equal(html.includes("token=private"), true);
 });
@@ -28,7 +28,7 @@ test("writes a self-contained local QR page without opening a browser", () => {
 test("writes one setup page with the authenticator QR and the connection QR", () => {
   const { html } = openSetupPage("otpauth://totp/Regardless:test?secret=ABC", "https://example.com/#token=private", {
     open: false,
-    filename: "regardless-setup-test.html",
+    filename: "regardless-setup-test",
   });
   assert.equal(html.includes("Google Authenticator"), true);
   assert.equal(html.includes("Scan in Regardless"), true);

@@ -11,7 +11,7 @@ Serve `dist-browser/` from a dedicated HTTPS static origin (or use `python3 -m h
 
 ## Sources
 
-Live Chromium checks from a local static origin could read Open-Meteo forecasts, Previous Runs, ERA5, and city search, plus Iowa Environmental Mesonet station observations. NWS points and the U.S. Census street-address lookup lacked a CORS allow-origin header in that test. NOAA Aviation Weather station lookup timed out; its CORS behavior was not verified. Open `browser-source-check.html` on the actual deployment origin to repeat the checks. The browser build does not route blocked requests through a proxy. Use city search or coordinates if address lookup is unavailable.
+Live Chromium checks from a local static origin could read Open-Meteo forecasts, Previous Runs, ERA5, and city search, plus Iowa Environmental Mesonet station observations. NWS points and the U.S. Census street-address lookup lacked a CORS allow-origin header in that test. NOAA Aviation Weather station lookup timed out; its CORS behavior was not verified. Open `browser-source-check` on the actual deployment origin to repeat the checks. The browser build does not route blocked requests through a proxy. Use city search or coordinates if address lookup is unavailable.
 
 ## Scope
 
@@ -53,7 +53,7 @@ New matching forecasts saved by the weekly comparison trigger evaluation without
 
 Open the **Component library** to preview and download SVG, PNG, animated GIF, or MP4 when the browser supports recording that format. The exact same component and full-view SVG layout runs on the host and in the browser. The browser encodes pixels and animation locally. In **Ask**, the download icon on a current-hour or weekly revision chart saves that chart as PNG using the archived values already shown.
 
-Use **Copy render link** in the library or open `render.html` there. The render options use the same URL parameter vocabulary as hosted recipes, but go after `#` rather than in a server request. For a full view, use the `view` parameter with JSON containing the title and blocks, or open the same JSON recipe as a local file. Explicit theme overrides take precedence over the browser's personal default. Recipes can be opened offline once the app shell is installed. Do not share a recipe link containing private data with anyone you didn't intend to give the data to. No media or recipe is uploaded or sent to the hosted renderer.
+Use **Copy render link** in the library or open `render` there. The render options use the same URL parameter vocabulary as hosted recipes, but go after `#` rather than in a server request. For a full view, use the `view` parameter with JSON containing the title and blocks, or open the same JSON recipe as a local file. Explicit theme overrides take precedence over the browser's personal default. Recipes can be opened offline once the app shell is installed. Do not share a recipe link containing private data with anyone you didn't intend to give the data to. No media or recipe is uploaded or sent to the hosted renderer.
 
 Local exports do not resolve authenticated agent boards or return a remote API response. The gallery exports animations of supported cards; it does not export the entire interactive forecast playground.
 
@@ -63,7 +63,7 @@ Sync is off by default. To connect your own browser build to your own host:
 
 1. Generate a dedicated token using `npm run sync:token`. Keep the token private. In the host’s ignored `.env`, set the printed `REGARDLESS_SYNC_TOKEN_SHA256`, the static app’s exact `REGARDLESS_SYNC_ORIGIN` (for example `https://app.example.com`), and `REGARDLESS_SYNC_MODE` (`upload`, `download`, or `both`). Restart or rebuild the host; normal database setup adds the table without deleting existing data.
 2. If your host is remote, expose only `/api/weather-archive-sync` over HTTPS for the browser. The data service itself can stay on loopback. This does not expose other Regardless endpoints.
-3. Open `browser-weather-sync.html` on the static app. Choose Upload, Download, or Both ways, enter your host’s origin and the token, then choose **Sync now**. The browser remembers the host and direction but does not save the token.
+3. Open `browser-weather-sync` on the static app. Choose Upload, Download, or Both ways, enter your host’s origin and the token, then choose **Sync now**. The browser remembers the host and direction but does not save the token.
 
 This first sync transfers saved Open-Meteo and Iowa Mesonet captures, not profile data, wardrobe, webcams, or personal notes. Location coordinates in weather requests can be transferred. Downloaded captures are usable by the browser forecast and history at the matching location. Uploads stay identifiable as client captures in a separate PostgreSQL table and do not replace the host’s directly captured forecasts. Repeating a transfer is safe: receipt IDs are immutable and payloads are deduplicated. No sync mode deletes data. Transfers are user-initiated; there is no background scheduler yet. Set the host mode to `off` and restart to disable the endpoint.
 
@@ -73,7 +73,7 @@ This is separate from weather-archive sync. The weather token cannot read or upl
 
 1. Run `npm run sync:token -- --personal`. In the optional host’s ignored `.env`, set the printed `REGARDLESS_PERSONAL_SYNC_TOKEN_SHA256`, the exact static `REGARDLESS_PERSONAL_SYNC_ORIGIN`, and `REGARDLESS_PERSONAL_SYNC_MODE` to `upload`, `download`, or `both`.
 2. Explicitly pair one browser profile with one hosted profile. Set `REGARDLESS_PERSONAL_SYNC_BROWSER_PROFILE` and `REGARDLESS_PERSONAL_SYNC_HOST_PROFILE` to their IDs (`self-hosted` for the primary profile). The browser’s **My logs** screen shows its ID when selected. If your host is remote, expose only the required sync endpoint `/api/personal-log-sync` over HTTPS. Restart or rebuild the host.
-3. Open `browser-weather-sync.html`, select **My logs**, choose the paired profile and direction, enter the private token, and choose **Sync now**.
+3. Open `browser-weather-sync`, select **My logs**, choose the paired profile and direction, enter the private token, and choose **Sync now**.
 
 Transferred observations and personal forecasts are usable in the receiving app. They retain original timestamps, locations, saved outfit snapshots, and custom measurement labels and units. Repeating sync is safe. Conflicting entries with the same ID are reported and neither version is overwritten. A token grants access to the single configured profile only. Profile definitions and deletions do not transfer. Editable wardrobe items and photos sync separately. No token is persisted, and nothing runs in the background.
 
@@ -99,7 +99,7 @@ Use **Weather sync → Trail reports** with the same private token and explicit 
 
 ## Browser webcam capture and instrument readings
 
-Open `webcam-analysis.html`. Confirm archive permission, add a camera name, credit, and coordinates, then paste a CORS-enabled direct HTTPS JPEG/PNG link or choose **Or import a saved still**. No relay or fallback host is used. Imported stills may be used offline. The acquisition time records when this app saved the frame, not when an imported image was originally taken.
+Open `webcam-analysis`. Confirm archive permission, add a camera name, credit, and coordinates, then paste a CORS-enabled direct HTTPS JPEG/PNG link or choose **Or import a saved still**. No relay or fallback host is used. Imported stills may be used offline. The acquisition time records when this app saved the frame, not when an imported image was originally taken.
 
 Turn on **Read instrument text** to run the [locally bundled Tesseract.js engine](https://github.com/naptha/tesseract.js/blob/master/docs/local-installation.md). English OCR assets load only when requested and can be cached for offline use. Frames, transcripts, and results do not leave the browser for OCR. Only clearly labelled readings with units are recorded. Color analysis uses the same decision rules as hosted mode, with a browser pixel decoder and a separate classifier version. Its snow and sky estimates apply to the selected regions, not a weather station measurement.
 

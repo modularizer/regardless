@@ -1,6 +1,6 @@
 /** Direct localhost review; approval never launches an installed tool. */
 const api = "./api/admin/";
-const url = "./ai-tools.html";
+const url = "./ai-tools";
 const el = (tag, text, cls) => {
   const n = document.createElement(tag);
   if (text !== undefined) n.textContent = text;

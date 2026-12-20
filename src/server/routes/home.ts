@@ -280,10 +280,10 @@ export function mountHomeRoutes(app: HttpApp): void {
     return sendProfilePush(db, {
       title: "Regardless test",
       body: "Notifications are on for this device.",
-      path: "/ask.html",
+      path: "/ask",
       image: "/pwa-icon-512.png",
       actions: [
-        { action: "ask", title: "Open Ask", path: "/ask.html" },
+        { action: "ask", title: "Open Ask", path: "/ask" },
         { action: "forecast", title: "Forecast", path: "/" },
       ],
     });

@@ -5,7 +5,7 @@ const storage = (value) => ({ getItem: vi.fn(() => value), setItem: vi.fn() });
 async function load({ tab = null, last = null } = {}) {
   vi.resetModules();
   vi.stubGlobal("window", { sessionStorage: storage(tab), localStorage: storage(last) });
-  vi.stubGlobal("location", new URL("https://regardless.example/ask.html"));
+  vi.stubGlobal("location", new URL("https://regardless.example/ask"));
   vi.stubGlobal("fetch", vi.fn());
   return import("./household.js");
 }

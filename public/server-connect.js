@@ -72,7 +72,7 @@ async function online(origin) {
   }
 }
 function goToSync(parts) {
-  const target = new URL("browser-weather-sync.html", document.baseURI);
+  const target = new URL("browser-weather-sync", document.baseURI);
   target.hash = parts.hash;
   location.href = target.href;
 }
@@ -223,7 +223,7 @@ function mount() {
     const server = tunnelNameOrigin(raw);
     if (!server) return "That QR code is not a Regardless connection link or tunnel name.";
     saveServer(server);
-    const target = new URL("browser-weather-sync.html", document.baseURI);
+    const target = new URL("browser-weather-sync", document.baseURI);
     target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
     location.href = target.href;
     return null;
@@ -242,7 +242,7 @@ function mount() {
       return;
     }
     saveServer(server);
-    const target = new URL("browser-weather-sync.html", document.baseURI);
+    const target = new URL("browser-weather-sync", document.baseURI);
     target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
     location.href = target.href;
   };
@@ -266,7 +266,7 @@ function mount() {
   document.body.append(fab);
 
   const direct = linkParts(location.href);
-  if (direct && !/browser-weather-sync\.html$/i.test(location.pathname)) {
+  if (direct && !/browser-weather-sync$/i.test(location.pathname)) {
     saveServer(direct.server);
     goToSync(direct);
     return;
@@ -307,7 +307,7 @@ function mount() {
       use.textContent = "Open sync";
       use.onclick = () => {
         saveServer(origin);
-        const target = new URL("browser-weather-sync.html", document.baseURI);
+        const target = new URL("browser-weather-sync", document.baseURI);
         target.hash = new URLSearchParams({ server: origin, mode: "both", kind: "weather" }).toString();
         location.href = target.href;
       };

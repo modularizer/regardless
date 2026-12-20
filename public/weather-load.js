@@ -45,13 +45,13 @@ export function choosePlace(next, sources) {
 export function updatePlanLink() {
   const ask = $("ask-weather");
   if (!state.place) {
-    if (ask) ask.href = "./ask.html";
-    $("plan-region").href = "./watch.html";
+    if (ask) ask.href = "./ask";
+    $("plan-region").href = "./watch";
     return;
   }
   if (ask)
     ask.href =
-      "./ask.html?" +
+      "./ask?" +
       new URLSearchParams({
         latitude: state.place.latitude,
         longitude: state.place.longitude,
@@ -59,7 +59,7 @@ export function updatePlanLink() {
         name: state.place.name,
       });
   $("plan-region").href =
-    "./watch.html?" + new URLSearchParams({ latitude: state.place.latitude, longitude: state.place.longitude, name: state.place.name });
+    "./watch?" + new URLSearchParams({ latitude: state.place.latitude, longitude: state.place.longitude, name: state.place.name });
 }
 
 export const picker = createLocationPicker({

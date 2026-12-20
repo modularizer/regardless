@@ -150,7 +150,7 @@ export async function answerView(
       "Bring in a source",
       "Paste a link or open the right connector. Nothing gets fetched until you choose and review it.",
     );
-    route(body, "Open Source Studio ↗", "source-studio.html", location);
+    route(body, "Open Source Studio ↗", "source-studio", location);
     return;
   }
   if (mode === "sky") {
@@ -275,7 +275,7 @@ export async function answerView(
       );
       body.append(row);
     }
-    route(body, "Open Trail Reports ↗", "sports.html", location);
+    route(body, "Open Trail Reports ↗", "sports", location);
     return;
   }
   if (mode === "forecast") {

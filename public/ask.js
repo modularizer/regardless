@@ -42,7 +42,7 @@ for (const id of ["ask-refine", "ask-query-help", "ask-board-open", "ask-recent-
 
 if (sourceStudio && shared.location)
   sourceStudio.href =
-    "./source-studio.html?" +
+    "./source-studio?" +
     new URLSearchParams({
       latitude: shared.location.latitude,
       longitude: shared.location.longitude,

@@ -63,8 +63,8 @@ describe("route access", () => {
   it("serves pages, weather lookups and self-authenticating agent routes through a proxy", () => {
     for (const path of [
       "/",
-      "/explore.html",
-      "/ask.html",
+      "/explore",
+      "/ask",
       "/homeForecast",
       "/homeWeatherAnniversaries",
       "/report-art/icons.svg",

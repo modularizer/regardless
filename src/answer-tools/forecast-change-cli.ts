@@ -18,8 +18,8 @@ async function main() {
                   await sendProfilePush(db, {
                     title: "Forecast changed",
                     body: "Open Regardless to see what changed.",
-                    path: "/ask.html",
-                    actions: [{ action: "open", title: "Open Regardless", path: "/ask.html" }],
+                    path: "/ask",
+                    actions: [{ action: "open", title: "Open Regardless", path: "/ask" }],
                   });
               });
             } catch {

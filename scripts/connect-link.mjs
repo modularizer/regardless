@@ -68,7 +68,7 @@ export function createConnectionLink(options, token = randomBytes(32).toString("
               : {}),
             ...(kind === "layout" ? { REGARDLESS_HOME_LAYOUT_SYNC: "1" } : {}),
           };
-  const base = new URL("browser-weather-sync.html", site.href.endsWith("/") ? site.href : site.href + "/");
+  const base = new URL("browser-weather-sync", site.href.endsWith("/") ? site.href : site.href + "/");
   const fragment = new URLSearchParams({ server: host, token, access });
   if (access === "access") {
     fragment.set("mode", mode);

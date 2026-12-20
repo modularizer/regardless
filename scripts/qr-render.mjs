@@ -1,7 +1,7 @@
 /** Render scannable QR codes as terminal blocks, inline SVG, or a local HTML page. */
 import qrcode from "qrcode-generator";
 import { spawn } from "node:child_process";
-import { unlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -49,12 +49,13 @@ export function qrSvg(text, size = 280, margin = 4) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${total} ${total}" width="${size}" height="${size}" role="img" aria-label="QR code"><rect width="${total}" height="${total}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
 }
 
-function writeQrPage(filename, html, open) {
-  const file = join(tmpdir(), filename);
-  writeFileSync(file, html, { mode: 0o600 });
+function writeQrPage(folderName, html, open) {
+  const folder = join(tmpdir(), folderName);
+  mkdirSync(folder, { recursive: true, mode: 0o700 });
+  writeFileSync(join(folder, "index.html"), html, { mode: 0o600 });
   if (open) {
     const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
-    const args = process.platform === "win32" ? ["/c", "start", "", file] : [file];
+    const args = process.platform === "win32" ? ["/c", "start", "", folder] : [folder];
     try {
       const child = spawn(opener, args, { stdio: "ignore", detached: true });
       child.on("error", () => {});
@@ -64,17 +65,17 @@ function writeQrPage(filename, html, open) {
     }
     setTimeout(() => {
       try {
-        unlinkSync(file);
+        rmSync(folder, { recursive: true, force: true });
       } catch {
         /* Already removed. */
       }
     }, 120_000).unref();
   }
-  return { file, html };
+  return { file: folder, html };
 }
 
 /** Write a self-contained local QR page (no external requests) and open it in the default browser. */
-export function openQrPage(text, { title = "Scan to connect Regardless", filename = "regardless-connect-qr.html", open = true } = {}) {
+export function openQrPage(text, { title = "Scan to connect Regardless", filename = "regardless-connect-qr", open = true } = {}) {
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${escapeXml(title)}</title>
@@ -85,11 +86,7 @@ export function openQrPage(text, { title = "Scan to connect Regardless", filenam
 }
 
 /** Write one local page with the Google Authenticator QR and the connection-link QR. */
-export function openSetupPage(
-  otpauth,
-  link,
-  { title = "Regardless server setup", filename = "regardless-setup-qr.html", open = true } = {},
-) {
+export function openSetupPage(otpauth, link, { title = "Regardless server setup", filename = "regardless-setup-qr", open = true } = {}) {
   let manual = "";
   try {
     const parsed = new URL(otpauth);

@@ -1,6 +1,6 @@
 # Forecast Home
 
-`/` is the forecast-first start screen, including for the installed app. The place name opens saved locations. Choose a place using the existing city, address, station, coordinate, or map picker, then save it. Explicitly saved places are kept in the browser under the active household profile. Home displays configured account widgets and shortcuts without an editor on the landing page. No widgets or shortcuts are preselected for a new layout. The detailed explorer, including past dates and archived forecasts, remains at `/explore.html`.
+`/` is the forecast-first start screen, including for the installed app. The place name opens saved locations. Choose a place using the existing city, address, station, coordinate, or map picker, then save it. Explicitly saved places are kept in the browser under the active household profile. Home displays configured account widgets and shortcuts without an editor on the landing page. No widgets or shortcuts are preselected for a new layout. The detailed explorer, including past dates and archived forecasts, remains at `/explore`.
 
 On shorter desktop windows, Home compresses vertical spacing so the current conditions and all seven days fit without scrolling. Optional widgets and large text can still extend the page; no content is clipped to force a fit.
 

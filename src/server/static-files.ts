@@ -226,6 +226,7 @@ export const staticFiles: readonly string[] = [
   "report-art/catalog.json",
   "report-art/icons.svg",
   "pwa.js",
+  "browser-weather-sync.html",
   "server-connect.js",
   "server-qr-scan.js",
   "qrcode.js",
@@ -240,10 +241,10 @@ export const staticFiles: readonly string[] = [
   ...builtInReportArt.illustrations.map(({ id }) => "report-art/" + id + ".svg"),
 ];
 
-/** Pages with an extensionless address; every other file is served at its own name. */
+/** Every page has an extensionless URL; other files keep their own name. */
 export function staticRoute(file: string): string {
   if (file === "home.html") return "/";
-  if (file === "index.html") return "/explore.html";
-  if (file === "host-dashboard.html") return "/host-dashboard";
-  return file === "release-review.html" ? "/release-review" : "/" + file;
+  if (file === "index.html") return "/explore";
+  if (!file.endsWith(".html")) return "/" + file;
+  return "/" + file.slice(0, -5);
 }

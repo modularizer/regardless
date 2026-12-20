@@ -43,7 +43,7 @@ export function mountHomeComposer(locate, showInline) {
     panel.hidden = false;
     get("home-answer-title").textContent = text;
     pending = { type: "regardless-home-question", question: text, place: locate() };
-    if (!frame.hasAttribute("src")) frame.src = "./ask.html?embed=home";
+    if (!frame.hasAttribute("src")) frame.src = "./ask?embed=home";
     send();
   }
   get("home-answer-close").addEventListener("click", () => {

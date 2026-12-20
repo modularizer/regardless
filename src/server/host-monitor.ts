@@ -9,18 +9,16 @@ const maxDurationMs = 600_000;
 const idPattern = /^[a-z][a-z0-9_-]{0,47}(?![\s\S])/;
 const uiPaths = new Set([
   "/",
-  "/ask.html",
+  "/ask",
+  "/explore",
   "/host-dashboard",
-  "/host-dashboard.html",
   "/release-review",
-  "/release-review.html",
   "/ai-tools",
-  "/ai-tools.html",
-  "/wardrobe.html",
-  "/sports.html",
-  "/marine.html",
-  "/sensors.html",
-  "/watch.html",
+  "/wardrobe",
+  "/sports",
+  "/marine",
+  "/sensors",
+  "/watch",
 ]);
 const agentPaths = new Set([
   "/mcp",

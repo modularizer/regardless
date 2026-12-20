@@ -17,33 +17,33 @@ describe("home layout validation", () => {
     });
   });
   it("accepts only a safely encoded Ask text draft and exact static pages", () => {
-    expect(parseHomeBookmarkPath("/ask.html?q=What+about+snow%3F")).toBe("/ask.html?q=What%20about%20snow%3F");
-    expect(parseHomeBookmarkPath("/ask.html?q=weather%3Aclear")).toBe("/ask.html?q=weather%3Aclear");
+    expect(parseHomeBookmarkPath("/ask?q=What+about+snow%3F")).toBe("/ask?q=What%20about%20snow%3F");
+    expect(parseHomeBookmarkPath("/ask?q=weather%3Aclear")).toBe("/ask?q=weather%3Aclear");
     const bad = [
       "//host",
       "/\\host",
       "https://host",
       "javascript:alert(1)",
       "/other",
-      "/ask.html?ask=run",
-      "/ask.html?q=query&ask=run",
-      "/ask.html?q=one&q=two",
-      "/ask.html?q=query#hash",
-      "/ask.html?Q=query",
-      "/ask.html?q=%C3",
-      "/ask.html?q=%00no",
-      "/ask.html?q=%0Ano",
-      "/ask.html?q=%20",
-      "/ask.html?q=" + "x".repeat(241),
-      "/ask.html?q=no\n",
-      "/ask.html/%2e%2e",
-      "/watch.html?next=https%3A%2F%2Fhost",
+      "/ask?ask=run",
+      "/ask?q=query&ask=run",
+      "/ask?q=one&q=two",
+      "/ask?q=query#hash",
+      "/ask?Q=query",
+      "/ask?q=%C3",
+      "/ask?q=%00no",
+      "/ask?q=%0Ano",
+      "/ask?q=%20",
+      "/ask?q=" + "x".repeat(241),
+      "/ask?q=no\n",
+      "/ask/%2e%2e",
+      "/watch?next=https%3A%2F%2Fhost",
     ];
     for (const path of bad) expect(() => parseHomeBookmarkPath(path), path).toThrow();
   });
   it("rejects profile injection, unknown config entries, duplicate IDs, control text and bad revisions", () => {
     const base = defaultHomeLayout();
-    const bookmark = { id: "spot", label: "Cool spot", path: "/wardrobe.html" };
+    const bookmark = { id: "spot", label: "Cool spot", path: "/wardrobe" };
     const bad = [
       { ownerId: "other" },
       { revision: "0" },
@@ -79,7 +79,7 @@ describe.skipIf(!dbUrl)("stored profile home layouts", () => {
       const draftA = {
         ...base,
         widgets: ["forecast-notices"],
-        bookmarks: [{ id: "draft", label: "Question", path: "/ask.html?q=How%20cold%3F" }],
+        bookmarks: [{ id: "draft", label: "Question", path: "/ask?q=How%20cold%3F" }],
       };
       const draftB = { ...base, widgets: [], shortcuts: ["journal"] };
       expect(await withPersonalOwner(second!.id, () => readHomeLayout(db))).toEqual(base);
@@ -128,7 +128,7 @@ it.skipIf(!dbUrl)("provides SQL defaults without projecting private bookmark tex
         ...defaultHomeLayout(),
         widgets: [],
         shortcuts: [],
-        bookmarks: [{ id: "secret-search", label: "Personal search", path: "/ask.html?q=Private%20draft" }],
+        bookmarks: [{ id: "secret-search", label: "Personal search", path: "/ask?q=Private%20draft" }],
       }),
     );
     const {

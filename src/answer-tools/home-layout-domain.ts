@@ -5,18 +5,18 @@ export const homeWidgetIds = ["current-weather", "forecast-week", "forecast-conf
 export const homeShortcutIds = ["outfit", "weather-reports", "saved-reports", "forecast-compare", "journal", "sources"] as const;
 export const homeBookmarkPaths = [
   "/",
-  "/ask.html",
-  "/watch.html",
-  "/wardrobe.html",
-  "/sports.html",
-  "/marine.html",
-  "/sensors.html",
-  "/source-studio.html",
-  "/component-library.html",
+  "/ask",
+  "/watch",
+  "/wardrobe",
+  "/sports",
+  "/marine",
+  "/sensors",
+  "/source-studio",
+  "/component-library",
 ] as const;
 export type HomeWidgetId = (typeof homeWidgetIds)[number];
 export type HomeShortcutId = (typeof homeShortcutIds)[number];
-export type HomeBookmarkPath = (typeof homeBookmarkPaths)[number] | `/ask.html?q=${string}`;
+export type HomeBookmarkPath = (typeof homeBookmarkPaths)[number] | `/ask?q=${string}`;
 export type HomeBookmark = { id: string; label: string; path: HomeBookmarkPath };
 export type HomeLayout = {
   version: 1;
@@ -91,22 +91,17 @@ function ids<T extends string>(input: unknown, options: readonly T[]): T[] {
 export function parseHomeBookmarkPath(input: unknown): HomeBookmarkPath {
   if (allowed(input, homeBookmarkPaths)) return input;
   // Exact pathname only; the single q parameter is rendered into the Ask text input, not executed.
-  if (
-    typeof input !== "string" ||
-    input.length > 2900 ||
-    unseenControls.test(input) ||
-    !/^\/ask\.html\?q=[a-zA-Z0-9~!*'()._+%-]+$/.test(input)
-  )
+  if (typeof input !== "string" || input.length > 2900 || unseenControls.test(input) || !/^\/ask\?q=[a-zA-Z0-9~!*'()._+%-]+$/.test(input))
     throw new HomeLayoutError("Bookmark a supported Regardless page or an Ask draft.");
   let draft: string;
   try {
-    draft = decodeURIComponent(input.slice("/ask.html?q=".length).replace(/\+/g, " "));
+    draft = decodeURIComponent(input.slice("/ask?q=".length).replace(/\+/g, " "));
   } catch {
     throw new HomeLayoutError("The Ask draft link has invalid encoding.");
   }
   if (!draft.trim() || draft.length > 240 || unseenControls.test(draft))
     throw new HomeLayoutError("An Ask draft must have 1–240 plain-text characters.");
-  return `/ask.html?q=${encodeURIComponent(draft.trim())}`;
+  return `/ask?q=${encodeURIComponent(draft.trim())}`;
 }
 export function parseHomeLayout(input: unknown): HomeLayout {
   const fields = readHomeLayoutFields(input, ["version", "revision", "widgets", "shortcuts", "bookmarks"], ["images"]);

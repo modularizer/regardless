@@ -88,7 +88,7 @@ function getUrl() {
     const selected = recipe().visual.theme;
     if (typeof selected === "string") params.set("theme", selected);
     else if (selected) params.set("theme", JSON.stringify(selected));
-    return new URL("./render.html#" + params, location.href).href;
+    return new URL("./render#" + params, location.href).href;
   }
   return (
     "/agentVisual?" +

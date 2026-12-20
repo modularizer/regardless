@@ -3,13 +3,13 @@
 const scope = new URL(self.registration.scope);
 const prefix = "regardless-pwa:" + scope.pathname + ":";
 const cacheName = prefix + "v1";
-const shell = new URL("./regardless-offline.html", scope).href;
+const shell = new URL("./regardless-offline", scope).href;
 const badge = new URL("./pwa-icon-192.png", scope).href;
 const installAssets = [
   [shell, "text/html"],
   [badge, "image/png"],
 ];
-const safeEntry = new Set([new URL("./", scope).href, new URL("./ask.html", scope).href]);
+const safeEntry = new Set([new URL("./", scope).href, new URL("./ask", scope).href]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -67,17 +67,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 // Push payload fields are still treated as data. Clicks are navigation only.
-const pushPages = new Set([
-  "/",
-  "/ask.html",
-  "/watch.html",
-  "/wardrobe.html",
-  "/sports.html",
-  "/marine.html",
-  "/sensors.html",
-  "/source-studio.html",
-  "/component-library.html",
-]);
+const pushPages = new Set(["/", "/ask", "/watch", "/wardrobe", "/sports", "/marine", "/sensors", "/source-studio", "/component-library"]);
 const pushImages = new Set(["/pwa-icon-192.png", "/pwa-icon-512.png"]);
 const pushText = (v, n) => (typeof v === "string" && !/[\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]/.test(v) ? v.trim().slice(0, n) : "");
 self.addEventListener("push", (event) => {
@@ -111,7 +101,7 @@ self.addEventListener("push", (event) => {
       icon: badge,
       ...(pushImages.has(data.image) ? { image: new URL(data.image, scope.origin).href } : {}),
       ...(actions.length ? { actions } : {}),
-      data: { path: pushPages.has(data.path) ? data.path : "/ask.html", links },
+      data: { path: pushPages.has(data.path) ? data.path : "/ask", links },
     }),
   );
 });
@@ -119,7 +109,7 @@ self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const data = event.notification.data ?? {};
   const selected = event.action && Object.hasOwn(data.links ?? {}, event.action) ? data.links[event.action] : data.path;
-  const dest = new URL(pushPages.has(selected) ? selected : "/ask.html", scope.origin).href;
+  const dest = new URL(pushPages.has(selected) ? selected : "/ask", scope.origin).href;
   event.waitUntil(
     (async () => {
       const existing = (await self.clients.matchAll({ type: "window", includeUncontrolled: true })).find((c) => c.url === dest);

@@ -20,7 +20,10 @@ async function copyAssets(relative = "") {
   const entries = await readdir(join(source, relative), { withFileTypes: true });
   for (const item of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     const path = relative ? relative + "/" + item.name : item.name;
-    if (item.isDirectory()) { await copyAssets(path); continue; }
+    if (item.isDirectory()) {
+      await copyAssets(path);
+      continue;
+    }
     if (!item.isFile() || item.name.startsWith(".") || /\.test\./.test(item.name) || item.name.endsWith(".d.ts")) continue;
     // The hosted app exposes public/index.html at /explore.html, with Home at /.
     const destination = path === "index.html" ? "explore.html" : path;
@@ -30,8 +33,7 @@ async function copyAssets(relative = "") {
       if (path === "home.html") bytes = Buffer.from(browserHomeShell(html, runtime));
       else {
         const toRoot = relative ? "../".repeat(relative.split("/").length) : "./";
-        const install = /\bsrc=["'][^"']*\bpwa\.js["']/i.test(html)
-          ? "" : `<script type="module" src="${toRoot}pwa.js"></script>\n`;
+        const install = /\bsrc=["'][^"']*\bpwa\.js["']/i.test(html) ? "" : `<script type="module" src="${toRoot}pwa.js"></script>\n`;
         bytes = Buffer.from(html.replace("</head>", `<script src="${toRoot}${runtime}"></script>\n${install}</head>`));
       }
     }
@@ -41,7 +43,7 @@ async function copyAssets(relative = "") {
   }
 }
 await copyAssets();
-assetList.push(...await emitBrowserReportArt(output));
+assetList.push(...(await emitBrowserReportArt(output)));
 // OCR is entirely local. Large engine files are fetched only on first use, not on home startup.
 const ocr = Object.fromEntries([
   ["api.js", "tesseract.js/dist/tesseract.esm.min.js"],
@@ -66,44 +68,65 @@ for (const [name, modulePath] of Object.entries(ocr)) {
 const homepage = await readFile(join(output, "home.html"));
 await writeFile(join(output, "index.html"), homepage);
 // Rewrite static app routes on hosts that support it; Pages also serves this shell as its custom 404.
-await writeFile(join(output, "_redirects"), "/* /index.html 200\n");
+await writeFile(join(output, "_redirects"), "/* / 200\n");
 await writeFile(join(output, "404.html"), homepage);
-assetList.push("index.html", runtime, "provider-cors.js", "weather-sync-settings.js", "local-visual-media.js", ...await emitSelfHostDownloads(root, output));
+assetList.push(
+  "index.html",
+  runtime,
+  "provider-cors.js",
+  "weather-sync-settings.js",
+  "local-visual-media.js",
+  ...(await emitSelfHostDownloads(root, output)),
+);
 await build({
   absWorkingDir: root,
   entryPoints: [join(root, "src/browser/local-runtime.ts")],
   outfile: join(output, runtime),
-  bundle: true, format: "iife", platform: "browser", target: "es2022", minify: true,
+  bundle: true,
+  format: "iife",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
   define: { __BROWSER_BUILD_ASSETS__: JSON.stringify(assetList) },
-  plugins: [{
-    name: "browser-provider-storage",
-    setup(builder) {
-      builder.onResolve({ filter: /\/home-public-search\.js$/ }, () => ({
-        path: resolve(root, "src/browser/home-public-search.ts"),
-      }));
-      builder.onResolve({ filter: /\/history-plan-platform\.js$/ }, () => ({
-        path: resolve(root, "src/browser/history-plan-platform.ts"),
-      }));
-      builder.onResolve({ filter: /\/daily-weather-index\.js$/ }, () => ({
-        path: resolve(root, "src/browser/daily-weather-index.ts"),
-      }));
-      builder.onResolve({ filter: /\/provider-archive\.js$/ }, () => ({
-        path: resolve(root, "src/browser/provider-weather-runtime.ts"),
-      }));
+  plugins: [
+    {
+      name: "browser-provider-storage",
+      setup(builder) {
+        builder.onResolve({ filter: /\/home-public-search\.js$/ }, () => ({
+          path: resolve(root, "src/browser/home-public-search.ts"),
+        }));
+        builder.onResolve({ filter: /\/history-plan-platform\.js$/ }, () => ({
+          path: resolve(root, "src/browser/history-plan-platform.ts"),
+        }));
+        builder.onResolve({ filter: /\/daily-weather-index\.js$/ }, () => ({
+          path: resolve(root, "src/browser/daily-weather-index.ts"),
+        }));
+        builder.onResolve({ filter: /\/provider-archive\.js$/ }, () => ({
+          path: resolve(root, "src/browser/provider-weather-runtime.ts"),
+        }));
+      },
     },
-  }],
+  ],
 });
 await build({
   absWorkingDir: root,
   entryPoints: [join(root, "src/browser/provider-cors.ts")],
   outfile: join(output, "provider-cors.js"),
-  bundle: true, format: "esm", platform: "browser", target: "es2022", minify: true,
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
 });
 await build({
   absWorkingDir: root,
   entryPoints: [join(root, "src/browser/weather-sync-settings.ts")],
   outfile: join(output, "weather-sync-settings.js"),
-  bundle: true, format: "esm", platform: "browser", target: "es2022", minify: true,
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
 });
 const visualThemes = JSON.parse(await readFile(join(source, "report-art/themes.json"), "utf8"));
 const visualArt = await tsImport("../src/answer-tools/report-art.ts", import.meta.url);
@@ -111,25 +134,33 @@ await build({
   absWorkingDir: root,
   entryPoints: [join(root, "src/browser/visual-media.ts")],
   outfile: join(output, "local-visual-media.js"),
-  bundle: true, format: "esm", platform: "browser", target: "es2022", minify: true,
+  bundle: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  minify: true,
   define: {
     __RENDER_THEMES__: JSON.stringify(visualThemes),
     __RENDER_ICON_IDS__: JSON.stringify([...visualArt.reportIconIds]),
     __RENDER_ILLUSTRATION_IDS__: JSON.stringify([...visualArt.reportIllustrationIds]),
   },
-  plugins: [{
-    name: "browser-visual-platform",
-    setup(builder) {
-      builder.onResolve({ filter: /\/appearance\.js$/ }, () => ({ path: resolve(root, "src/browser/appearance-render-runtime.ts") }));
-      builder.onResolve({ filter: /\/custom-reports\.js$/ }, () => ({ path: resolve(root, "src/browser/visual-report-runtime.ts") }));
+  plugins: [
+    {
+      name: "browser-visual-platform",
+      setup(builder) {
+        builder.onResolve({ filter: /\/appearance\.js$/ }, () => ({ path: resolve(root, "src/browser/appearance-render-runtime.ts") }));
+        builder.onResolve({ filter: /\/custom-reports\.js$/ }, () => ({ path: resolve(root, "src/browser/visual-report-runtime.ts") }));
+      },
     },
-  }],
+  ],
 });
-const entries = assetList.filter(path => path !== "regardless-sw.js");
+const entries = assetList.filter((path) => path !== "regardless-sw.js");
 const digest = createHash("sha256");
 for (const path of entries) digest.update(path).update(await readFile(join(output, path)));
 const revision = digest.digest("hex").slice(0, 16);
-await writeFile(join(output, "regardless-sw.js"), `/* Generated static-only offline shell. Weather data belongs exclusively in IndexedDB. */
+await writeFile(
+  join(output, "regardless-sw.js"),
+  `/* Generated static-only offline shell. Weather data belongs exclusively in IndexedDB. */
 const root = new URL("./", self.registration.scope);
 const prefix = "regardless-browser-shell:" + root.pathname + ":";
 const name = prefix + ${JSON.stringify(revision)};
@@ -153,8 +184,12 @@ self.addEventListener("fetch", event => {
   const unfamiliar = new RegExp(${JSON.stringify(unknownWeatherPath.source)}, "i");
   const index = navigation && (url.pathname === root.pathname || weatherPath.test(appPath) || unfamiliar.test(appPath));
   // Cached HTML is a static shell. An Ask draft or journal query stays in the address bar; it is not a separate cached document.
+  let cleanPath = url.pathname;
+  if (cleanPath.toLowerCase().endsWith(".html")) cleanPath = cleanPath.slice(0, -5);
+  while (cleanPath.length > 1 && cleanPath.endsWith("/")) cleanPath = cleanPath.slice(0, -1);
+  const pageKey = new URL(cleanPath + ".html", root).href;
   const key = index ? new URL("index.html", root).href
-    : navigation && url.pathname.endsWith(".html") ? new URL(url.pathname, root).href : url.href;
+    : navigation && assets.has(pageKey) ? pageKey : url.href;
   if (!assets.has(key)) return;
   event.respondWith((async () => {
     const cache = await caches.open(name);
@@ -167,5 +202,6 @@ self.addEventListener("fetch", event => {
     return response;
   })());
 });
-`);
+`,
+);
 console.log("Browser-only app built in dist-browser/. Publish the static files; no app server or Postgres is required.");
