@@ -42,10 +42,11 @@ export async function setupTunnel({
   };
   await writeEnvFile(envFile, updates);
   await writeFile(publicFile, JSON.stringify({ server: origin, pairing: "totp" }, null, 2) + "\n");
-  const label = "Regardless:" + new URL(origin).host;
   const otpauth =
     "otpauth://totp/" +
-    encodeURIComponent(label) +
+    encodeURIComponent("Regardless") +
+    ":" +
+    encodeURIComponent(new URL(origin).host) +
     "?secret=" +
     encodeURIComponent(secret) +
     "&issuer=Regardless&algorithm=SHA1&digits=6&period=30";

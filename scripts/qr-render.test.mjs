@@ -11,8 +11,10 @@ test("renders a QR matrix, terminal blocks, and inline SVG", () => {
   const terminal = renderTerminalQr(text);
   assert.equal(/[█▀▄]/.test(terminal), true);
   const svg = qrSvg(text);
+  const total = matrix.length + 8;
   assert.equal(svg.startsWith("<svg"), true);
-  assert.equal(svg.includes('<path d="M'), true);
+  assert.equal(svg.includes(`viewBox="0 0 ${total} ${total}"`), true);
+  assert.equal(svg.includes('<path d="M4 4h1v1h-1z'), true);
 });
 
 test("writes a self-contained local QR page without opening a browser", () => {

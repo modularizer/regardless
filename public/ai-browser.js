@@ -38,8 +38,10 @@ function qrSvg(text, size = 210) {
   qr.addData(text, "Byte");
   qr.make();
   const count = qr.getModuleCount();
+  const margin = 4;
+  const total = count + margin * 2;
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", `0 0 ${count} ${count}`);
+  svg.setAttribute("viewBox", `0 0 ${total} ${total}`);
   svg.setAttribute("width", String(size));
   svg.setAttribute("height", String(size));
   svg.setAttribute("role", "img");
@@ -47,7 +49,8 @@ function qrSvg(text, size = 210) {
   svg.style.background = "#fff";
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
   let d = "";
-  for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) if (qr.isDark(row, col)) d += `M${col} ${row}h1v1h-1z`;
+  for (let row = 0; row < count; row++)
+    for (let col = 0; col < count; col++) if (qr.isDark(row, col)) d += `M${col + margin} ${row + margin}h1v1h-1z`;
   path.setAttribute("d", d);
   path.setAttribute("fill", "#000");
   svg.append(path);

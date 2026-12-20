@@ -218,19 +218,14 @@ async function tunnelAdmin(req: Request): Promise<boolean> {
 function tunnelOtpauth(server: string) {
   const secret = process.env.REGARDLESS_TUNNEL_TOTP_SECRET?.trim();
   if (!secret) return null;
-  let label = "Regardless";
+  let account = "";
   try {
-    label = "Regardless:" + new URL(server).host;
+    account = new URL(server).host;
   } catch {
     /* Keep the generic label. */
   }
-  return (
-    "otpauth://totp/" +
-    encodeURIComponent(label) +
-    "?secret=" +
-    encodeURIComponent(secret) +
-    "&issuer=Regardless&algorithm=SHA1&digits=6&period=30"
-  );
+  const label = account ? encodeURIComponent("Regardless") + ":" + encodeURIComponent(account) : "Regardless";
+  return "otpauth://totp/" + label + "?secret=" + encodeURIComponent(secret) + "&issuer=Regardless&algorithm=SHA1&digits=6&period=30";
 }
 
 export function mountInstalledAiRoutes(app: HttpApp): void {
