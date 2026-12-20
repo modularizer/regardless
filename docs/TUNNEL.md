@@ -1,6 +1,6 @@
 # Cloudflare tunnel, OTP pairing, and self-hosting
 
-Any operator can host Regardless with Docker Compose and their own Cloudflare tunnel. The static client stays on GitHub Pages and connects to that host.
+Any operator can host Regardless with Docker Compose and their own Cloudflare tunnel. The static client can stay on GitHub Pages or use a Cloudflare Pages custom domain; see [Cloudflare Pages](BROWSER_RUNTIME.md#cloudflare-pages). When the static client has its own custom domain, use a separate hostname for the tunnel.
 
 ## One-command setup (recommended)
 

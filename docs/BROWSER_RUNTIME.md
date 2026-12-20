@@ -7,7 +7,20 @@ npm ci
 npm run build:browser
 ```
 
-Serve `dist-browser/` from a dedicated HTTPS static origin (or use `python3 -m http.server 4173 --directory dist-browser` for local preview). No application server or Postgres is needed. Visit once online so the app shell can be cached; previously retrieved weather can then reopen offline, with saved forecasts marked as such. Fresh weather requires internet access. The archive belongs to that browser profile and origin; there is no automatic sync with Postgres. Browser storage can be cleared or evicted.
+Serve `dist-browser/` from a dedicated HTTPS static origin (or use `python3 -m http.server 4173 --directory dist-browser` for local preview).
+
+### Cloudflare Pages
+
+Create a Pages project once, then build with its native SPA fallback and deploy:
+
+```sh
+npx wrangler login
+npx wrangler pages project create regardless --production-branch main
+npm run build:browser -- --cloudflare-pages
+npx wrangler pages deploy dist-browser --project-name regardless --branch main
+```
+
+Attach your custom domain to the Pages project. Put the self-host tunnel on a different hostname, such as `sync.example.com`, so the static site and server do not share a hostname. Set `public/tunnel.json` to that server origin, set `REGARDLESS_TUNNEL_HOSTNAME` to it, and set `REGARDLESS_SYNC_ORIGIN` to the static-site origin (for example `https://regardless.example.com`, with no trailing path). Do not add a catch-all `_redirects` rule. It replaces real files such as `tunnel.json`. No application server or Postgres is needed. Visit once online so the app shell can be cached; previously retrieved weather can then reopen offline, with saved forecasts marked as such. Fresh weather requires internet access. The archive belongs to that browser profile and origin; there is no automatic sync with Postgres. Browser storage can be cleared or evicted.
 
 ## Sources
 

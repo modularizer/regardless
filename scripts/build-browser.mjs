@@ -1,7 +1,7 @@
 /** Build a static, offline-installable client without a Node/API process at runtime. */
 import { build } from "esbuild";
 import { createHash } from "node:crypto";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tsImport } from "tsx/esm/api";
@@ -15,6 +15,7 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const source = join(root, "public");
 const output = join(root, "dist-browser");
 const runtime = "regardless-browser.js";
+const cloudflarePages = process.argv.includes("--cloudflare-pages");
 const assetList = [];
 async function copyAssets(relative = "") {
   const entries = await readdir(join(source, relative), { withFileTypes: true });
@@ -67,9 +68,11 @@ for (const [name, modulePath] of Object.entries(ocr)) {
 
 const homepage = await readFile(join(output, "home.html"));
 await writeFile(join(output, "index.html"), homepage);
-// Rewrite static app routes on hosts that support it; Pages also serves this shell as its custom 404.
-await writeFile(join(output, "_redirects"), "/* / 200\n");
-await writeFile(join(output, "404.html"), homepage);
+// GitHub Pages uses this shell as its custom 404. Cloudflare Pages uses its native SPA fallback instead:
+// a top-level 404.html disables that fallback, and a catch-all _redirects rule replaces real files like tunnel.json.
+if (cloudflarePages) await rm(join(output, "404.html"), { force: true });
+else await writeFile(join(output, "404.html"), homepage);
+await rm(join(output, "_redirects"), { force: true });
 assetList.push(
   "index.html",
   runtime,

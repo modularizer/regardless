@@ -1,4 +1,4 @@
 {
-  "server": "https://regardless.torinhalsted.com",
+  "server": "https://sync.torinhalsted.com",
   "pairing": "totp"
 }
