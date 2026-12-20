@@ -1,0 +1,103 @@
+.ai-review-notice {
+  min-height: 38px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border-color: var(--theme-line, var(--line));
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+[data-installed-ai="prompt"] {
+  margin: 3px 0 4px;
+  order: 1;
+}
+.ai-review-page {
+  max-width: 650px;
+}
+.ai-review-page > a {
+  display: inline-block;
+  margin-block: 5px 14px;
+}
+.ai-review-sheet {
+  color: var(--theme-dark, var(--ink));
+  background: var(--theme-paper, var(--white));
+  border: 1px solid var(--theme-line, var(--line));
+  border-radius: 20px;
+  padding: 10px 15px 16px;
+}
+dialog.ai-review-sheet {
+  width: min(460px, calc(100vw - 28px));
+  max-height: calc(100dvh - 36px);
+  box-shadow: 0 20px 80px #0004;
+}
+.ai-review-sheet::backdrop {
+  background: #122821a8;
+}
+.ai-review-head {
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 42px;
+}
+.ai-review-head h2 {
+  font-size: 1.15rem;
+  letter-spacing: -0.025em;
+}
+.ai-review-head .ai-review-close {
+  background: none;
+  color: inherit;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  font-size: 1.3rem;
+}
+.ai-review-hint,
+.ai-review-status {
+  font-size: 0.82rem;
+  line-height: 1.42;
+  margin: 2px 0 10px;
+}
+.ai-review-status:not(:empty) {
+  margin: 9px 0 0;
+}
+.ai-review-list {
+  list-style: none;
+  margin: 3px 0 8px;
+  padding: 0;
+}
+.ai-review-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px;
+  border-top: 1px solid var(--theme-line, var(--line));
+  padding: 7px 0;
+  font-size: 0.91rem;
+}
+.ai-review-list small {
+  display: block;
+  font-size: 0.71rem;
+  margin-top: 2px;
+}
+.ai-review-actions {
+  display: flex;
+  gap: 4px;
+}
+.ai-review-actions button {
+  font-size: 0.75rem;
+  min-height: 44px;
+  padding-inline: 8px;
+}
+.ai-review-manage {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  font-size: 0.77rem;
+}
+.ai-unlock label input {
+  margin-top: 5px;
+}
+.ai-unlock button {
+  margin: 5px 5px 0 0;
+  font-size: 0.8rem;
+}

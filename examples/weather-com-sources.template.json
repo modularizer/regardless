@@ -1,0 +1,11 @@
+[
+  {
+    "id": "weather-com-selected-city",
+    "label": "Weather.com",
+    "kind": "published-forecast",
+    "mode": "browser",
+    "policy": "review",
+    "origin": "https://weather.com",
+    "url": "https://weather.com/us/YOUR-STATE/city/YOUR-CITY/tenday"
+  }
+]

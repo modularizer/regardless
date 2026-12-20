@@ -1,0 +1,176 @@
+.forecast-view {
+  margin: 9px 0;
+  padding: 13px 16px;
+  border: 1px solid var(--theme-line, #c5d8d1);
+  border-radius: 14px;
+  background: var(--theme-paper, #fbfdf9);
+  color: var(--theme-dark, #213c36);
+}
+.forecast-view h3 {
+  font:
+    400 clamp(1.23rem, 4.8vw, 1.92rem)/1.15 Georgia,
+    serif;
+  margin: 0 0 5px;
+}
+.forecast-view p {
+  margin: 5px 0;
+  font-size: 0.8rem;
+}
+.forecast-current {
+  background: linear-gradient(
+    115deg,
+    var(--theme-dark, #15433a),
+    color-mix(in srgb, var(--theme-preview, #396655) 54%, var(--theme-dark, #15433a))
+  );
+  color: #fff;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 3px 9px;
+}
+.forecast-current p {
+  color: #f6f8f4;
+  grid-column: 1/-1;
+  opacity: 0.92;
+}
+.forecast-current-temp {
+  font:
+    400 clamp(1.65rem, 7vw, 3rem)/1 Georgia,
+    serif;
+}
+.forecast-sources,
+.forecast-week-grid {
+  display: flex;
+  gap: 5px;
+  overflow: auto;
+  padding: 5px 3px;
+  scrollbar-width: thin;
+}
+.forecast-view button,
+.forecast-sources button,
+.forecast-week-grid button {
+  font-family: inherit;
+  cursor: pointer;
+}
+.forecast-sources button,
+.forecast-week-grid button {
+  min-height: 40px;
+  background: var(--theme-paper, #f5faf5);
+  color: var(--theme-dark, #204437);
+  border: 1px solid var(--theme-line, #acc8b2);
+}
+.forecast-sources button {
+  font-size: 0.75rem;
+  border-radius: 999px;
+  padding: 4px 9px;
+  white-space: nowrap;
+}
+.forecast-sources button[aria-pressed="true"],
+.forecast-week-grid button[aria-pressed="true"] {
+  background: var(--theme-dark, #204437);
+  color: #fff;
+}
+.forecast-week-grid button {
+  flex: 1 0 10%;
+  min-width: 0;
+  border-radius: 8px;
+  padding: 4px 1px;
+  display: grid;
+  line-height: 1.15;
+  font-size: 0.68rem;
+  justify-items: center;
+}
+.forecast-week-grid strong {
+  font-size: 0.91rem;
+}
+.forecast-dot-list {
+  display: grid;
+  gap: 0;
+  padding: 0;
+  margin: 8px 0 0;
+  list-style: none;
+}
+.forecast-dot-list li {
+  min-height: 36px;
+  display: grid;
+  grid-template-columns: minmax(86px, 1.3fr) minmax(54px, 1.25fr) minmax(49px, auto);
+  gap: 7px;
+  align-items: center;
+  border-top: 1px solid color-mix(in srgb, var(--theme-line, #b8c8be) 32%, transparent);
+  font-size: 0.78rem;
+}
+.forecast-dot-list strong {
+  text-align: right;
+  white-space: nowrap;
+}
+.forecast-track {
+  position: relative;
+  height: 3px;
+  background: var(--theme-line, #b5cbbd);
+  border-radius: 99px;
+  margin-inline: 5px;
+}
+.forecast-track i {
+  position: absolute;
+  left: calc(var(--fraction) * 100%);
+  transform: translateX(-50%);
+}
+.forecast-vintage-dot {
+  background: var(--theme-dark, #2c6150);
+  width: 9px;
+  height: 9px;
+  top: -3px;
+  border-radius: 50%;
+}
+.forecast-actual-tick {
+  top: -6px;
+  height: 15px;
+  border-left: 2px dashed currentColor;
+  opacity: 0.55;
+}
+.forecast-caveats,
+.forecast-observed,
+.forecast-empty {
+  color: var(--muted, #52665a);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.forecast-provider {
+  display: block;
+  color: var(--muted, #52665a);
+  font-size: 0.64rem;
+  margin-top: 1px;
+}
+.forecast-spread {
+  font-weight: 650;
+  font-size: 0.83rem;
+}
+
+.forecast-trust-rules {
+  display: grid;
+  gap: 7px;
+  list-style: none;
+  margin: 10px 0;
+  padding: 0;
+}
+.forecast-trust-rules li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--theme-line, #a5bcb2);
+  border-radius: 9px;
+}
+.forecast-trust-rules small {
+  color: var(--muted, #435a51);
+  text-align: right;
+}
+
+.forecast-exportable{position:relative}
+.forecast-exportable h3{padding-inline-end:38px}
+.forecast-export{position:absolute;inset:7px 8px auto auto;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:transparent;color:inherit}
+.forecast-export:hover{background:color-mix(in srgb,currentColor 9%,transparent)}
+.forecast-export:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.forecast-export svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+.forecast-exportable p.forecast-export-status:empty{display:none}

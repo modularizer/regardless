@@ -1,0 +1,10 @@
+import {expect,it} from "vitest";
+import {fitWeatherSurfaces} from "./home-card-fit.js";
+it("shares the height loss and keeps all forecast rows in one grid",()=>{
+  const fit=fitWeatherSurfaces({overflow:160,grid:540,hero:320,gridMin:240,heroMin:104});
+  expect(fit).toEqual({grid:447,hero:253,left:0});
+});
+it("protects the readable minimums and reports when a second pane is necessary",()=>{
+  expect(fitWeatherSurfaces({overflow:200,grid:320,hero:150,gridMin:240,heroMin:104})).toEqual({grid:240,hero:104,left:74});
+  expect(fitWeatherSurfaces({overflow:80,grid:400,hero:0,gridMin:240,heroMin:0})).toEqual({grid:320,hero:0,left:0});
+});

@@ -1,0 +1,8 @@
+# Used instead of db.yaml when DB_PORT is set: also publish the database to this computer.
+services:
+  db:
+    extends:
+      file: db.yaml
+      service: db
+    ports:
+      - "127.0.0.1:${DB_PORT}:5432"

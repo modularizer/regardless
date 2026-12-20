@@ -1,0 +1,137 @@
+.sports-map {
+  min-width: 0;
+}
+.sports-map-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.55rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.5rem;
+}
+.sports-map-heading h2 {
+  letter-spacing: -0.04em;
+  font-size: 1.18rem;
+}
+.sports-map-toolbar {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.sports-map-toolbar button {
+  min-width: 2rem;
+  min-height: 36px;
+  font-size: 0.8rem;
+  padding: 0.28rem 0.6rem;
+}
+.sports-map-toolbar button[aria-pressed="true"] {
+  background: var(--accent, #145743);
+  color: white;
+}
+.sports-map-stage {
+  border-radius: 14px;
+  overflow: hidden;
+  background: #e9efdf;
+  border: 1px solid #cfdcca;
+}
+.sports-map-stage > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 420px;
+  background: #e9efdf;
+}
+.sports-map-empty {
+  padding: 2rem;
+  font-size: 0.9rem;
+  color: #425547;
+  text-align: center;
+}
+.sports-map-selection,
+.sports-map-note {
+  font-size: 0.81rem;
+  line-height: 1.4;
+  margin-top: 0.45rem;
+  overflow-wrap: anywhere;
+}
+.sports-map-selection {
+  font-weight: 720;
+  color: var(--ink, #142922);
+}
+.sports-map-note {
+  font-size: 0.71rem;
+  color: var(--muted, #54655d);
+}
+.sports-map-legend {
+  list-style: none;
+  display: flex;
+  gap: 0.28rem 0.8rem;
+  flex-wrap: wrap;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  color: var(--muted, #54655d);
+  font-size: 0.72rem;
+}
+.sports-map-legend li {
+  display: flex;
+  gap: 0.28rem;
+  align-items: center;
+}
+.sports-map-grid {
+  pointer-events: none;
+}
+.sports-map-grid line {
+  stroke: #bdcbb9;
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+  vector-effect: non-scaling-stroke;
+}
+.sports-map-grid text {
+  fill: #4d6558;
+  font:
+    12px system-ui,
+    sans-serif;
+}
+.sports-map-ruler line {
+  stroke: #344d40;
+  stroke-width: 2;
+  stroke-dasharray: none;
+}
+.sports-map-route {
+  cursor: pointer;
+  outline: none;
+}
+.sports-map-route .sports-map-path {
+  fill: none;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.sports-map-route circle.sports-map-dot {
+  stroke: #fffefa;
+  stroke-width: 2;
+  pointer-events: none;
+}
+.sports-map-route .sports-map-hit {
+  fill: transparent;
+  stroke: transparent;
+  stroke-width: 18;
+  vector-effect: non-scaling-stroke;
+}
+.sports-map-route path.sports-map-hit {
+  fill: none;
+  pointer-events: stroke;
+}
+.sports-map-route:is(:focus-visible, .is-selected) .sports-map-path {
+  stroke-width: 7;
+}
+.sports-map-route:is(:focus-visible, .is-selected) .sports-map-dot {
+  stroke: #142922;
+  stroke-width: 3;
+}
+.sports-map-stage .is-picking,
+.sports-map-stage .is-picking .sports-map-route {
+  cursor: crosshair;
+}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Regardless · Regional capture plan</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./weather.css" />
+    <script type="module" src="./watch.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a class="brand" href="./"><img src="./logo.svg" alt="" />Regardless<span>.</span></a
+      ><a href="./">Back to forecast</a>
+    </header>
+    <main class="icon-page">
+      <h1>Regional capture plan</h1>
+      <p>Choose a center, radius and sampling distance. Previewing a plan does not start recording.</p>
+      <section class="card">
+        <form id="watch-form">
+          <div class="icon-fields">
+            <div><label for="name">Region name</label><input id="name" required maxlength="100" /></div>
+            <div>
+              <label for="latitude">Center latitude</label
+              ><input id="latitude" type="number" min="-90" max="90" step="any" required />
+            </div>
+            <div>
+              <label for="longitude">Center longitude</label
+              ><input id="longitude" type="number" min="-180" max="180" step="any" required />
+            </div>
+            <div>
+              <label for="radius">Radius (km)</label><input id="radius" type="number" min="1" max="300" step="any" required value="25" />
+            </div>
+            <div>
+              <label for="spacing">Sample spacing (km)</label
+              ><input id="spacing" type="number" min="1" max="300" step="any" required value="15" />
+            </div>
+          </div>
+          <div class="icon-actions">
+            <button type="submit">Preview capture points</button
+            ><button type="button" class="secondary" id="save-plan" disabled>Download watch list</button>
+          </div>
+        </form>
+        <p class="muted" id="plan-status" role="status"></p>
+        <ol id="plan-points" class="report-list"></ol>
+      </section>
+      <p class="muted">
+        Use the downloaded list with the local archive collector. A plan is limited to 20 locations and does not represent continuous
+        regional coverage.
+      </p>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,276 @@
+/* The catalog deliberately shares Home's type, surface, icon wells and card. */
+.knot-mode { min-height: 100svh; }
+.knot-mode .knot-mast {
+  display:flex;
+  min-height:0;
+  padding-top:clamp(.5rem,2.3vw,1.45rem);
+  width:min(calc(100% - 2rem),65rem);
+}
+.knot-mast .home-wordmark { color:var(--home-text); font-size:clamp(1.42rem,3vw,2rem); }
+.knot-mast .home-wordmark span { margin-left: 0; }
+.knot-mast .home-wordmark img { width:clamp(42px,5vw,62px); }
+.knot-main { padding:clamp(.6rem,2vw,1.15rem) 0 max(1rem,env(safe-area-inset-bottom)); }
+.knot-mode .knot-card { padding:clamp(.7rem,2.7vw,1.8rem); }
+.knot-section-head { display:flex; justify-content:space-between; align-items:center; gap:.5rem; margin-bottom:.45rem; }
+.knot-section-head h1,.knot-lesson h1 { color:var(--home-text); font-family:Georgia,serif; font-weight:400; margin:0; }
+.knot-section-head h1 { font-size:clamp(1.95rem,4vw,3rem); line-height:1; }
+.knot-mode button,.knot-mode a { -webkit-tap-highlight-color:transparent; }
+.knot-mode button { cursor:pointer; }
+.knot-control {
+  display:grid; place-items:center; box-sizing:border-box; flex:none;
+  width:42px; min-height:42px; padding:0; border:1px solid transparent; border-radius:10px;
+  background:#172b4142; color:#e2f0fb;
+}
+.knot-control:hover,.knot-control[aria-expanded=true],.knot-control[aria-current=step] {
+  background:#aecfe72e; border-color:#a8d8ff42;
+}
+.knot-control svg {
+  width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.75;
+  stroke-linecap:round; stroke-linejoin:round;
+}
+.knot-control:disabled { opacity:.38; cursor:default; }
+#knot-search { padding:.04rem 0 .35rem; }
+#knot-query {
+  width:min(100%,24rem); min-height:40px; border:1px solid var(--home-border); border-radius:8px;
+  background:var(--home-surface); color:var(--home-text); padding:.35rem .64rem; font:inherit;
+}
+#knot-query::placeholder { color:var(--home-muted); }
+.knot-filters {
+  display:flex; flex-wrap:nowrap; gap:.24rem; width:100%; overflow-x:auto; scrollbar-width:none;
+  padding:.12rem .18rem .48rem; margin:0 -.08rem .2rem; touch-action:pan-x pan-y;
+  border-bottom:1px solid var(--home-border);
+}
+.knot-filters::-webkit-scrollbar { display:none; }
+.knot-filters button { width:42px;min-height:42px;flex:none;background:#172b412f; }
+.knot-filters button:hover,.knot-filters button[aria-pressed=true] {
+  background:#88bcf030;border-color:#a8d8ff63;color:#f1f7fd;
+}
+.knot-result { margin:0; color:var(--home-muted); }
+.knot-result:not(.is-empty) { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap; }
+.knot-result.is-empty { padding:.7rem 0 .35rem;font-size:.86rem; }
+.knot-list { display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.38rem;list-style:none;margin:0; padding:0; }
+.knot-list li { min-width:0; }
+.knot-tile {
+  display:grid;grid-template-rows:clamp(63px,9.2vw,119px) minmax(30px,auto);
+  height:100%; min-width:0; overflow:hidden; border:1px solid transparent;
+  border-radius:10px; background:#15314949; color:var(--home-text);
+}
+.knot-tile:hover,.knot-tile:focus-visible { border-color:#b0d7f76b;background:#47729663; }
+.knot-tile-art,.knot-lesson-art { display:grid;place-items:center;min-width:0;min-height:0; }
+.knot-image { position:relative;display:block;aspect-ratio:360/234;width:100%;max-height:100%; }
+.knot-image > canvas,.knot-image > svg { position:absolute;inset:0;width:100%;height:100%;object-fit:contain; }
+.knot-tile-art .knot-image { width:100%;height:100%; }
+.knot-tile-name {
+  display:flex; align-items:center; justify-content:center; margin:0; padding:0 .2rem .29rem;
+  text-align:center; font:650 clamp(.78rem,1.2vw,1.02rem)/1.12 system-ui,sans-serif; color:var(--home-text);
+}
+.knot-footer { padding:.5rem .1rem 0;margin:0;font-size:.71rem;color:var(--home-muted); }
+.knot-lesson-top { display:flex;align-items:center;gap:.55rem; }
+.knot-lesson-heading { flex:1; min-width:0; }
+.knot-lesson h1 { font-size:clamp(1.65rem,4.5vw,2.85rem);line-height:1.03; }
+.knot-lesson-heading>p { color:var(--home-muted);margin:.2rem 0 0;font-size:.82rem; }
+.knot-lesson-body { display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);margin-top:.68rem;border-top:1px solid var(--home-border);gap:.65rem; }
+.knot-lesson-plate { display:grid;grid-template-rows:auto min-content;align-content:center;margin:0; min-width:0; }
+.knot-lesson-art { background:#14263965;border-radius:12px;margin:.55rem 0 0;aspect-ratio:1.7; }
+.knot-lesson-art .knot-image { height:100%; }
+.knot-legend { display:flex;flex-wrap:wrap;gap:.3rem .7rem;padding:.28rem 0 0;color:var(--home-muted);font-size:.71rem; }
+.knot-legend span { display:flex;align-items:center;gap:.25rem; }
+.knot-legend span::before { content:"";width:6px;height:6px;border-radius:50%;background:#f7c5a4; }
+.knot-legend .legend-motion::before { width:12px;height:0; border-radius:0; background:none; border-top:1px dashed #f7c5a4; }
+.knot-legend .legend-second::before { background:#94d7ff; }
+.knot-instructions { padding:.5rem .1rem .1rem;align-self:center; }
+.knot-counter { color:#b7ccd9;font-variant-numeric:tabular-nums;letter-spacing:.08em;font-size:.74rem;margin:0; }
+.knot-instructions h2 { font-size:clamp(1.15rem,2.5vw,1.7rem);line-height:1.08;margin:.26rem 0 .45rem; }
+.knot-instruction-text { margin:0;max-width:52ch;font-size:.94rem;line-height:1.4;color:#dcebf9; }
+.knot-lesson-controls { display:flex;align-items:center;gap:.24rem;margin-top:.65rem; }
+.knot-step-marks { display:flex;gap:.19rem;min-width:0; }
+.knot-step-marks .knot-control { width:34px;min-height:42px;background:none; }
+.knot-step-dot { width:8px;height:8px;border-radius:50%;background:#a4bdd28c; }
+.knot-step-marks [aria-current="step"] .knot-step-dot {
+  background:#e5f4ff;box-shadow:0 0 0 3px #8cb9e04a;
+}
+
+.knot-lesson-controls .is-primary { background:#80afd641;border-color:#b2def56b; }
+.knot-reference { margin-left:auto; }
+.knot-motion { stroke:#f7c5a4;stroke-width:2.1;stroke-dasharray:4 5;fill:none; }
+.knot-tip { fill:#f7c5a4;stroke:#27394e;stroke-width:2; }
+.knot-art { overflow:visible; }
+.knot-strand path { fill:none;stroke-linejoin:round;stroke-linecap:round; }
+.knot-strand .edge{stroke:#3c4a55;stroke-width:14}
+.knot-strand .body{stroke:#d8c7ad;stroke-width:10.5}
+.knot-strand.strand-blue .body{stroke:#91c7e8}
+.knot-strand .shine{stroke:#fff4db;stroke-width:1.6;opacity:.65}
+.knot-strand .braid{stroke:#6f6b69;stroke-width:4;stroke-dasharray:.7 3;opacity:.3}
+.knot-bridge path{stroke-linecap:butt}
+.knot-post{fill:#4f6b7d;stroke:#92adbb}
+.knot-post-grain{fill:none;stroke:#adc1c74a}
+@media (max-width:900px){.knot-list{grid-template-columns:repeat(4,minmax(0,1fr));}}
+@media (max-width:620px){
+  .knot-main {width:100%;}
+  .knot-mode .knot-card {padding:.65rem .46rem .55rem;border-inline:0;border-radius:15px;}
+  .knot-section-head {margin:.04rem .2rem .2rem;}
+  .knot-list {grid-template-columns:repeat(3,minmax(0,1fr));gap:.31rem;}
+  .knot-tile {grid-template-rows:clamp(62px,21vw,103px) auto;}
+  .knot-tile-name {min-height:29px;}
+  .knot-footer{padding-inline:.55rem;}
+  .knot-lesson-body {grid-template-columns:minmax(0,1fr);gap:.36rem;}
+  .knot-lesson-top,.knot-instructions{padding-inline:.24rem;}
+  .knot-lesson-art {aspect-ratio:1.61;}
+  .knot-instructions {padding-bottom:.3rem;}
+  .knot-lesson-controls {gap:.17rem;}
+  .knot-lesson-controls>.knot-control {width:40px;}
+}
+
+/* The toolbar is a sibling of the turning card, so it never rotates or shifts. */
+.home-forecast-primary { position: relative; }
+.home-forecast-primary > .home-date-tools { z-index: 8; }
+.home-knot-options, .home-knots-open .home-weather-options { display: none; }
+.home-knots-open .home-knot-options { display: block; }
+.home-knots-open :is(#home-now, #home-week, #home-place-name, #home-sun-moon, #personal-home, #home-status, #forecast-coach-open) {
+  display: none !important;
+}
+.home-knots-open .home-forecast-primary > .home-sky[data-home-mode="knots"] { display: block; }
+.home-forecast-primary .home-knot-switch { width: 40px; }
+.home-forecast-primary .home-knot-switch [data-mode-weather] { color: #d7ebff; }
+.home-knot-panel { padding-block-start: .65rem; }
+.home-knot-panel .knot-footer { margin: .75rem 0 0; }
+.home-knot-panel .knot-section-head,
+.home-knot-panel .knot-lesson-top { padding-inline-end: 94px; }
+.knot-tile { color: inherit; font: inherit; cursor: pointer; }
+@media (max-width: 560px) {
+  .home-forecast-primary .home-knot-switch { width: 44px; }
+}
+
+.home-knots-open .home-knot-panel #knot-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(92px, .7fr);
+  gap: clamp(8px, 3vw, 38px);
+  min-height: clamp(100px, 18dvh, 158px);
+}
+.knot-summary .knot-summary-title {
+  padding: 0;
+  color: var(--home-text);
+  font-size: clamp(1.52rem, 4.2vw, 3.7rem);
+  line-height: 1;
+  margin-block-end: .22em;
+  overflow-wrap: anywhere;
+}
+.knot-summary-step { color: #efcfaa; font-weight: 610; }
+.knot-summary-instruction { color: #d9e8f7; font-size: .82rem; }
+.knot-summary-controls { display: flex; gap: .25rem; margin-block-start: .26rem; }
+.knot-summary-visual { min-width: 0; display: grid; place-items: center; }
+.knot-summary-visual .knot-image { width: min(100%, 290px); max-height: 150px; }
+.knot-grid-surface .home-day-track { scroll-padding-inline: 0; }
+.knot-grid-surface .knot-grid-columns {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(100% / var(--carousel-columns));
+}
+.knot-grid-col { scroll-snap-align: start; min-width: 0; }
+.knot-grid-col > .knot-grid-head {
+  block-size: 38px;
+  min-height: 38px;
+  overflow: hidden;
+  padding: .18rem .12rem;
+  font: 650 clamp(.57rem, 1.05vw, .8rem)/1.03 system-ui, sans-serif;
+  inline-size: 100%;
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.knot-grid-head[aria-pressed="true"] {
+  background: #91d4ff24;
+  box-shadow: inset 0 -2px #a7d7fa;
+  border-radius: 8px 8px 0 0;
+}
+.knot-grid-col .knot-grid-stages {
+  position: relative;
+  inset: auto;
+  height: auto;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: none;
+  grid-auto-rows: calc(var(--revision-height) / 8);
+}
+.knot-grid-stages :is(.knot-stage-cell, .knot-grid-empty) { border-top: 1px solid #cee4f51a; }
+.knot-grid-stages .knot-stage-cell[aria-current="step"] .revision-cell-mark {
+  background: #91d4ff2a;
+  border-color: #a8d8ff8a;
+}
+.knot-stage-cell .knot-image { width: 100%; height: 100%; }
+.knot-grid-surface .home-day-slide:disabled { visibility: hidden; }
+@media (max-width: 560px) {
+  .home-knot-panel .knot-summary { padding-inline: 4px; }
+  .knot-summary-controls .knot-control { height: 40px; }
+}
+
+.knot-grid-head > span {
+  inline-size: 100%;
+  min-inline-size: 0;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+
+.home-knots-open .home-forecast-primary > .home-sky[data-home-mode="knots"] {
+  box-sizing: border-box;
+  block-size: var(--knot-card-height);
+}
+.home-knots-open .home-knot-panel {
+  box-sizing: border-box;
+  block-size: var(--knot-panel-height);
+  padding-block-start: 0;
+}
+.home-knot-panel #knot-library {
+  height: 100%;
+  display: grid;
+  grid-template-rows: var(--knot-summary-height, 104px) minmax(0, 1fr) auto;
+}
+.home-knots-open .home-knot-panel #knot-summary {
+  min-height: 0;
+  padding-block: 3px 7px;
+}
+.knot-summary-copy {
+  max-block-size: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6887a1 transparent;
+}
+.knot-summary-visual { max-block-size: 100%; min-height: 0; }
+.knot-summary-visual .knot-image { max-block-size: min(100%, 150px); }
+.home-knot-panel .knot-grid-surface {
+  display: grid;
+  min-height: 0;
+  margin-block-start: 0;
+}
+.knot-grid-surface :is(.home-day-slider, .home-day-track, .knot-grid-columns) {
+  height: 100%;
+  min-height: 0;
+}
+.knot-grid-col {
+  display: grid;
+  grid-template-rows: var(--knot-column-head, 35px) minmax(0, 1fr);
+  min-height: 0;
+}
+.knot-grid-col > .knot-grid-head {
+  min-height: 0;
+  block-size: 100%;
+}
+.knot-grid-col .knot-grid-stages {
+  height: 100%;
+  grid-template-rows: repeat(var(--knot-stage-count, 8), minmax(0, 1fr));
+  grid-auto-rows: auto;
+}
+
+.knot-summary-visual { grid-template-rows: minmax(0, 1fr) auto; }
+.knot-summary-visual .knot-summary-controls { margin-block-start: 0; }
+@media (max-width: 560px) {
+  .knot-summary .knot-summary-title { font-size: clamp(1.25rem, 5.5vw, 1.68rem); }
+  .knot-summary-instruction { font-size: .75rem; line-height: 1.22; }
+  .knot-summary-visual .knot-summary-controls .knot-control { width: 36px; min-height: 34px; height: 34px; }
+}
+@media (max-width: 560px) {
+  .knot-summary-visual { box-sizing: border-box; padding-block-start: 38px; }
+}

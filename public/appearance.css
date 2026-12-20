@@ -1,0 +1,121 @@
+/* Keep weather data and conditions legible; themes adjust paint, not meaning. */
+:root {
+  --theme-dark: #193e37;
+  --theme-bright: #cdf2cf;
+  --theme-paper: #f9fcf7;
+  --theme-line: #abc7b2;
+  --theme-preview: #325b53;
+  --theme-accent: #cdf2cf;
+}
+.voice-desk {
+  background: var(--theme-dark);
+}
+.voice-desk::after {
+  background: linear-gradient(
+    95deg,
+    var(--theme-dark) 0%,
+    color-mix(in srgb, var(--theme-dark) 91%, transparent) 41%,
+    color-mix(in srgb, var(--theme-dark) 24%, transparent) 100%
+  );
+}
+.ask-page[data-turn] > .voice-turn-label:not([hidden]),
+.ask-page > .voice-turn-label:not([hidden]) {
+  background: var(--theme-bright);
+  color: var(--theme-dark);
+}
+.voice-composer .voice-primary,
+#ask-submit {
+  border-color: var(--theme-line);
+}
+.voice-composer:focus-within {
+  box-shadow: 0 -12px 32px color-mix(in srgb, var(--theme-accent) 27%, transparent);
+}
+#appearance-sheet {
+  max-height: min(88dvh, 740px);
+  overflow: auto;
+}
+.appearance-label {
+  font-size: 0.82rem;
+  margin: 0 0 12px;
+}
+.appearance-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+.appearance-grid .appearance-tile {
+  display: grid;
+  grid-template-rows: 43px minmax(33px, auto);
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--theme-line);
+  border-radius: 10px;
+  background: var(--theme-paper);
+  color: var(--theme-dark);
+  white-space: normal;
+  line-height: 1.05;
+  text-align: left;
+  justify-items: stretch;
+  gap: 0;
+}
+.appearance-tile img {
+  display: block;
+  width: 100%;
+  height: 43px;
+  object-fit: cover;
+  background: var(--theme-preview);
+}
+.appearance-tile span {
+  font-size: 0.77rem;
+  font-weight: 720;
+  padding: 6px 5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.appearance-tile[aria-pressed="true"] {
+  outline: 2px solid var(--theme-dark);
+  outline-offset: 1px;
+}
+.appearance-tile[aria-pressed="true"] span {
+  background: var(--theme-bright);
+}
+.appearance-tile[aria-pressed="true"] span::after {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border: solid currentColor;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+  margin-left: auto;
+  flex: none;
+}
+.appearance-accent {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+.appearance-accent input[type="color"] {
+  width: 43px;
+  min-height: 34px;
+  padding: 3px;
+  cursor: pointer;
+  margin: 0;
+}
+.appearance-accent label {
+  font-size: 0.8rem;
+  margin: 0;
+}
+.appearance-accent button {
+  margin-left: auto;
+  font-size: 0.78rem;
+  min-height: 36px;
+}
+#appearance-status {
+  font-size: 0.78rem;
+  margin: 7px 0 0;
+}
+#appearance-status:empty {
+  display: none;
+}

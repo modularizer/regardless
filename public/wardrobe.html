@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#f5f4ef" />
+    <title>Regardless · Wardrobe</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./wardrobe.css" />
+    <script type="module" src="./wardrobe.js"></script>
+    <link rel="stylesheet" href="./household.css" />
+    <script type="module" src="./household.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a class="brand" href="./"><img src="./logo.svg" alt="" />Regardless<span>.</span></a>
+      <nav class="household-nav" aria-label="Workspace">
+        <a href="./">Forecast explorer</a>
+        <div class="household-slot" data-household></div>
+      </nav>
+    </header>
+    <main class="wardrobe-page">
+      <header class="wardrobe-head">
+        <div>
+          <p class="eyebrow">MY WEATHER LOG</p>
+          <h1>Wardrobe</h1>
+        </div>
+        <button type="button" id="wardrobe-add" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>Add item
+        </button>
+      </header>
+      <p id="wardrobe-status" class="muted" role="status">Opening your wardrobe…</p>
+      <div class="wardrobe-layout" id="wardrobe-layout" hidden>
+        <section class="wardrobe-preview" aria-labelledby="wardrobe-selected">
+          <div class="wardrobe-stage">
+            <canvas
+              id="wardrobe-canvas"
+              tabindex="0"
+              role="group"
+              aria-label="Garment illustration. Rotate with the left and right arrow keys."
+              hidden
+            ></canvas>
+            <div id="wardrobe-illustration" class="wardrobe-illustration" hidden></div>
+            <span class="wardrobe-orbit" id="wardrobe-orbit" aria-hidden="true" hidden>Drag to turn</span>
+          </div>
+          <div class="wardrobe-selected-bar">
+            <div>
+              <p class="eyebrow">SELECTED ITEM</p>
+              <h2 id="wardrobe-selected"></h2>
+            </div>
+            <button class="secondary" type="button" id="wardrobe-edit">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4zm10-10 4 4" /></svg>Edit item
+            </button>
+          </div>
+          <p id="wardrobe-preview-meta" class="muted"></p>
+          <p id="wardrobe-preview-notes"></p>
+          <button type="button" id="wardrobe-view-photo" class="secondary wardrobe-view-photo" aria-haspopup="dialog" hidden>
+            <img id="wardrobe-photo-thumb" alt="" /><span>View item photo</span>
+          </button>
+        </section>
+        <section class="wardrobe-closet" aria-labelledby="wardrobe-closet-title">
+          <header>
+            <h2 id="wardrobe-closet-title">My items</h2>
+            <span id="wardrobe-count"></span>
+          </header>
+          <div class="wardrobe-items" id="wardrobe-items"></div>
+        </section>
+      </div>
+      <section id="wardrobe-empty" class="wardrobe-empty" hidden>
+        <svg viewBox="0 0 80 62" aria-hidden="true">
+          <path d="M40 20v-3a7 7 0 1 0-7-7m7 10 30 23a5 5 0 0 1-3 9H13a5 5 0 0 1-3-9z" />
+          <path d="M31 7c1 1 1 2 1 3" />
+        </svg>
+        <h2>Start with one thing you wear often.</h2>
+        <p class="muted">Give it your own name so you can find it later in the weather log.</p>
+        <button type="button" id="wardrobe-empty-add">Add your first item</button>
+      </section>
+      <dialog class="wardrobe-sheet card" id="wardrobe-sheet" aria-labelledby="wardrobe-sheet-title">
+        <form id="wardrobe-form">
+          <header class="wardrobe-sheet-head">
+            <h2 id="wardrobe-sheet-title">Add an item</h2>
+            <button class="secondary wardrobe-close" type="button" id="wardrobe-close" aria-label="Close wardrobe editor">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+            </button>
+          </header>
+          <label for="wardrobe-label">Item name</label>
+          <input
+            id="wardrobe-label"
+            name="label"
+            type="text"
+            maxlength="80"
+            placeholder="e.g. Blue weekend jacket"
+            required
+            autocomplete="off"
+          />
+          <div class="wardrobe-describe">
+            <label for="wardrobe-description">Describe the look <span class="muted">(optional)</span></label>
+            <div>
+              <input id="wardrobe-description" type="text" maxlength="180" placeholder="e.g. Purple shirt with a yellow stripe" /><button
+                class="secondary"
+                type="button"
+                id="wardrobe-describe"
+              >
+                Preview
+              </button>
+            </div>
+            <p id="wardrobe-describe-status" class="muted" role="status"></p>
+          </div>
+          <fieldset>
+            <legend>3D shape <span class="muted">(optional)</span></legend>
+            <div class="wardrobe-edit-shape-layout">
+              <div id="wardrobe-shapes" class="wardrobe-shapes"></div>
+              <div id="wardrobe-edit-stage" class="wardrobe-edit-stage" hidden></div>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Pattern</legend>
+            <div id="wardrobe-patterns" class="wardrobe-patterns"></div>
+          </fieldset>
+          <fieldset id="wardrobe-cut-field" hidden>
+            <legend>Sleeves</legend>
+            <div id="wardrobe-cuts" class="wardrobe-cuts"></div>
+          </fieldset>
+          <fieldset>
+            <legend>Color <span class="muted">(optional)</span></legend>
+            <div id="wardrobe-color-modes" class="wardrobe-color-modes" role="group" aria-label="Color to change" hidden>
+              <button class="secondary" type="button" id="wardrobe-color-base" aria-pressed="true">Base</button>
+              <button class="secondary" type="button" id="wardrobe-color-accent" aria-pressed="false">Accent</button>
+            </div>
+            <div id="wardrobe-colors" class="wardrobe-colors"></div>
+            <label id="wardrobe-custom-color" for="wardrobe-color-picker">
+              <span>More colors</span><input type="color" id="wardrobe-color-picker" value="#4d7168" />
+            </label>
+          </fieldset>
+          <div>
+            <label for="wardrobe-material">Material <span class="muted">(optional)</span></label>
+            <input id="wardrobe-material" name="material" maxlength="100" placeholder="e.g. Merino wool" />
+          </div>
+          <fieldset>
+            <legend>Warmth <span class="muted">(optional)</span></legend>
+            <div id="wardrobe-warmth" class="wardrobe-warmth"></div>
+          </fieldset>
+          <label for="wardrobe-notes">Notes <span class="muted">(optional)</span></label>
+          <textarea
+            id="wardrobe-notes"
+            name="notes"
+            rows="2"
+            maxlength="500"
+            placeholder="Fit, layers it works with, or where you use it"
+          ></textarea>
+          <section class="wardrobe-photo-editor" aria-labelledby="wardrobe-photo-label">
+            <h3 id="wardrobe-photo-label">Item photo <span class="muted">(optional)</span></h3>
+            <div class="wardrobe-photo-edit-row">
+              <img id="wardrobe-photo-preview" alt="Selected item photo" hidden />
+              <div class="wardrobe-photo-actions">
+                <input type="file" id="wardrobe-photo-file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden />
+                <button class="secondary" type="button" id="wardrobe-choose-photo">Choose photo</button>
+                <button class="secondary" type="button" id="wardrobe-remove-photo" hidden>Remove photo</button>
+                <button class="secondary" type="button" id="wardrobe-build-photo" hidden>Build from photo</button>
+                <button type="button" id="wardrobe-photo-retry" hidden>Retry photo</button>
+              </div>
+            </div>
+            <p id="wardrobe-photo-status" role="status" class="muted"></p>
+            <section class="wardrobe-archive-confirm" id="wardrobe-photo-consent" aria-labelledby="wardrobe-photo-consent-title" hidden>
+              <h3 id="wardrobe-photo-consent-title">Send this photo?</h3>
+              <p>
+                Only a smaller copy of this photo, with metadata removed, is sent to the configured model. It drafts an approximate design
+                using available shapes, colors, and patterns. You review the draft before saving.
+              </p>
+              <div>
+                <button class="secondary" type="button" id="wardrobe-photo-cancel-build">Cancel</button
+                ><button type="button" id="wardrobe-photo-confirm-build">Send photo &amp; draft</button>
+              </div>
+            </section>
+          </section>
+          <p id="wardrobe-editor-status" class="muted" role="status"></p>
+          <footer class="wardrobe-sheet-footer">
+            <button type="button" id="wardrobe-archive" class="secondary" hidden>Archive item</button>
+            <button type="submit" id="wardrobe-save">Save item</button>
+          </footer>
+          <section id="wardrobe-archive-confirm" class="wardrobe-archive-confirm" aria-labelledby="wardrobe-archive-title" hidden>
+            <h3 id="wardrobe-archive-title">Archive this item?</h3>
+            <p>It leaves your wardrobe. Past observations keep the item as you logged it.</p>
+            <div>
+              <button type="button" class="secondary" id="wardrobe-keep">Keep item</button
+              ><button type="button" id="wardrobe-confirm-archive">Archive</button>
+            </div>
+          </section>
+        </form>
+      </dialog>
+      <dialog class="wardrobe-sheet card" id="wardrobe-photo-viewer" aria-labelledby="wardrobe-photo-title">
+        <header class="wardrobe-sheet-head">
+          <h2 id="wardrobe-photo-title">Item photo</h2>
+          <button class="secondary wardrobe-close" type="button" id="wardrobe-photo-close" aria-label="Close item photo">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+          </button>
+        </header>
+        <img id="wardrobe-full-photo" alt="" />
+      </dialog>
+    </main>
+  </body>
+</html>

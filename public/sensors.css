@@ -1,0 +1,265 @@
+.sensors-page {
+  padding-bottom: 38px;
+}
+.sensor-intro {
+  display: flex;
+  justify-content: space-between;
+  align-items: end;
+  gap: 20px;
+  padding: 19px 0 21px;
+}
+.sensor-intro h1 {
+  font-size: clamp(2.65rem, 6vw, 4.8rem);
+  margin: 5px 0 8px;
+}
+.sensor-private {
+  flex: none;
+  border: 1px solid #c8d8cc;
+  color: #285345;
+  background: #e9f1e8;
+  font-size: 0.76rem;
+  font-weight: 720;
+  border-radius: 999px;
+  padding: 6px 10px;
+}
+.sensor-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.34fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+}
+.sensors-page h2 {
+  font-size: 1.23rem;
+  letter-spacing: -0.025em;
+}
+.sensors-page h3 {
+  font-size: 1rem;
+  margin: 13px 0 5px;
+}
+.sensor-types {
+  display: flex;
+  gap: 5px;
+  margin-top: 10px;
+}
+.sensor-types button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  min-height: 43px;
+  padding: 5px;
+  font-size: 0.77rem;
+  white-space: normal;
+}
+.sensor-types button[aria-pressed="true"] {
+  background: #155543;
+  color: #fff;
+  border-color: #155543;
+}
+.sensor-types svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.sensor-steps {
+  padding-left: 20px;
+  margin: 8px 0 13px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.47;
+}
+.sensor-steps li + li {
+  margin-top: 5px;
+}
+.sensor-steps strong {
+  color: var(--ink);
+}
+.sensors-page code,
+.sensor-help pre {
+  overflow-wrap: anywhere;
+}
+.sensor-help pre {
+  white-space: pre-wrap;
+  background: #eff4ec;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 0.76rem;
+}
+.sensors-page form {
+  margin-top: 10px;
+}
+.sensors-page fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.sensors-page label {
+  margin: 8px 0 4px;
+}
+.sensors-page label .muted {
+  font-weight: 500;
+}
+.sensor-ip-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(75px, 0.35fr);
+  gap: 6px;
+}
+.sensor-ip-grid.sensor-ha-grid {
+  grid-template-columns: minmax(0, 1fr) minmax(68px, 0.34fr) minmax(68px, 0.37fr);
+}
+.sensor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+}
+.sensor-actions button,
+.sensor-reload {
+  min-height: 40px;
+  font-size: 0.8rem;
+  padding-inline: 9px;
+}
+.sensor-preview {
+  margin-top: 8px;
+  padding: 10px;
+  border: 1px solid #c9ddce;
+  border-radius: 10px;
+  background: #edf5ed;
+}
+.sensor-preview-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.sensor-preview .muted {
+  font-size: 0.76rem;
+}
+.sensor-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 6px 0;
+}
+.sensor-metric {
+  min-width: 89px;
+  background: #fff;
+  border: 1px solid #dae6d9;
+  border-radius: 8px;
+  padding: 6px 7px;
+}
+.sensor-metric span,
+.sensor-metric strong {
+  display: block;
+}
+.sensor-metric span {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+.sensor-metric strong {
+  font-size: 0.96rem;
+  font-variant-numeric: tabular-nums;
+}
+.sensor-feedback:not(:empty),
+.sensor-notice {
+  margin-top: 8px;
+  font-size: 0.82rem;
+}
+.sensor-feedback[data-error="true"] {
+  color: #8e3e24;
+}
+.sensor-notice {
+  border: 1px solid #e6d4b2;
+  border-radius: 9px;
+  background: #fdf2dc;
+  color: #66441c;
+  padding: 8px 10px;
+  margin: 0 0 11px;
+}
+.sensor-help {
+  border-top: 1px solid var(--line);
+  margin-top: 13px;
+  padding-top: 8px;
+  font-size: 0.81rem;
+}
+.sensor-help summary {
+  cursor: pointer;
+  font-weight: 700;
+}
+.sensor-help p {
+  margin: 7px 0;
+  color: var(--muted);
+}
+.sensor-saved-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.sensor-saved [role="status"]:not(:empty) {
+  margin-top: 6px;
+}
+.sensor-saved-source {
+  min-width: 0;
+  border-top: 1px solid var(--line);
+  margin-top: 9px;
+  padding-top: 9px;
+  overflow-wrap: anywhere;
+}
+.sensor-saved-source h3 {
+  margin: 0 0 3px;
+}
+.sensor-saved-source .sensor-preview {
+  padding: 7px 8px;
+}
+.sensor-footer {
+  border-top: 1px solid var(--line);
+  margin-top: 13px;
+  padding-top: 8px;
+  font-size: 0.76rem;
+}
+.sensor-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+@media (max-width: 740px) {
+  .sensor-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .sensor-intro {
+    padding: 11px 0 13px;
+    gap: 8px;
+  }
+}
+@media (max-width: 405px) {
+  .sensor-intro {
+    align-items: start;
+    flex-direction: column;
+  }
+  .sensor-private {
+    padding: 3px 7px;
+  }
+  .sensor-types button {
+    font-size: 0.72rem;
+    gap: 4px;
+  }
+  .sensor-types svg {
+    width: 15px;
+    height: 15px;
+  }
+  .sensor-ip-grid.sensor-ha-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(62px, 0.37fr) minmax(67px, 0.42fr);
+  }
+}

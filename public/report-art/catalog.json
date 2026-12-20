@@ -1,0 +1,175 @@
+{
+  "version": 1,
+  "icons": [
+    {
+      "id": "sun",
+      "label": "Sun"
+    },
+    {
+      "id": "cloud",
+      "label": "Cloud"
+    },
+    {
+      "id": "rain",
+      "label": "Rain"
+    },
+    {
+      "id": "snow",
+      "label": "Snow"
+    },
+    {
+      "id": "wind",
+      "label": "Wind"
+    },
+    {
+      "id": "fog",
+      "label": "Fog"
+    },
+    {
+      "id": "lightning",
+      "label": "Lightning"
+    },
+    {
+      "id": "hail",
+      "label": "Hail"
+    },
+    {
+      "id": "thermometer",
+      "label": "Temperature"
+    },
+    {
+      "id": "moon",
+      "label": "Moon"
+    },
+    {
+      "id": "aurora",
+      "label": "Aurora"
+    },
+    {
+      "id": "mountain",
+      "label": "Mountain"
+    },
+    {
+      "id": "trees",
+      "label": "Trees"
+    },
+    {
+      "id": "trail",
+      "label": "Trail"
+    },
+    {
+      "id": "bike",
+      "label": "Bike"
+    },
+    {
+      "id": "boots",
+      "label": "Hiking boots"
+    },
+    {
+      "id": "ski",
+      "label": "Skis"
+    },
+    {
+      "id": "mud",
+      "label": "Mud"
+    },
+    {
+      "id": "ice",
+      "label": "Ice"
+    },
+    {
+      "id": "waves",
+      "label": "Surf"
+    },
+    {
+      "id": "water",
+      "label": "Water"
+    },
+    {
+      "id": "fire",
+      "label": "Fire"
+    },
+    {
+      "id": "parking",
+      "label": "Parking"
+    },
+    {
+      "id": "crowd",
+      "label": "Crowd"
+    },
+    {
+      "id": "jacket",
+      "label": "Jacket"
+    },
+    {
+      "id": "layers",
+      "label": "Layers"
+    },
+    {
+      "id": "check",
+      "label": "Yes / good"
+    },
+    {
+      "id": "alert",
+      "label": "Caution"
+    },
+    {
+      "id": "pin",
+      "label": "Location"
+    },
+    {
+      "id": "clock",
+      "label": "Time"
+    },
+    {
+      "id": "ruler",
+      "label": "Measurement"
+    },
+    {
+      "id": "note",
+      "label": "Note"
+    },
+    {
+      "id": "camera",
+      "label": "Photo"
+    },
+    {
+      "id": "question",
+      "label": "Unsure"
+    }
+  ],
+  "illustrations": [
+    {
+      "id": "alpine",
+      "label": "Alpine snow"
+    },
+    {
+      "id": "forest",
+      "label": "Pine forest"
+    },
+    {
+      "id": "coast",
+      "label": "Coastline"
+    },
+    {
+      "id": "storm",
+      "label": "Passing storm"
+    },
+    {
+      "id": "aurora",
+      "label": "Northern lights"
+    },
+    {
+      "id": "golden-hour",
+      "label": "Golden hour"
+    },
+    {
+      "id": "lake",
+      "label": "Still lake"
+    },
+    {
+      "id": "city",
+      "label": "City weather"
+    }
+  ]
+}

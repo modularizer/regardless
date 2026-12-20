@@ -1,0 +1,41 @@
+html:has(.ask-embedded),
+body.ask-embedded {
+  color-scheme: dark;
+  background: #172739;
+  color: #edf3f8;
+  --paper: #172739;
+  --white: #21354a;
+  --line: #aec7df38;
+  --ink: #edf3f8;
+  --muted: #b3c4d4;
+  --accent: #acd5fb;
+  --tint: #263d54;
+  --theme-paper: #172739;
+  --theme-dark: #162739;
+  --theme-line: #aec7df38;
+  --theme-accent: #acd5fb;
+  margin: 0;
+}
+.ask-embedded
+  :is(.mast, .voice-desk, .ask-composer, #weather-landing-history, .personal-home, #ask-forecast-notice, #ask-recent, #ask-turn-label) {
+  display: none !important;
+}
+.ask-embedded .ask-page {
+  max-width: none;
+  padding: 5px 1px;
+  margin: 0;
+  min-height: 0;
+}
+.ask-embedded .ask-result {
+  color: var(--ink);
+  background: #21354a;
+  margin: 7px 0;
+  border-color: var(--line);
+  box-shadow: none;
+}
+.ask-embedded .ask-answer-text {
+  color: var(--ink);
+}
+.ask-embedded :is(.eyebrow, #ask-status):empty {
+  display: none;
+}

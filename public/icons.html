@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Regardless · Weather icon studio</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./weather.css" />
+    <script type="module" src="./icon-gallery.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a class="brand" href="./"><img src="./logo.svg" alt="" />Regardless<span>.</span></a
+      ><a href="./">Back to forecast</a>
+    </header>
+    <main class="icon-page">
+      <h1>Weather icon studio</h1>
+      <section class="card icon-studio" aria-label="Configure a weather icon">
+        <div class="icon-stage">
+          <div id="icon-preview" class="icon-preview"></div>
+          <p id="preview-summary"></p>
+          <div class="icon-actions">
+            <button id="copy-svg" type="button" class="secondary">Copy SVG</button
+            ><button id="download-svg" type="button">Download SVG</button>
+          </div>
+          <p id="icon-status" role="status"></p>
+        </div>
+        <div class="icon-editor">
+          <div class="icon-switch" aria-label="Icon editor controls">
+            <button type="button" class="secondary" id="weather-tab" aria-pressed="true" aria-controls="weather-controls">Weather</button>
+            <button type="button" class="secondary" id="style-tab" aria-pressed="false" aria-controls="style-controls">Style</button>
+          </div>
+          <div id="weather-controls">
+            <div class="icon-fields">
+              <div>
+                <label for="condition">Condition</label
+                ><select id="condition"></select>
+              </div>
+              <div>
+                <label for="daylight">Sky light</label
+                ><select id="daylight">
+                  <option value="">From condition</option>
+                  <option value="day">Day</option>
+                  <option value="twilight">Twilight</option>
+                  <option value="night">Night</option>
+                </select>
+              </div>
+              <div>
+                <label for="cloud">Cloud cover <output for="cloud" id="cloud-value"></output></label
+                ><input type="range" id="cloud" min="0" max="100" value="48" />
+              </div>
+              <div>
+                <label for="rain">Precipitation <output for="rain" id="rain-value"></output></label
+                ><input type="range" id="rain" min="0" max="12" step=".2" value="2" />
+              </div>
+              <div>
+                <label for="wind">Wind speed <output for="wind" id="wind-value"></output></label
+                ><input type="range" id="wind" min="0" max="140" value="27" />
+              </div>
+              <div>
+                <label for="gust">Gusts <output for="gust" id="gust-value"></output></label
+                ><input type="range" id="gust" min="0" max="200" value="46" />
+              </div>
+              <div>
+                <label for="bearing">Wind from <output for="bearing" id="bearing-value"></output></label
+                ><input type="range" id="bearing" min="0" max="359" value="315" />
+              </div>
+              <div>
+                <label for="chance">Precipitation chance (%)</label><input id="chance" type="number" min="0" max="100" value="45" />
+              </div>
+              <div>
+                <label for="hazard">Hazard preview</label
+                ><select id="hazard"></select>
+              </div>
+            </div>
+            <details class="icon-more">
+              <summary>More conditions</summary>
+              <div class="icon-fields">
+                <div>
+                  <label for="precip-type">Precipitation type</label
+                  ><select id="precip-type">
+                    <option value="">From condition</option>
+                    <option value="none">None</option>
+                    <option value="drizzle">Drizzle</option>
+                    <option value="rain">Rain</option>
+                    <option value="freezingRain">Freezing rain</option>
+                    <option value="sleet">Sleet</option>
+                    <option value="snow">Snow</option>
+                    <option value="hail">Hail</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="visibility">Visibility (km)</label
+                  ><input id="visibility" type="number" min="0" max="100" step=".1" placeholder="Automatic" />
+                </div>
+                <div>
+                  <label for="lightning">Lightning</label
+                  ><select id="lightning">
+                    <option value="">From condition</option>
+                    <option value="on">Show</option>
+                    <option value="off">Hide</option>
+                  </select>
+                </div>
+                <div><label for="aqi">US AQI</label><input id="aqi" type="number" min="0" max="500" placeholder="Not provided" /></div>
+                <div>
+                  <label for="hail-size">Hail diameter (mm)</label
+                  ><input id="hail-size" type="number" min="0" max="500" placeholder="Not provided" />
+                </div>
+                <div>
+                  <label for="hail-depth">Hail accumulation (mm)</label
+                  ><input id="hail-depth" type="number" min="0" max="3000" placeholder="Not provided" />
+                </div>
+                <div>
+                  <label for="hazard-chance">Hazard probability (%)</label
+                  ><input id="hazard-chance" type="number" min="0" max="100" placeholder="Not provided" />
+                </div>
+                <div class="icon-check">
+                  <label><input type="checkbox" id="hazard-only" /> Hazard symbol only</label>
+                </div>
+              </div>
+            </details>
+          </div>
+          <div id="style-controls" hidden>
+            <div class="icon-fields">
+              <div>
+                <label for="palette">Palette</label
+                ><select id="palette"></select>
+              </div>
+              <div>
+                <label for="texture">Rendering</label
+                ><select id="texture">
+                  <option value="shaded">Shaded</option>
+                  <option value="flat">Flat</option>
+                  <option value="outline">Outline</option>
+                </select>
+              </div>
+              <div>
+                <label for="background">Background</label
+                ><select id="background">
+                  <option value="transparent">Transparent</option>
+                  <option value="round">Circle</option>
+                  <option value="square">Rounded square</option>
+                </select>
+              </div>
+              <div>
+                <label for="wind-display">Wind marks</label
+                ><select id="wind-display">
+                  <option value="both">Wind trails and compass</option>
+                  <option value="stream">Wind trails</option>
+                  <option value="compass">Compass</option>
+                  <option value="off">None</option>
+                </select>
+              </div>
+              <div>
+                <label for="stroke">Line weight <output for="stroke" id="stroke-value"></output></label
+                ><input id="stroke" type="range" min=".7" max="2" step=".1" value="1" />
+              </div>
+              <div>
+                <label for="size">Export size</label
+                ><select id="size">
+                  <option value="24">24 px</option>
+                  <option value="48">48 px</option>
+                  <option value="64">64 px</option>
+                  <option value="128" selected>128 px</option>
+                  <option value="256">256 px</option>
+                  <option value="512">512 px</option>
+                  <option value="1024">1024 px</option>
+                </select>
+              </div>
+              <div><label for="accent">Custom wind and water</label><input id="accent" type="color" value="#267ba2" /></div>
+              <div><label for="paper">Custom background</label><input id="paper" type="color" value="#f3eadb" /></div>
+            </div>
+            <div class="icon-actions">
+              <button id="reset-style" type="button" class="secondary">Reset style</button
+              ><button id="save-style" type="button">Use on dashboard</button>
+            </div>
+          </div>
+        </div>
+      </section>
+      <h2>Weather conditions</h2>
+      <div class="icon-grid" id="icon-grid"></div>
+      <h2>Hazards</h2>
+      <p class="muted">Symbol previews, not active warnings.</p>
+      <div class="icon-grid" id="hazard-grid"></div>
+    </main>
+  </body>
+</html>

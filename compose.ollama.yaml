@@ -1,0 +1,22 @@
+# Private CPU-only fallback. Never join the app's project or change its PostgreSQL volumes.
+name: regardless-qwen
+
+services:
+  ollama:
+    image: ollama/ollama:0.40.15@sha256:0e59999e0e8f9fd4e704bd788a89b7e4cad399367fb1365f8c102ac662288761
+    network_mode: host
+    init: true
+    restart: unless-stopped
+    environment:
+      OLLAMA_HOST: 127.0.0.1:18434
+      OLLAMA_NO_CLOUD: "1"
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    volumes:
+      - qwen-models:/root/.ollama
+
+volumes:
+  qwen-models:

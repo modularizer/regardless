@@ -1,0 +1,113 @@
+.cam-tool {
+  max-width: 46rem;
+  margin: auto;
+  padding: 16px;
+  box-sizing: border-box;
+}
+.cam-tool h1,
+.cam-tool h2,
+.cam-tool h3 {
+  margin: 0;
+}
+.cam-tool .eyebrow {
+  margin: 14px 0 3px;
+}
+.cam-card,
+.cam-dialog {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--white);
+  color: var(--ink);
+  padding: 13px;
+}
+.cam-card + .cam-card,
+.cam-colors {
+  margin-top: 12px;
+}
+.cam-card label,
+.cam-dialog label {
+  display: block;
+}
+.cam-card input:not([type="checkbox"]),
+.cam-dialog input {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 5px;
+}
+.cam-pills,
+.cam-output-head {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 6px 0;
+}
+.cam-output-head {
+  justify-content: space-between;
+}
+.cam-pills button,
+.cam-card > button,
+.cam-dialog button {
+  min-height: 44px;
+}
+.cam-pills button[aria-pressed="true"] {
+  background: var(--accent);
+  color: white;
+}
+.cam-permission {
+  margin: 8px 0;
+}
+.cam-permission input {
+  accent-color: var(--accent);
+}
+.cam-pair,
+.cam-quad {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.cam-quad {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.cam-dialog {
+  width: min(30rem, calc(100% - 24px));
+  box-sizing: border-box;
+}
+.cam-dialog::backdrop {
+  background: #102822aa;
+}
+.cam-result-list {
+  padding-left: 20px;
+}
+.cam-image-stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 10px;
+  touch-action: none;
+}
+.cam-image-stage img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cam-image-stage svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+.cam-image-stage rect {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 3;
+  fill-opacity: 0.19;
+  pointer-events: none;
+}
+.cam-rect-sky {
+  fill: #2f9fea;
+  stroke: #76cfff;
+}
+.cam-rect-ground {
+  fill: #7ada71;
+  stroke: #abff98;
+}

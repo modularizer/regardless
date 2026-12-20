@@ -1,0 +1,191 @@
+/* An illustrated field note, with affordances only at the point of correction. */
+.ask-field-sheet {
+  color: #1d3e32;
+  background: #f5f2e9;
+  border: 1px solid #ddd9cb;
+  border-radius: 16px;
+  overflow: hidden;
+  margin-top: 13px;
+}
+.ask-field-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 10px 13px;
+  background: #263e35;
+  color: #f3f0df;
+  font:
+    650 0.68rem/1.3 system-ui,
+    sans-serif;
+  letter-spacing: 0.07em;
+}
+.ask-field-meta[hidden],
+.ask-field-people[hidden],
+.ask-field-footer[hidden] {
+  display: none;
+}
+.ask-field-people {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr));
+  gap: 1px;
+  background: #dedace;
+}
+.ask-field-person {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 78px minmax(0, 1fr);
+  align-items: center;
+  min-height: 100px;
+  gap: 10px;
+  background: #fbf8ef;
+  padding: 10px 13px;
+}
+.ask-field-sketch {
+  --garment-ink: #3c6558;
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  color: #365849;
+  background: repeating-radial-gradient(ellipse at 40% 65%, transparent 0 7px, #d2d8c6 7.5px 8px, transparent 8.5px 13px), #e8ebdb;
+  border-radius: 48%;
+}
+.ask-field-sketch svg {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+.ask-field-sketch svg.report-icon {
+  width: 30px;
+  height: 30px;
+}
+.ask-field-shape,
+.ask-field-seams {
+  stroke: #234339;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ask-field-shape {
+  fill: color-mix(in srgb, var(--garment-ink) 29%, #eeeede);
+  stroke-width: 2.35;
+}
+.ask-field-seams {
+  fill: none;
+  stroke-width: 1.6;
+  opacity: 0.8;
+}
+.ask-field-detail {
+  min-width: 0;
+}
+.ask-field-detail h3 {
+  margin: 0;
+  color: #4b6558;
+  font:
+    750 0.68rem/1.25 system-ui,
+    sans-serif;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.ask-field-detail .ask-field-caption {
+  font:
+    550 clamp(1.25rem, 4.7vw, 1.8rem)/1.08 Georgia,
+    serif;
+  letter-spacing: -0.035em;
+  color: #1d3e32;
+  margin: 5px 0;
+  overflow-wrap: anywhere;
+}
+.ask-field-outfit-line {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  align-items: center;
+}
+.ask-field-detail .ask-field-pencil {
+  display: grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #486353;
+}
+.ask-field-pencil:hover,
+.ask-field-pencil:focus-visible {
+  background: #e4eadc;
+}
+.ask-field-pencil svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.ask-field-detail .ask-field-correction {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px 6px;
+  margin: 2px 0;
+  font: inherit;
+}
+.ask-field-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 0;
+  list-style: none;
+  margin: 4px 0 0;
+}
+.ask-field-facts li {
+  padding: 2px 6px;
+  border-radius: 7px;
+  background: #e7ebde;
+  color: #3d5a4c;
+  font:
+    650 0.69rem/1.35 system-ui,
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+.ask-field-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+  flex-wrap: wrap;
+  padding: 6px 12px;
+  background: #f1eee3;
+}
+.ask-field-footer span,
+.ask-field-feedback {
+  font:
+    650 0.75rem/1.4 system-ui,
+    sans-serif;
+  color: #465e50;
+}
+.ask-field-footer button {
+  min-height: 44px;
+  padding: 5px 9px;
+  background: transparent;
+  color: #2a5140;
+  border: 1px solid #78917f;
+  border-radius: 9px;
+  font-size: 0.76rem;
+}
+.ask-field-feedback {
+  padding: 8px 13px;
+  margin: 0;
+}
+.ask-field-feedback:empty {
+  display: none;
+}

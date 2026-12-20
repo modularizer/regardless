@@ -1,0 +1,279 @@
+body.weather-home {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-height: 0;
+  height: var(--home-viewport, 100dvh);
+  overflow: hidden;
+}
+.home-scroll {
+  overflow-y: auto;
+  scrollbar-width: none;
+  min-height: 0;
+}
+.home-scroll::-webkit-scrollbar {
+  display: none;
+}
+.home-composer-dock {
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding: 5px max(12px, env(safe-area-inset-right)) max(14px, calc(env(safe-area-inset-bottom) + 8px)) max(12px, env(safe-area-inset-left));
+  border: 0;
+  background: #101b29;
+}
+.home-composer {
+  position: relative;
+  width: min(100%, 34rem);
+  min-width: 0;
+  margin: 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 2px 4px 2px 12px;
+  border: 1px solid var(--home-border);
+  border-radius: 24px;
+  background: #1d2d3e;
+}
+.home-composer:focus-within {
+  border-color: #8fbde1;
+}
+.home-composer :is(input, textarea) {
+  min-width: 0;
+  min-height: 39px;
+  width: 100%;
+  background: transparent;
+  color: var(--home-text);
+  border: 0;
+  padding: 0;
+  font-size: 0.9rem;
+}
+.home-composer :is(input, textarea)::placeholder {
+  color: var(--home-muted);
+}
+.home-composer :is(input, textarea):focus-visible {
+  outline: none;
+}
+.home-composer button {
+  min-height: 38px;
+  width: 38px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: #2b4157;
+  color: var(--home-text);
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+}
+.home-composer button[aria-pressed="true"] {
+  background: #427496;
+}
+.home-composer svg {
+  width: 19px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  fill: none;
+}
+.home-composer-status:not(:empty) {
+  color: var(--home-text);
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 1;
+  padding: 5px 10px;
+  border: 1px solid var(--home-border);
+  background: #1d2d3e;
+  border-radius: 10px;
+  font-size: 0.78rem;
+}
+.home-answer {
+  border: 1px solid var(--home-border);
+  background: #172739;
+  border-radius: 20px;
+  width: min(100%, 34rem);
+  margin: 0 auto 6px;
+  padding: 11px 13px;
+}
+.home-answer header {
+  display: flex;
+  justify-content: space-between;
+  gap: 7px;
+  align-items: center;
+}
+.home-answer h2 {
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+.home-answer header button {
+  flex: none;
+  min-height: 38px;
+  width: 38px;
+  padding: 0;
+  border: 0;
+  background: #2b4157;
+  color: var(--home-text);
+  font-size: 1.2rem;
+}
+.home-answer iframe {
+  display: block;
+  width: 100%;
+  min-height: 20rem;
+  height: min(52dvh, 31rem);
+  border: 0;
+  color-scheme: dark;
+}
+@media (max-width: 660px) {
+  .home-composer :is(input, textarea) {
+    font-size: 1rem;
+  }
+}
+.home-wordmark b {
+  font-weight: inherit;
+}
+.home-wordmark b span {
+  margin-left: 0;
+}
+@media (min-width: 760px) {
+  body.weather-home {
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .home-mast {
+    position: absolute;
+    z-index: 3;
+    inset: 7px 13px auto;
+    width: auto;
+    min-height: 0;
+    align-items: flex-start;
+    background: none;
+    pointer-events: none;
+  }
+  .home-mast > * {
+    pointer-events: auto;
+  }
+  .home-mast .home-wordmark {
+    font-size: 1.12rem;
+    min-height: 40px;
+  }
+  .home-mast .home-wordmark img {
+    width: 34px;
+    height: 34px;
+  }
+  .home-mast nav {
+    gap: 0;
+  }
+  .home-mast nav button {
+    width: 42px;
+    min-height: 40px;
+    padding: 0;
+    justify-content: center;
+  }
+  .home-mast #home-history-open span {
+    display: none;
+  }
+  .home-main,
+  .history-open.home-main {
+    padding-top: 8px;
+  }
+}
+@media (min-width: 760px) and (max-width: 1280px) {
+  .home-mast nav {
+    flex-direction: column;
+  }
+  .home-main {
+    width: min(calc(100% - 114px), 65rem);
+  }
+}
+
+.home-location-heading { display: contents; }
+.weather-home .home-wordmark-inline { display: none; }
+.weather-home .home-mast .home-wordmark {
+  font-size: clamp(1.35rem, 4vw, 1.68rem);
+}
+.weather-home .home-mast .home-wordmark img {
+  width: 36px;
+  height: 36px;
+}
+@media (min-width: 760px) {
+  .home-location-heading {
+    display: flex;
+    container: forecast-heading / inline-size;
+    align-items: center;
+    gap: clamp(12px, 1.35vw, 22px);
+    min-width: 0;
+    margin-inline-end: 54px;
+    margin-block-end: 4px;
+    padding-block-end: 5px;
+  }
+  .home-location-heading h1 {
+    min-width: 0;
+    max-width: 34%;
+    flex: none;
+  }
+  .home-location-heading .home-sun-moon {
+    margin: 0;
+  }
+}
+/* Keep the title visible in the upper-left without putting it over the weather. */
+@media (760px <= width < 1640px) {
+  .weather-home .home-mast { display: none; }
+  .weather-home .home-wordmark-inline {
+    display: inline-flex;
+    flex: none;
+    gap: 5px;
+    font-size: clamp(1.20rem, 1.95vw, 1.6rem);
+  }
+  .weather-home .home-wordmark-inline img {
+    width: clamp(62px, 7.6vw, 104px);
+    /* Let the illustration use the existing breathing room above the location line. */
+    margin-block: clamp(-22px, -1.6vw, -12px);
+    flex: none;
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+/* Keep a compact inline wordmark on narrower cards; scale it with the space inside the header. */
+@container forecast-heading (min-width: 730px) {
+  .weather-home .home-wordmark-inline { font-size: clamp(1.78rem, 3.55cqw, 2.12rem); }
+  .home-location-heading .home-sun-moon { column-gap: 8px; }
+}
+@media (min-width: 1640px) {
+  .weather-home .home-mast .home-wordmark {
+    font-size: clamp(1.58rem, 1.9vw, 2.1rem);
+    line-height: 1.15;
+  }
+  .weather-home .home-mast .home-wordmark img {
+    width: clamp(94px, 6vw, 120px);
+    flex: none;
+    height: auto;
+    aspect-ratio: 1;
+  }
+}
+@media (min-width: 1720px) {
+  .weather-home .home-mast .home-wordmark { font-size: clamp(2.15rem, 2.08vw, 2.55rem); }
+}
+@media (min-width: 760px) {
+  .home-composer-dock .home-composer,
+  .home-composer-dock .home-answer {
+    margin-inline: auto;
+    width: min(100%, clamp(17rem, 44vw, 34rem));
+  }
+  .home-composer-dock .home-answer iframe {
+    min-height: 0;
+    height: min(44dvh, 27rem);
+  }
+}
+
+.home-composer textarea {
+  box-sizing: border-box;
+  display: block;
+  resize: none;
+  height: 40px;
+  min-height: 40px;
+  max-height: min(12rem, max(40px, 32dvh));
+  line-height: 1.25;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #6d92b2 transparent;
+}

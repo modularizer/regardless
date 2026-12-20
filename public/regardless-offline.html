@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f5f4ef" />
+  <title>Regardless · Offline</title>
+  <style>
+    :root {
+      color-scheme: light;
+      background: #f5f4ef;
+      color: #233125;
+      font-family: system-ui, sans-serif;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+    }
+    main {
+      width: min(29rem, calc(100% - 3rem));
+      padding-block: 2rem;
+    }
+    img {
+      width: 4rem;
+      height: 4rem;
+      border-radius: 1rem;
+    }
+    .eyebrow {
+      font-size: 0.82rem;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      font-weight: 700;
+      color: #485c4d;
+    }
+    h1 {
+      font-size: clamp(2.5rem, 10vw, 4rem);
+      letter-spacing: -0.05em;
+      margin: 0.2em 0;
+    }
+    p {
+      line-height: 1.55;
+      color: #414e43;
+    }
+    a {
+      display: inline-block;
+      margin-top: 0.5rem;
+      border-radius: 2rem;
+      padding: 0.8rem 1.25rem;
+      background: #1e4731;
+      color: #fff;
+      text-decoration: none;
+      font-weight: 650;
+    }
+    a:focus-visible {
+      outline: 0.2rem solid #336c4b;
+      outline-offset: 0.2rem;
+    }
+  </style>
+  <main>
+    <img src="./pwa-icon-192.png" alt="" />
+    <p class="eyebrow">Regardless</p>
+    <h1>You’re offline.</h1>
+    <p>Reconnect to check the weather or open your records. No forecasts or private records are stored for offline viewing.</p>
+    <a href="./ask.html">Try again</a>
+  </main>
+</html>

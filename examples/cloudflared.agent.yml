@@ -1,0 +1,16 @@
+# Locally managed named tunnel; fill placeholders in a private copy.
+# Do not point this at the dashboard or enable a wildcard route.
+tunnel: "REPLACE_WITH_TUNNEL_UUID"
+credentials-file: "/absolute/path/to/REPLACE_WITH_TUNNEL_UUID.json"
+
+ingress:
+  - hostname: "agent.example.com"
+    path: "^/(agentCapabilities|agentTool|agentBoardPublish|agentVisual|mcp)$"
+    service: "http://127.0.0.1:3001"
+    originRequest:
+      access:
+        required: true
+        teamName: "REPLACE_WITH_ACCESS_TEAM_NAME"
+        audTag:
+          - "REPLACE_WITH_ACCESS_APPLICATION_AUD"
+  - service: "http_status:404"

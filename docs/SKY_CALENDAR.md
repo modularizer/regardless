@@ -1,0 +1,13 @@
+# Sky calendar
+
+The forecast card shows sunrise, sunset and moon phase for the selected location and date. Tap it to browse any date from 1900 through 2100. Historical dates use the same versioned astronomical calculation as future dates. The values are **calculated**, not sensor observations or weather forecasts. Moon phase and illuminated fraction describe the Moon at the selected place’s local noon; sunrise and sunset assume a standard unobstructed horizon, so terrain and conditions can change when you see the Sun. Polar day/night and one-event days do not invent missing times. See [NOAA solar calculation details](https://gml.noaa.gov/grad/solcalc/calcdetails.html) and the [U.S. Naval Observatory](https://aa.usno.navy.mil/data/RS_OneDay) for calculated comparisons.
+
+The sky calendar works without a local archive. With it enabled, **Save day** preserves an immutable, versioned calculation for the selected date and place. **Saved sky days** lists saved snapshots around the date, including when each was saved. No weather forecast record is overwritten. Complete [the initial database setup](LOCAL_ARCHIVE.md).
+
+## Aurora
+
+**Latest outlook** shows the nearest one-degree grid estimate from [NOAA SWPC’s OVATION aurora forecast](https://www.swpc.noaa.gov/products/aurora-30-minute-forecast), with a forecast valid time separate from the input observation and retrieval times. It is an overhead model signal, not the probability you will see aurora. Clouds, daylight, terrain and light pollution can prevent a sighting, and aurora toward the horizon is not captured by that local estimate. An old valid time is still shown as old, not relabeled for the selected day.
+
+With [the local archive configured](LOCAL_ARCHIVE.md), **Save outlook** captures the exact NOAA grid received at that moment (an unchanged recent cached check reuses its receipt). **Saved outlooks** shows archived runs by their local valid date and retrieval time, sampled at the current location. Archives keep compressed global grids and do not contain queried user coordinates. To collect future outlooks routinely, run `npm run aurora:collect` on the archive host with `DATABASE_URL`; scheduling is explicitly operator-managed, not installed automatically.
+
+With [the local archive configured](LOCAL_ARCHIVE.md), **Log a sighting** records what you actually saw, did not see, or were unsure of at a chosen place and time. Optionally add notes and, for a sighting, direction and brightness. No entry is not a negative observation. A manual local time during the repeated or skipped daylight-saving hour is rejected rather than guessed; the direct observation backend supports explicit ISO offsets. Personal reports are private and stay separate from NOAA model records.

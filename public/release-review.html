@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Release review · Regardless</title>
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./release-review.css" />
+    <script type="module" src="./release-review.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a class="brand" href="./ask.html"><img src="./logo.svg" alt="" />Regardless<span>.</span></a>
+    </header>
+    <main class="release-page">
+      <header>
+        <h1>Release review</h1>
+        <a href="./host-dashboard.html">Host dashboard</a>
+      </header>
+      <p id="release-status" role="status"></p>
+      <p id="release-auth" hidden><a href="./ai-tools.html">Unlock this admin browser</a>, then come back.</p>
+      <div id="release-list"></div>
+      <button type="button" class="secondary" id="release-refresh">Refresh</button>
+    </main>
+  </body>
+</html>

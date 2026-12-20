@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#f5f4ef" />
+    <title>Regardless · Ask about the weather</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./regardless.webmanifest" />
+    <link rel="apple-touch-icon" href="./pwa-icon-192.png" />
+    <script type="module" src="./pwa.js"></script>
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./ai-tools.css" />
+    <script type="module" src="./ai-browser.js"></script>
+    <link rel="stylesheet" href="./ask.css" />
+    <link rel="stylesheet" href="./location-picker.css" />
+    <link rel="stylesheet" href="./ask-weather-stage.css" />
+    <link rel="stylesheet" href="./ask-report.css" />
+    <link rel="stylesheet" href="./ask-outfit-display.css" />
+    <link rel="stylesheet" href="./ask-forecast-views.css" />
+    <link rel="stylesheet" href="./ask-forecast-blend.css" />
+    <link rel="stylesheet" href="./ask-public-weather.css" />
+    <link rel="stylesheet" href="./ask-home.css" />
+    <link rel="stylesheet" href="./same-date-weather.css" />
+    <link rel="stylesheet" href="./ask-weather-landing.css" />
+    <link rel="stylesheet" href="./appearance.css" />
+    <link rel="stylesheet" href="./ask-embed.css" />
+    <script type="module" src="./ask.js"></script>
+    <link rel="stylesheet" href="./household.css" />
+    <script type="module" src="./household.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a class="brand" href="./"><img src="./logo.svg" alt="" />Regardless<span>.</span></a>
+      <nav class="household-nav" aria-label="Workspace">
+        <a href="./">Forecast</a>
+        <div class="household-slot" data-household></div>
+      </nav>
+    </header>
+    <main class="ask-page">
+      <header class="ask-intro voice-desk" id="voice-desk" data-state="idle">
+        <div id="voice-scenery" class="voice-scenery" aria-hidden="true"></div>
+        <div class="voice-desk-content">
+          <div class="ask-place" id="ask-nearby-tools">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 10c0 5-8 10-8 10S4 15 4 10a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.4" /></svg
+            ><span id="ask-place"></span
+            ><button type="button" id="ask-location-change" class="ask-location-change" aria-haspopup="dialog">Change</button
+            ><button type="button" id="ask-home-return" class="ask-home-return">Home</button>
+          </div>
+          <button type="button" class="secondary nearby-source-button" id="ask-near-me" hidden>Use my location</button>
+          <p class="local-weather-status" id="ask-location-status" role="status"></p>
+          <p class="voice-kicker">THE WEATHER DESK</p>
+          <h1>Ask Regardless</h1>
+          <p class="voice-intro">Ask about the sky, find a past reading, or tell me what you noticed.</p>
+          <div id="weather-landing-hero" class="weather-landing-hero" aria-live="polite"></div>
+          <div class="voice-controls">
+            <button type="button" id="ask-voice-mute" class="voice-quiet" aria-pressed="false" hidden>Mute replies</button>
+            <button type="button" id="ask-voice-end" class="voice-quiet" hidden>End voice</button>
+          </div>
+          <div id="ask-voice-live" class="voice-live" role="status" aria-live="polite"></div>
+        </div>
+      </header>
+      <dialog class="ask-sheet card home-dialog" id="home-layout-sheet" aria-labelledby="home-layout-title">
+        <header class="ask-sheet-head">
+          <h2 id="home-layout-title">Customize Home</h2>
+          <button type="button" class="secondary ask-sheet-close" data-home-close aria-label="Close Home settings">×</button>
+        </header>
+        <div data-home-selections></div>
+        <p class="home-note" data-home-note role="status"></p>
+        <button type="button" data-home-save>Save layout</button>
+      </dialog>
+      <ol id="ask-recent" class="voice-recent" hidden aria-label="Recent conversation"></ol>
+      <p id="ask-status" role="status"></p>
+      <p id="ask-turn-label" class="voice-turn-label" hidden></p>
+      <section class="card ask-result" id="ask-result" aria-labelledby="ask-answer-title" hidden>
+        <div class="ask-result-head">
+          <div>
+            <p class="eyebrow" id="ask-answer-category"></p>
+            <h2 id="ask-answer-title"></h2>
+          </div>
+          <div class="ask-result-actions">
+            <button type="button" id="ask-bookmark" class="secondary home-icon-button" aria-label="Bookmark this question" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16l-6-4-6 4z" /></svg>
+            </button>
+            <button type="button" id="ask-read" class="secondary" hidden aria-label="Read answer aloud" title="Read answer aloud">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 9v6h4l4 4V5L9 9zm11 0q3 3 0 6m2-8q5 5 0 10" /></svg>
+            </button>
+          </div>
+        </div>
+        <p id="ask-answer" class="ask-answer-text"></p>
+        <div id="ask-answer-weather" class="answer-weather" hidden></div>
+        <div id="ask-answer-content"></div>
+      </section>
+      <section id="ask-board-result" class="card ask-result" aria-live="polite" hidden></section>
+      <section class="ask-composer card" aria-label="Ask a question">
+        <form id="ask-form">
+          <label class="ask-sr" for="ask-input">Your weather question</label>
+          <div class="ask-input-row">
+            <button type="button" id="ask-plus" class="secondary" aria-label="Open tools" aria-haspopup="dialog">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+            </button>
+            <div class="ask-query-input-wrap">
+              <input
+                id="ask-input"
+                type="text"
+                maxlength="240"
+                autocomplete="off"
+                role="combobox"
+                aria-autocomplete="list"
+                aria-expanded="false"
+                aria-controls="ask-token-suggestions"
+                placeholder="Ask or record…"
+                required
+              />
+              <ul id="ask-token-suggestions" class="ask-token-suggestions" role="listbox" aria-label="Query filter suggestions" hidden></ul>
+            </div>
+            <button type="button" id="ask-voice-start" class="voice-primary" aria-label="Talk" aria-pressed="false" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="12" rx="3" />
+                <path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6" /></svg
+              ><span class="ask-sr">Talk</span>
+            </button>
+            <button id="ask-mic" class="secondary" type="button" aria-label="Dictate on this device" aria-pressed="false" hidden>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="9" y="3" width="6" height="12" rx="3" />
+                <path d="M6 11v1a6 6 0 0 0 12 0v-1m-6 7v3m-3 0h6" />
+              </svg>
+            </button>
+            <button type="submit" id="ask-submit" aria-label="Ask">
+              <span class="ask-sr">Ask</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+            </button>
+          </div>
+          <div id="ask-detected-tokens" class="ask-detected-tokens" aria-label="Detected filters" hidden></div>
+          <p class="ask-mic-status muted" id="ask-mic-status" role="status"></p>
+          <p class="ask-history-note muted" id="ask-history-note" hidden>Past weather uses the place selected above.</p>
+        </form>
+      </section>
+      <section id="weather-landing-history" class="weather-landing-history" aria-label="Local forecast history" hidden></section>
+      <section class="personal-home" id="personal-home" aria-labelledby="personal-home-title">
+        <header class="personal-home-head">
+          <h2 id="personal-home-title">Home</h2>
+          <button
+            type="button"
+            class="secondary home-icon-button"
+            data-home-customize
+            aria-label="Customize Home"
+            aria-haspopup="dialog"
+          ></button>
+        </header>
+        <div class="home-grid" data-home-widgets aria-label="Weather widgets"></div>
+        <div class="home-strip" data-home-shortcuts aria-label="Shortcuts"></div>
+        <div class="home-strip" data-home-bookmarks aria-label="Bookmarks" hidden></div>
+      </section>
+      <div data-installed-ai="prompt" hidden></div>
+      <a id="ask-forecast-notice" class="ask-forecast-notice" href="./ask.html?ask=Show+forecast+change+notifications" hidden></a>
+      <dialog class="ask-sheet card ask-plus-sheet" id="ask-plus-sheet" aria-labelledby="ask-plus-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-plus-title">Tools</h2>
+          <button class="secondary ask-sheet-close" type="button" data-close-sheet aria-label="Close tools">×</button>
+        </header>
+        <div class="ask-desk-tools">
+          <button type="button" id="ask-board-open" class="secondary" aria-haspopup="dialog">Connect an agent</button
+          ><button type="button" id="ask-notification-settings" class="secondary" aria-haspopup="dialog">Notifications</button
+          ><a href="./component-library.html">Component library ↗</a
+          ><a href="./ai-tools" target="_blank" rel="noopener">Installed AI tools ↗</a
+          ><a id="ask-source-studio" href="./source-studio.html">Add a source ↗</a
+          ><button type="button" id="ask-recent-toggle" class="secondary" aria-expanded="false" hidden>Recent turns</button>
+        </div>
+        <button id="appearance-open" type="button" class="secondary" aria-haspopup="dialog">Appearance</button>
+        <div class="ask-examples" aria-label="Example questions">
+          <button type="button" class="secondary" data-question="What’s the forecast tomorrow?">Tomorrow</button>
+          <button type="button" class="secondary" data-question="What is happening now and what did forecasts say for this hour?">
+            Now vs. forecasts
+          </button>
+          <button type="button" class="secondary" data-question="How have forecasts for the next seven days evolved?">
+            Week revisions
+          </button>
+          <button type="button" class="secondary" data-question="How do forecast sources differ this week?">Compare sources</button>
+          <button type="button" class="secondary" data-question="Find weather reports">Weather reports</button>
+          <button type="button" class="secondary" data-question="Show saved weather reports">Saved reports</button>
+          <button type="button" class="secondary" data-question="Show the blended forecast and its confidence">Forecast confidence</button>
+          <button type="button" class="secondary" data-question="Show forecast trust rules">Source trust</button>
+          <button type="button" class="secondary" data-question="Show forecast change notifications">Forecast notices</button>
+          <button type="button" class="secondary" data-question="When is sunset?">Sunset</button>
+          <button type="button" class="secondary" data-question="What was the temperature yesterday?">Past weather</button>
+          <button type="button" class="secondary" data-question="What should I wear today?">Outfit</button>
+          <button type="button" class="secondary" data-question="How accurate were past snow forecasts?">Snow accuracy</button>
+          <button id="ask-refine" class="secondary" type="button" aria-haspopup="dialog" aria-controls="ask-refine-sheet">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M4 7h7m4 0h5M4 17h3m4 0h9" />
+              <circle cx="13" cy="7" r="2" />
+              <circle cx="9" cy="17" r="2" /></svg
+            ><span>Weather &amp; activity</span>
+          </button>
+          <button
+            id="ask-query-help"
+            class="secondary"
+            type="button"
+            aria-haspopup="dialog"
+            aria-controls="ask-query-sheet"
+            aria-label="Query syntax"
+            title="Query syntax"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m8 6-6 6 6 6m8-12 6 6-6 6m-3-15-2 18" /></svg>
+          </button>
+        </div>
+      </dialog>
+      <dialog class="ask-sheet card" id="appearance-sheet" aria-labelledby="appearance-title">
+        <header class="ask-sheet-head">
+          <h2 id="appearance-title">Appearance</h2>
+          <button type="button" class="secondary ask-sheet-close" data-close-sheet aria-label="Close appearance">×</button>
+        </header>
+        <p class="appearance-label muted">Your default for reports and agent renders from this browser.</p>
+        <div id="appearance-grid" class="appearance-grid" role="group" aria-label="Theme presets"></div>
+        <div class="appearance-accent">
+          <input id="appearance-accent" type="color" disabled /><label for="appearance-accent">Accent</label
+          ><button class="secondary" id="appearance-reset" type="button" disabled>Reset accent</button>
+        </div>
+        <p id="appearance-status" role="status"></p>
+      </dialog>
+      <dialog class="ask-sheet card" id="ask-push-sheet" aria-labelledby="ask-push-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-push-title">Notifications</h2>
+          <button type="button" class="secondary ask-sheet-close" data-close-sheet aria-label="Close notifications">×</button>
+        </header>
+        <p id="ask-push-status" role="status">Checking notification support…</p>
+        <div class="ask-desk-tools">
+          <button type="button" id="ask-push-enable" hidden>Enable notifications</button
+          ><button type="button" id="ask-push-disable" class="secondary" hidden>Turn off on this device</button
+          ><button type="button" id="ask-push-test" class="secondary" hidden>Send test</button>
+        </div>
+      </dialog>
+      <dialog class="ask-sheet card" id="ask-board-sheet" aria-labelledby="ask-board-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-board-title">Connect a local agent</h2>
+          <button type="button" class="secondary ask-sheet-close" data-close-sheet aria-label="Close agent settings">×</button>
+        </header>
+        <p class="muted">
+          Give a trusted local agent a short-lived key to show cards and use approved archive tools. It can draft records, but only you can
+          save them.
+        </p>
+        <button type="button" id="ask-board-start">Start a private session</button>
+        <div id="ask-board-active" hidden>
+          <p class="muted">Copy these instructions into your local agent. The key expires after 15 minutes. Keep it private.</p>
+          <pre id="ask-board-command"></pre>
+          <div class="ask-desk-tools">
+            <button type="button" id="ask-board-copy">Copy setup</button
+            ><button type="button" class="secondary" id="ask-board-close">Disconnect agent</button>
+          </div>
+        </div>
+        <p id="ask-board-status" role="status"></p>
+        <button type="button" class="secondary" id="ask-board-definitions">Review registered views and analyses</button>
+        <a href="./report-art.html">Browse report art ↗</a>
+        <ul id="ask-board-definition-list" class="ask-board-list"></ul>
+      </dialog>
+      <dialog class="ask-sheet card" id="ask-speech-sheet" aria-labelledby="ask-speech-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-speech-title">Use browser speech?</h2>
+          <button class="secondary ask-sheet-close" type="button" data-close-sheet aria-label="Close speech prompt">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+          </button>
+        </header>
+        <p class="muted">
+          On-device dictation isn’t available. If you continue, audio may go to your browser’s speech service for transcription. For a
+          conversation, this permission lasts until you end voice or leave this page. For standalone dictation, it covers one turn.
+        </p>
+        <footer class="ask-sheet-footer ask-speech-choices">
+          <button class="secondary" type="button" data-close-sheet>Type instead</button
+          ><button type="button" id="ask-speech-go">Use browser speech</button>
+        </footer>
+      </dialog>
+      <dialog class="ask-sheet card" id="ask-refine-sheet" aria-labelledby="ask-refine-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-refine-title">Weather &amp; activity</h2>
+          <button class="secondary ask-sheet-close" type="button" data-close-sheet aria-label="Close settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+          </button>
+        </header>
+        <div id="ask-outfit-context">
+          <p class="muted">For outfits: leave temperature blank to use today’s forecast. Other details are optional.</p>
+          <div class="ask-context-grid">
+            <div>
+              <label for="ask-activity">Activity (optional)</label
+              ><input id="ask-activity" type="text" maxlength="300" placeholder="e.g. Hiking" />
+            </div>
+            <div>
+              <label for="ask-temperature">Temperature (°C)</label
+              ><input id="ask-temperature" type="number" min="-120" max="100" step="any" inputmode="text" placeholder="Use forecast" />
+            </div>
+            <div>
+              <label for="ask-wind">Wind speed (km/h)</label
+              ><input id="ask-wind" type="number" min="0" max="600" step="any" inputmode="decimal" placeholder="Optional" />
+            </div>
+            <div>
+              <label for="ask-precipitation">Precip. amount (mm)</label
+              ><input id="ask-precipitation" type="number" min="0" max="5000" step="any" inputmode="decimal" placeholder="Optional" />
+            </div>
+          </div>
+        </div>
+        <div id="ask-snow-context" hidden>
+          <p class="muted">For snow: compare the archived forecast from a set number of days ahead.</p>
+          <div>
+            <fieldset class="ask-lead-options">
+              <legend>Forecast lead</legend>
+              <div id="ask-lead" class="ask-lead-grid"></div>
+            </fieldset>
+            <p class="muted ask-snow-source">Source: National Weather Service</p>
+          </div>
+        </div>
+        <div id="ask-history-context" hidden>
+          <p class="muted">
+            Regardless tries to understand the question locally first. If it needs help and a model is configured, you can let it interpret
+            this query.
+          </p>
+          <label class="ask-model-choice"
+            ><input type="checkbox" id="ask-allow-model" /><span>Allow model help for this question</span></label
+          >
+          <p class="muted">The model receives only your question text and local date. It doesn’t receive weather records or audio.</p>
+        </div>
+        <footer class="ask-sheet-footer"><button type="button" id="ask-refine-done">Done</button></footer>
+      </dialog>
+      <dialog class="ask-sheet card" id="ask-history-sheet" aria-labelledby="ask-history-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-history-title">Search filters</h2>
+          <button class="secondary ask-sheet-close" type="button" data-close-sheet aria-label="Close filters">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+          </button>
+        </header>
+        <form id="ask-history-filters">
+          <label for="ask-history-date">Date</label>
+          <input id="ask-history-date" type="date" min="2024-01-01" required />
+          <fieldset class="ask-lead-options">
+            <legend>Measurement</legend>
+            <div class="ask-filter-grid">
+              <label class="ask-lead-chip"
+                ><input type="radio" name="history-metric" value="temperature_2m" checked /><span>Temperature</span></label
+              >
+              <label class="ask-lead-chip"
+                ><input type="radio" name="history-metric" value="precipitation" /><span>Precipitation</span></label
+              >
+              <label class="ask-lead-chip"><input type="radio" name="history-metric" value="wind_speed_10m" /><span>Wind</span></label>
+            </div>
+          </fieldset>
+          <fieldset class="ask-lead-options">
+            <legend>Sources</legend>
+            <div class="ask-filter-grid">
+              <label class="ask-lead-chip"><input type="radio" name="history-source" value="any" checked /><span>All sources</span></label>
+              <label class="ask-lead-chip"><input type="radio" name="history-source" value="observed" /><span>Measurements</span></label>
+              <label class="ask-lead-chip"><input type="radio" name="history-source" value="estimate" /><span>Estimates</span></label>
+            </div>
+          </fieldset>
+          <div class="ask-context-grid">
+            <div><label for="ask-history-from">From local hour</label><input id="ask-history-from" type="time" step="3600" /></div>
+            <div><label for="ask-history-to">Through local hour</label><input id="ask-history-to" type="time" step="3600" /></div>
+          </div>
+          <p class="muted">Leave the hours blank for the whole day.</p>
+          <div id="ask-history-value-controls" class="ask-value-controls" hidden>
+            <p id="ask-history-values" class="muted" tabindex="-1" role="status"></p>
+            <button class="secondary" id="ask-clear-values" type="button">Clear value filters</button>
+          </div>
+          <footer class="ask-sheet-footer"><button type="submit">Search</button></footer>
+        </form>
+      </dialog>
+      <dialog class="ask-sheet card" id="ask-query-sheet" aria-labelledby="ask-query-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-query-title">Query syntax</h2>
+          <button class="secondary ask-sheet-close" type="button" data-close-sheet aria-label="Close query help">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+          </button>
+        </header>
+        <div id="ask-query-examples"></div>
+        <div id="ask-query-copy-fallback" hidden>
+          <label for="ask-query-text">Copy this query</label>
+          <textarea id="ask-query-text" rows="3" readonly></textarea>
+        </div>
+      </dialog>
+      <dialog class="ask-sheet card" id="ask-evidence-sheet" aria-labelledby="ask-evidence-title">
+        <header class="ask-sheet-head">
+          <h2 id="ask-evidence-title">Behind the answer</h2>
+          <button class="secondary ask-sheet-close" type="button" data-close-sheet aria-label="Close evidence">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12m0-12L6 18" /></svg>
+          </button>
+        </header>
+        <div id="ask-evidence-content"></div>
+      </dialog>
+    </main>
+  </body>
+</html>

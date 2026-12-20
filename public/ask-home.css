@@ -1,0 +1,220 @@
+.personal-home {
+  margin: 3px 0 12px;
+}
+.ask-page[data-turn="ready"] > .personal-home,
+.ask-page[data-turn="loading"] > .personal-home {
+  display: none;
+}
+.personal-home-head {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 2px;
+}
+.personal-home-head h2 {
+  font-size: 1.1rem;
+  letter-spacing: -0.035em;
+  margin: 0;
+}
+.home-icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  background: transparent !important;
+  color: var(--theme-dark, var(--ink)) !important;
+  border: 0;
+  box-shadow: none;
+}
+.home-icon-button svg,
+.home-chip svg,
+.home-edit-row svg,
+.home-tile svg {
+  width: 19px;
+  height: 19px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+.home-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.home-grid:empty,
+.home-strip:empty {
+  display: none;
+}
+.home-grid .home-tile {
+  min-width: 0;
+  position: relative;
+  isolation: isolate;
+  text-align: left;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 34px;
+  gap: 4px;
+  padding: 11px 10px 10px;
+  min-height: 109px;
+  border-radius: 16px;
+  border: 1px solid var(--theme-line, var(--line));
+  background: linear-gradient(135deg, var(--theme-paper, var(--white)), var(--tint));
+  color: var(--theme-dark, var(--ink));
+  white-space: normal;
+}
+.home-tile-label {
+  font-size: 0.75rem;
+  line-height: 1.2;
+  font-weight: 730;
+}
+.home-tile svg,
+.home-tile .home-art {
+  position: absolute;
+  right: 10px;
+  top: 10px;
+  opacity: 0.76;
+  width: 20px;
+  height: 20px;
+}
+.home-tile .home-art,
+.home-chip .home-art {
+  object-fit: contain;
+  border-radius: 4px;
+}
+.home-tile strong {
+  grid-column: 1/-1;
+  font:
+    400 clamp(1.55rem, 6vw, 2.14rem)/1 Georgia,
+    serif;
+  letter-spacing: -0.06em;
+}
+.home-tile small {
+  grid-column: 1/-1;
+  font-size: 0.68rem;
+  line-height: 1.2;
+  font-weight: 540;
+  opacity: 0.8;
+}
+.home-week-bars {
+  grid-column: 1/-1;
+  display: flex;
+  gap: 3px;
+  height: 13px;
+  align-items: end;
+}
+.home-week-bars i {
+  height: var(--fill, 20%);
+  flex: 1;
+  background: var(--theme-accent, #548b75);
+  border-radius: 2px;
+  opacity: 0.7;
+}
+.home-week-bars i.home-gap {
+  height: 2px;
+  opacity: 0.3;
+}
+.home-strip {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.home-strip .home-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 4px 9px;
+  background: var(--theme-paper, var(--white));
+  color: var(--theme-dark, var(--ink));
+  border: 1px solid var(--theme-line, var(--line));
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.74rem;
+  font-weight: 650;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.home-chip svg,
+.home-chip .home-art {
+  width: 16px;
+  height: 16px;
+}
+.home-dialog {
+  max-height: calc(100dvh - 26px);
+  overflow: auto;
+}
+.home-dialog h3 {
+  font-size: 0.84rem;
+  margin: 11px 0 4px;
+}
+.home-edit-list {
+  display: grid;
+  gap: 3px;
+}
+.home-edit-row {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+.home-edit-row > span,
+.home-edit-row > button:first-child {
+  flex: 1;
+}
+.home-edit-row > button:first-child {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  text-align: left;
+}
+.home-edit-row button,
+.home-edit-picks button {
+  min-height: 40px;
+  padding: 4px 8px;
+  font-size: 0.76rem;
+}
+.home-edit-row button[aria-pressed="true"] {
+  background: var(--theme-dark, var(--accent));
+  color: var(--theme-paper, var(--white));
+}
+.home-edit-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-bottom: 7px;
+}
+.home-note:empty {
+  display: none;
+}
+.home-note {
+  margin-block: 6px;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.ask-home-return {
+  display: none;
+}
+.ask-page[data-turn="ready"] .ask-home-return {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  background: transparent;
+  color: inherit;
+  text-decoration: underline;
+  padding: 0 4px;
+  font-size: 0.73rem;
+  border: 0;
+}
+.ask-result-actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.home-grid a.home-tile {
+  text-decoration: none;
+}

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Report art · Regardless</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./report-art-gallery.css" />
+    <script type="module" src="./report-art-gallery.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <a href="./ask.html">← Ask Regardless</a>
+        <p class="eyebrow">THE FIELD KIT</p>
+        <h1>Report art</h1>
+        <p>Illustrations for atmosphere. Icons for quick, readable choices.</p>
+        <div id="art-kind" role="group" aria-label="Asset type">
+          <button type="button" data-kind="illustrations" aria-pressed="true">Illustrations</button>
+          <button type="button" data-kind="icons" aria-pressed="false">Icons</button>
+        </div>
+        <label for="art-search" class="art-sr">Search report art</label>
+        <input type="search" id="art-search" placeholder="Try ‘fog’, ‘bike’, or ‘coast’" autocomplete="off" maxlength="90" />
+        <div id="art-categories" role="group" aria-label="Browse categories"></div>
+        <p id="art-status" role="status">Loading artwork…</p>
+      </header>
+      <section aria-label="Matching report art">
+        <div id="art-results" class="scene-grid"></div>
+        <button type="button" id="art-more" hidden>Show more</button>
+      </section>
+    </main>
+  </body>
+</html>

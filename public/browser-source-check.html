@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Browser provider check · Regardless</title>
+<link rel="stylesheet" href="./weather.css">
+<script type="module" src="./provider-cors.js"></script>
+</head>
+<body>
+<main>
+<p><a href="./">Regardless.</a></p>
+<h1>Can this browser read the weather feeds?</h1>
+<p>One direct request per provider using public test locations. No keys, your location, or test data are saved.</p>
+<button type="button" id="run-provider-check">Check providers</button>
+<ul id="provider-check-results" aria-live="polite"></ul>
+</main>
+</body>
+</html>

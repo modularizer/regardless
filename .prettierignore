@@ -1,0 +1,10 @@
+dist/
+coverage/
+node_modules/
+data/
+package-lock.json
+# Prose, migrations and generated artwork keep their authored layout.
+*.md
+*.sql
+public/report-art/
+examples/

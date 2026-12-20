@@ -1,0 +1,843 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="Compare weather models and see how their predictions changed as a day got closer." />
+    <meta name="theme-color" content="#f5f4ef" />
+    <title>Regardless · Forecast history</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./regardless.webmanifest" />
+    <link rel="apple-touch-icon" href="./pwa-icon-192.png" />
+    <script type="module" src="./pwa.js"></script>
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./ai-tools.css" />
+    <script type="module" src="./ai-browser.js"></script>
+    <link rel="stylesheet" href="./location-picker.css" />
+    <link rel="stylesheet" href="./sky.css" />
+    <script type="module" src="./weather.js"></script>
+    <link rel="stylesheet" href="./household.css" />
+    <script type="module" src="./household.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a class="brand" href="./" aria-label="Regardless home"><img src="./logo.svg" alt="" />Regardless<span>.</span></a>
+      <nav class="household-nav" aria-label="Workspace">
+        <a id="ask-weather" class="secondary" href="./ask.html">Ask about the weather</a>
+        <div class="household-slot" data-household></div>
+      </nav>
+    </header>
+    <main class="weather-workspace">
+      <nav class="weather-destinations" aria-label="Weather views">
+        <button type="button" class="secondary" data-workspace="forecast-panel" aria-controls="forecast-panel" aria-pressed="true">
+          Forecast
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          data-workspace="personal-weather-pane"
+          aria-controls="personal-weather-pane"
+          aria-pressed="false"
+        >
+          My log
+        </button>
+        <button
+          type="button"
+          class="secondary"
+          id="webcam-destination"
+          data-workspace="webcam-pane"
+          aria-controls="webcam-pane"
+          aria-pressed="false"
+          hidden
+        >
+          Cameras
+        </button>
+        <button type="button" class="secondary" data-workspace="records-pane" aria-controls="records-pane" aria-pressed="false">
+          Records
+        </button>
+        <button type="button" class="secondary" data-workspace="environment-pane" aria-controls="environment-pane" aria-pressed="false">
+          Air &amp; fire
+        </button>
+      </nav>
+      <div data-installed-ai="prompt" hidden></div>
+      <div id="workspace-context" class="workspace-context" hidden>
+        <button type="button" class="secondary" data-selection="place" aria-haspopup="dialog" id="workspace-place">Choose location</button>
+        <button type="button" class="secondary" data-selection="date" aria-haspopup="dialog" id="workspace-date">Today</button>
+      </div>
+      <p id="explorer-location-status" class="local-weather-status" role="status"></p>
+      <dialog id="view-settings" class="card selection-dialog" aria-labelledby="selection-title">
+        <div class="selection-heading">
+          <h2 id="selection-title">Change view</h2>
+          <button type="button" class="secondary" id="selection-close" aria-label="Close">×</button>
+        </div>
+        <div data-selection-panel="place" hidden>
+          <button class="secondary nearby-source-button" id="explorer-near-me" type="button">Use my location</button>
+          <form id="search">
+            <label for="place">Location</label>
+            <div class="search">
+              <input
+                id="place"
+                name="place"
+                type="search"
+                autocomplete="off"
+                maxlength="80"
+                placeholder="Search a city"
+                required
+              /><button>Find city</button
+              ><button
+                class="secondary location-options"
+                type="button"
+                id="location-options"
+                aria-label="Location options"
+                title="Address, station, coordinates, or map"
+              >
+                <svg
+                  aria-hidden="true"
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linejoin="round"
+                >
+                  <path d="M20 10c0 5-8 10-8 10s-8-5-8-10a8 8 0 1 1 16 0Z" />
+                  <circle cx="12" cy="10" r="2.4" />
+                </svg>
+              </button>
+            </div>
+            <div id="matches" class="matches" hidden></div>
+          </form>
+          <p id="search-status" class="status" role="status" hidden></p>
+        </div>
+        <div data-selection-panel="date" hidden>
+          <div class="choice-row" aria-label="Quick dates">
+            <button type="button" class="secondary" data-day-offset="-1">Yesterday</button
+            ><button type="button" class="secondary" data-day-offset="0">Today</button
+            ><button type="button" class="secondary" data-day-offset="1">Tomorrow</button>
+          </div>
+          <label for="day">Choose another date</label><input id="day" type="date" min="2024-01-01" />
+          <button type="button" id="date-done">Done</button>
+        </div>
+        <div data-selection-panel="measure" hidden>
+          <div class="choice-row" aria-label="Measurement">
+            <button type="button" class="secondary" data-metric="temperature_2m">Temperature</button
+            ><button type="button" class="secondary" data-metric="precipitation">Precipitation</button
+            ><button type="button" class="secondary" data-metric="wind_speed_10m">Wind</button>
+          </div>
+          <div class="choice-row" aria-label="Units">
+            <button type="button" class="secondary" data-units="us">US units</button
+            ><button type="button" class="secondary" data-units="metric">Metric</button>
+          </div>
+        </div>
+        <div data-selection-panel="view" hidden id="view-choices" class="choice-row"></div>
+        <div data-selection-panel="control" hidden id="control-choices" class="choice-row"></div>
+        <div data-selection-panel="run-date" hidden>
+          <label for="run-date">Run date (UTC)</label><input id="run-date" type="date" min="2024-03-14" /><button
+            type="button"
+            class="secondary"
+            id="run-date-done"
+          >
+            Done
+          </button>
+        </div>
+        <select id="metric" aria-label="Measure" hidden>
+          <option value="temperature_2m">Temperature</option>
+          <option value="precipitation">Precipitation</option>
+          <option value="wind_speed_10m">Wind speed</option>
+        </select>
+        <select id="units" aria-label="Units" hidden>
+          <option value="us">US</option>
+          <option value="metric">Metric</option>
+        </select>
+      </dialog>
+      <section class="card" id="forecast-panel" aria-labelledby="place-title">
+        <div class="card-head selection-card-head">
+          <div>
+            <button type="button" class="selection-date" data-selection="date" aria-haspopup="dialog">
+              <span id="day-title"></span> <span aria-hidden="true">⌄</span>
+            </button>
+            <h2 id="place-title">
+              <button type="button" class="selection-place" data-selection="place" aria-haspopup="dialog">
+                <span id="selected-place">Choose location</span> <span aria-hidden="true">⌄</span>
+              </button>
+            </h2>
+            <p id="zone" class="muted" hidden></p>
+          </div>
+          <div class="selection-actions" id="explorer-nearby-tools">
+            <button type="button" class="secondary" id="selection-measure" data-selection="measure" aria-haspopup="dialog">
+              Temperature · °F</button
+            ><button type="button" id="refresh" class="secondary refresh" title="Reload data" aria-label="Reload data">
+              <svg
+                aria-hidden="true"
+                width="18"
+                height="18"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M20 11a8 8 0 1 0-2 6M20 4v7h-7" />
+              </svg>
+            </button>
+          </div>
+        </div>
+        <button type="button" id="sky-summary" disabled class="sky-summary secondary" aria-haspopup="dialog">
+          <span class="sky-chip">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.55"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 18h20M7 18a5 5 0 0 1 10 0M12 8V3m-2 2 2-2 2 2M4 9l2 2m14-2-2 2" />
+            </svg>
+            <span><small>Sunrise</small><strong id="sky-rise">—</strong></span>
+          </span>
+          <span class="sky-chip">
+            <svg
+              width="24"
+              height="24"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.55"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M2 18h20M7 18a5 5 0 0 1 10 0M12 3v5m-2-2 2 2 2-2M4 9l2 2m14-2-2 2" />
+            </svg>
+            <span><small>Sunset</small><strong id="sky-set">—</strong></span>
+          </span>
+          <span class="sky-chip sky-moon">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" fill="#343555" />
+              <path id="sky-moon-shape" fill="#fff3c5" d="" />
+            </svg>
+            <span><small>Moon</small><strong id="sky-phase">—</strong></span>
+          </span>
+        </button>
+        <dialog id="sky-dialog" class="card selection-dialog sky-dialog" aria-labelledby="sky-title">
+          <header class="sky-masthead">
+            <div class="sky-kicker">R E G A R D L E S S &nbsp; / &nbsp; S K Y</div>
+            <button type="button" class="secondary" id="sky-close" aria-label="Close sky calendar">×</button>
+            <h2 id="sky-title">Sky calendar</h2>
+            <p id="sky-place"></p>
+            <svg class="sky-illustration" viewBox="0 0 600 180" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky-ridge" x2="0" y2="1">
+                  <stop stop-color="#2c4960" />
+                  <stop offset="1" stop-color="#0a2537" />
+                </linearGradient>
+              </defs>
+              <g fill="#ffeac6" opacity=".8">
+                <circle cx="70" cy="31" r="1" />
+                <circle cx="118" cy="69" r="1" />
+                <circle cx="326" cy="31" r="1.4" />
+                <circle cx="290" cy="69" r="1" />
+                <circle cx="406" cy="15" r="1" />
+                <circle cx="544" cy="28" r="1.5" />
+                <circle cx="516" cy="90" r="1.1" />
+              </g>
+              <path d="M339 84L368 57L407 69L430 35" fill="none" stroke="#b5d3da" stroke-width=".7" opacity=".55" />
+              <g fill="#dce9e4">
+                <circle cx="339" cy="84" r="1.5" />
+                <circle cx="368" cy="57" r="1.5" />
+                <circle cx="407" cy="69" r="1.5" />
+                <circle cx="430" cy="35" r="1.5" />
+              </g>
+              <path
+                d="M0 155L93 122L150 138L214 111L278 131L379 81L444 121L479 108L529 129L600 97V180H0Z"
+                fill="url(#sky-ridge)"
+                opacity=".78"
+              />
+              <path d="M0 169L77 154L135 160L188 143L246 157L307 143L371 153L455 131L528 151L600 145V180H0Z" fill="#0c2031" />
+            </svg>
+          </header>
+          <div class="sky-navigation">
+            <div class="sky-tabs" role="group" aria-label="Sky calendar view">
+              <button type="button" class="secondary" data-sky-view="daylight" aria-pressed="true" aria-controls="sky-daylight-panel">
+                Sun &amp; moon
+              </button>
+              <button type="button" class="secondary" data-sky-view="aurora" aria-pressed="false" aria-controls="sky-aurora-panel">
+                Aurora
+              </button>
+            </div>
+            <div class="sky-day-step">
+              <button type="button" id="sky-previous" class="secondary" aria-label="Previous sky day">‹</button>
+              <label class="sky-sr" for="sky-date">Sky calendar date</label
+              ><input type="date" id="sky-date" min="1900-01-01" max="2100-12-31" />
+              <button type="button" id="sky-next" class="secondary" aria-label="Next sky day">›</button>
+            </div>
+          </div>
+          <section class="sky-panel" id="sky-daylight-panel" aria-label="Sun and moon">
+            <div id="sky-detail" aria-live="polite"></div>
+            <div class="sky-actions" id="sky-archive-actions" hidden>
+              <button type="button" id="sky-save" class="secondary">Save day</button
+              ><button type="button" id="sky-history" class="secondary">Saved sky days</button>
+            </div>
+            <p class="muted" id="sky-feedback" role="status"></p>
+            <ol class="sky-list" id="sky-archive-list" hidden></ol>
+          </section>
+          <section class="sky-panel sky-aurora" id="sky-aurora-panel" aria-labelledby="sky-aurora-title" hidden>
+            <header>
+              <h3 id="sky-aurora-title">Aurora</h3>
+              <button type="button" class="secondary" id="sky-aurora-forecast">Latest outlook</button>
+            </header>
+            <div id="sky-aurora-current" role="status"></div>
+            <button type="button" class="secondary" id="sky-aurora-archive" hidden>Saved outlooks</button>
+            <ol id="sky-aurora-outlooks" class="sky-list" hidden></ol>
+            <div id="sky-aurora-local" hidden>
+              <div class="sky-actions">
+                <button type="button" class="secondary" id="sky-aurora-log">Log a sighting</button
+                ><button type="button" class="secondary" id="sky-aurora-save" hidden>Save outlook</button>
+              </div>
+              <div id="sky-aurora-editor" aria-labelledby="sky-aurora-editor-title" hidden>
+                <header class="sky-editor-heading">
+                  <h3 id="sky-aurora-editor-title" tabindex="-1">Record the night</h3>
+                  <button type="button" class="secondary" id="sky-aurora-cancel">Back</button>
+                </header>
+                <div id="sky-aurora-label">What did you see?</div>
+                <div id="sky-aurora-choices" class="sky-actions" role="group" aria-labelledby="sky-aurora-label">
+                  <button type="button" class="secondary" data-aurora-sighting="seen" aria-pressed="false">Saw it</button>
+                  <button type="button" class="secondary" data-aurora-sighting="not-seen" aria-pressed="false">Didn't see it</button>
+                  <button type="button" class="secondary" data-aurora-sighting="uncertain" aria-pressed="false">Unsure</button>
+                </div>
+                <label for="sky-aurora-time">Observation time at this place</label><input type="time" id="sky-aurora-time" />
+                <div id="sky-aurora-seen-details" class="sky-actions" hidden>
+                  <div>
+                    <label for="sky-aurora-direction">Direction</label
+                    ><select id="sky-aurora-direction">
+                      <option value="">Not recorded</option>
+                      <option>N</option>
+                      <option>NE</option>
+                      <option>E</option>
+                      <option>SE</option>
+                      <option>S</option>
+                      <option>SW</option>
+                      <option>W</option>
+                      <option>NW</option>
+                      <option value="overhead">Overhead</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="sky-aurora-brightness">Brightness</label
+                    ><select id="sky-aurora-brightness">
+                      <option value="">Not recorded</option>
+                      <option value="faint">Faint</option>
+                      <option value="moderate">Moderate</option>
+                      <option value="bright">Bright</option>
+                    </select>
+                  </div>
+                </div>
+                <label for="sky-aurora-notes">Notes (optional)</label
+                ><textarea id="sky-aurora-notes" maxlength="500" rows="2" placeholder="Direction, brightness, clouds…"></textarea>
+                <button type="button" id="sky-aurora-observe">Save observation</button>
+              </div>
+              <p id="sky-aurora-feedback" class="muted" role="status"></p>
+              <ol id="sky-aurora-observations" class="sky-list"></ol>
+            </div>
+          </section>
+        </dialog>
+        <p id="status" class="status" role="status">Choose a location to see its weather.</p>
+        <div id="content" hidden>
+          <div class="chart-controls">
+            <div>
+              <button type="button" id="selection-view" class="secondary selection-mode" data-selection="view" aria-haspopup="dialog">
+                Hourly</button
+              ><select id="view" aria-label="View" hidden>
+                <option value="day">Hourly</option>
+                <option value="changes">Forecast history</option>
+                <option value="run">Exact model run</option>
+                <option value="saved" hidden disabled>Saved captures</option>
+              </select>
+            </div>
+            <div id="run-controls" hidden>
+              <button type="button" class="secondary selection-mode" data-selection="run-date" id="run-date-display">Run date</button>
+            </div>
+            <div id="run-hour-control" hidden>
+              <button
+                type="button"
+                class="secondary selection-mode"
+                data-selection="control"
+                data-control="run-hour"
+                aria-haspopup="dialog"
+              >
+                Run hour</button
+              ><select id="run-hour" hidden>
+                <option value="00">00:00</option>
+                <option value="06">06:00</option>
+                <option value="12">12:00</option>
+                <option value="18">18:00</option>
+              </select>
+            </div>
+            <div id="capture-control" hidden>
+              <button type="button" class="secondary selection-mode" data-selection="control" data-control="capture" aria-haspopup="dialog">
+                Capture time</button
+              ><select id="capture" hidden></select>
+            </div>
+            <div id="lead-control">
+              <button type="button" class="secondary selection-mode" data-selection="control" data-control="lead" aria-haspopup="dialog">
+                Forecast lead</button
+              ><select id="lead" hidden></select>
+            </div>
+          </div>
+          <div id="weather-scene" class="weather-scene" hidden>
+            <svg viewBox="0 0 640 176" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="scene-sky" x2="0" y2="1">
+                  <stop offset="0" stop-color="var(--sky-top)" />
+                  <stop offset="1" stop-color="var(--sky-bottom)" />
+                </linearGradient>
+                <linearGradient id="scene-ground" x2="0" y2="1">
+                  <stop offset="0" stop-color="var(--ridge-front)" />
+                  <stop offset="1" stop-color="#102c2e" />
+                </linearGradient>
+              </defs>
+              <path fill="url(#scene-sky)" d="M0 0h640v176H0z" />
+              <g class="scene-sun" fill="#ffdb82">
+                <circle cx="443" cy="57" r="40" opacity=".14" />
+                <circle cx="443" cy="57" r="27" opacity=".22" />
+                <circle cx="443" cy="57" r="18" />
+              </g>
+              <g class="scene-moon" fill="#fff2c1">
+                <circle cx="446" cy="53" r="24" opacity=".16" />
+                <path d="M454 38a16 16 0 1 0 3 28 18 18 0 0 1-3-28Z" />
+                <circle cx="516" cy="38" r="1.2" />
+                <circle cx="540" cy="72" r="1.5" />
+              </g>
+              <g class="scene-clouds" fill="#eff6e8">
+                <path opacity=".73" d="M254 71c-15 0-14-13-4-15 4-13 20-13 25-6 11-5 24 3 20 10 10 3 9 11-2 11Z" />
+                <path opacity=".53" d="M501 84c-19 0-17-14-7-17 4-11 18-14 26-8 12-7 26 0 29 9 14 0 15 16 0 16Z" />
+              </g>
+              <path d="m0 141 51-17 42 1 60-28 51 19 49-47 36 22 36-15 31 30 57-44 71 50 40 5 49-20 67 35v44H0Z" fill="var(--ridge-back)" />
+              <path
+                class="scene-snowcap"
+                d="m225 94 28-25 36 22-17 0-8 8-10-14-9 10Zm163-13 25-19 26 18 9 7-17-6-12 8-9-10-10 7Z"
+                fill="#eef4e9"
+              />
+              <path d="m0 158 50-9 36-13 57 7 70-24 53 12 39-6 30 14 62-9 51 10 74-4 52-11 66 19v42H0Z" fill="url(#scene-ground)" />
+              <path
+                class="scene-water"
+                d="M0 172c71-11 106-3 173-9 47-4 64-11 115-9 35 2 59 8 97 6 57-2 75-13 155-7 48 4 75 10 100 10v13H0Z"
+                fill="#a3c3a9"
+                opacity=".43"
+              />
+              <g class="scene-pines" fill="#0d2626">
+                <path d="m42 107-19 38h9l-9 12h38l-9-12h8Zm30 17-13 25h7l-8 11h29l-7-11h5Zm536-39-26 52h13l-13 18h51l-13-18h12Z" />
+                <path d="M39 143h6v20h-6zM606 140h6v29h-6z" />
+              </g>
+              <g class="scene-rain" stroke="#cde6ee" stroke-width="2" stroke-linecap="round" opacity=".7">
+                <path
+                  d="m332 58-7 16m37-12-7 16m55-55-6 15m55 85-7 16m34-58-7 16m59-64-7 16m33 45-7 16m30-64-7 16m36 93-7 16m-241-46-7 16m28 40-7 16m38-70-7 16m-82-46-7 16"
+                />
+              </g>
+              <g class="scene-flakes" fill="#f1f9ec">
+                <circle cx="339" cy="51" r="2" />
+                <circle cx="371" cy="94" r="1.6" />
+                <circle cx="412" cy="62" r="2.8" />
+                <circle cx="484" cy="112" r="2" />
+                <circle cx="505" cy="40" r="2.6" />
+                <circle cx="541" cy="80" r="1.8" />
+                <circle cx="584" cy="60" r="2.3" />
+                <circle cx="553" cy="139" r="2.5" />
+                <circle cx="414" cy="139" r="1.8" />
+              </g>
+            </svg>
+            <div class="scene-caption"><strong id="scene-condition"></strong><small id="scene-source"></small></div>
+            <button type="button" id="weather-play" class="secondary" aria-pressed="false">Play day</button>
+          </div>
+          <div id="chart" class="chart"></div>
+          <div class="scrubber">
+            <label for="point" id="point-label">Time</label><input id="point" type="range" min="0" value="0" step="1" /><output
+              id="at"
+              for="point"
+            ></output>
+          </div>
+          <div class="quick-stats" id="quick-stats"></div>
+          <div id="sources" class="sources" aria-label="Show or hide forecast lines"></div>
+          <p id="chart-note" class="muted"></p>
+          <p id="long-status" class="muted" role="status" hidden></p>
+          <button type="button" class="secondary reading-open" data-open-dialog="model-readings" aria-haspopup="dialog">
+            Model readings
+          </button>
+          <dialog id="model-readings" class="card area-dialog" aria-labelledby="model-readings-title">
+            <form method="dialog"><button class="secondary">Close</button></form>
+            <h2 id="model-readings-title">Model readings</h2>
+            <div class="table-wrap">
+              <table>
+                <caption id="caption">
+                  Values at the selected time
+                </caption>
+                <thead id="columns"></thead>
+                <tbody id="values"></tbody>
+              </table>
+            </div>
+          </dialog>
+          <ul id="notices" class="notices" hidden></ul>
+        </div>
+      </section>
+      <details class="card webcam-card" id="personal-weather-pane" hidden>
+        <summary hidden>My weather log</summary>
+        <h2 class="workspace-heading">My weather log</h2>
+        <div class="log-tools">
+          <a class="secondary" href="./wardrobe.html">Wardrobe</a
+          ><a class="secondary" href="./sensors.html">Sensors &amp; thermostat setup</a
+          ><a class="secondary" href="./marine.html">Marine sources</a><a class="secondary" href="./sports.html">Trail reports</a>
+        </div>
+        <div class="personal-day-picker" id="personal-weather-day-controls" hidden>
+          <label for="personal-weather-day">Log date</label>
+          <input id="personal-weather-day" type="date" required />
+        </div>
+        <div class="icon-actions" id="personal-weather-actions" hidden>
+          <button type="button" id="personal-observation">Log observation</button>
+          <button type="button" class="secondary" id="personal-forecast">Add my forecast</button>
+        </div>
+        <p id="personal-weather-status" role="status"></p>
+        <ul class="personal-entry-list" id="personal-weather-entries"></ul>
+      </details>
+      <dialog id="personal-weather-dialog" class="card personal-weather-dialog" aria-labelledby="personal-weather-title">
+        <form id="personal-weather-form">
+          <div id="personal-log-overview">
+            <header class="quick-log-header">
+              <div>
+                <h2 id="personal-weather-title"></h2>
+                <p id="personal-weather-location" class="muted"></p>
+              </div>
+              <button type="button" class="secondary quick-log-time" id="personal-time-summary" data-log-edit="time">Change time</button>
+            </header>
+            <section id="personal-outfit" class="outfit-editor" hidden aria-labelledby="personal-outfit-heading">
+              <header class="outfit-heading">
+                <div>
+                  <p class="eyebrow">OUTFIT LOG</p>
+                  <h3 id="personal-outfit-heading">Dress for the weather</h3>
+                </div>
+                <span id="personal-outfit-count" class="outfit-count">No items logged</span>
+              </header>
+              <div class="outfit-layout">
+                <div class="outfit-stage" id="personal-outfit-stage">
+                  <canvas
+                    id="personal-outfit-canvas"
+                    tabindex="0"
+                    role="group"
+                    aria-label="Rotate the outfit preview with the left and right arrow keys"
+                  ></canvas>
+                  <span id="personal-outfit-orbit-hint" class="outfit-orbit-hint" aria-hidden="true">Drag to turn</span>
+                  <p id="personal-outfit-stage-note" class="outfit-stage-note" hidden></p>
+                </div>
+                <div class="outfit-controls">
+                  <div class="outfit-garments" id="personal-outfit-garments" role="group" aria-label="Garments"></div>
+                  <div class="outfit-tools" id="personal-outfit-tools" role="group" aria-labelledby="personal-outfit-selected">
+                    <div class="outfit-item-picker">
+                      <strong id="personal-outfit-selected"></strong>
+                      <button type="button" class="secondary" id="personal-wardrobe-open">My items</button>
+                    </div>
+                    <div id="personal-outfit-states"></div>
+                  </div>
+                </div>
+              </div>
+              <button type="button" class="secondary outfit-hair-summary" data-log-edit="hair" id="personal-hair-summary">
+                Add hair details
+              </button>
+              <p id="personal-outfit-status" class="outfit-status" role="status">Pick a garment, then choose what you did with it.</p>
+            </section>
+            <section id="personal-weather-comfort-fields" class="quick-log-comfort" hidden aria-labelledby="personal-comfort-label">
+              <h3 id="personal-comfort-label">How did it feel?</h3>
+              <div class="quick-log-picks" role="group" aria-labelledby="personal-comfort-label">
+                <button type="button" class="secondary" data-comfort="cold" aria-pressed="false">Cold</button>
+                <button type="button" class="secondary" data-comfort="just-right" aria-pressed="false">Just right</button>
+                <button type="button" class="secondary" data-comfort="warm" aria-pressed="false">Warm</button>
+              </div>
+              <input type="hidden" id="personal-weather-comfort" value="" />
+            </section>
+            <div class="quick-log-actions" aria-label="Add to this entry">
+              <button type="button" class="secondary quick-dictate-button" data-log-edit="dictate" id="personal-dictate-action">
+                Speak or type
+              </button>
+              <button type="button" class="secondary" data-log-edit="activity" id="personal-activity-summary">Add activity</button>
+              <button type="button" class="secondary" data-log-edit="notes" id="personal-notes-summary">Add a note</button>
+              <button type="button" class="secondary" data-log-edit="layers" id="personal-layers-summary">Custom clothing</button>
+              <button type="button" class="secondary" data-log-edit="marine" id="personal-marine-summary">Ocean</button>
+              <button type="button" class="secondary" data-log-edit="ice" id="personal-ice-summary">Lake ice</button>
+              <button type="button" class="secondary" data-log-edit="custom" id="personal-custom-summary">Custom metrics</button>
+              <button type="button" class="secondary" data-log-edit="measurements" id="personal-measurements-summary">
+                Add measurements
+              </button>
+            </div>
+          </div>
+          <section id="personal-log-editor" hidden aria-labelledby="personal-log-editor-title">
+            <header class="quick-edit-header">
+              <button type="button" class="secondary" id="personal-log-back" aria-label="Back to weather entry">‹</button>
+              <h2 id="personal-log-editor-title" tabindex="-1"></h2>
+            </header>
+            <div class="quick-edit-content">
+              <section data-log-panel="wardrobe" id="personal-wardrobe-panel" hidden>
+                <div class="quick-log-picks">
+                  <button type="button" class="secondary" id="personal-wardrobe-generic">Use generic type</button>
+                  <button type="button" class="secondary" id="personal-wardrobe-add">Add my item</button>
+                </div>
+                <div class="wardrobe-links">
+                  <button type="button" class="secondary" id="personal-wardrobe-all" aria-pressed="false">All my items</button>
+                  <a href="./wardrobe.html" target="_blank" rel="noopener">Open wardrobe ↗</a>
+                </div>
+                <p class="muted" id="personal-wardrobe-status" role="status"></p>
+                <div id="personal-wardrobe-items"></div>
+                <div class="quick-dictate-preview" id="personal-wardrobe-edit" hidden>
+                  <label for="personal-wardrobe-name">Item name</label>
+                  <input id="personal-wardrobe-name" type="text" maxlength="100" placeholder="e.g. Blue rain shell" />
+                  <div class="quick-log-picks">
+                    <button type="button" id="personal-wardrobe-save">Save item</button>
+                    <button type="button" class="secondary" id="personal-wardrobe-cancel">Cancel</button>
+                  </div>
+                </div>
+              </section>
+              <section data-log-panel="dictate" id="personal-dictate-panel" hidden>
+                <p class="muted">What was the weather like, and what did you wear?</p>
+                <div class="quick-log-picks">
+                  <button type="button" id="personal-dictate-mic">Start microphone</button>
+                  <button type="button" class="secondary" id="personal-dictate-stop" hidden>Stop</button>
+                </div>
+                <div id="personal-dictate-cloud" class="quick-dictate-confirm" hidden>
+                  <p>
+                    On-device speech is unavailable. If you continue, your browser’s speech service may receive the audio. You can type
+                    below instead.
+                  </p>
+                  <button type="button" class="secondary" id="personal-dictate-continue">Use browser speech service</button>
+                </div>
+                <p id="personal-dictate-status" class="muted" role="status"></p>
+                <label for="personal-dictate-transcript">What did you notice?</label>
+                <textarea
+                  id="personal-dictate-transcript"
+                  maxlength="2000"
+                  rows="4"
+                  placeholder="Type or dictate your observation"
+                ></textarea>
+                <button type="button" class="secondary" id="personal-dictate-parse">Review draft</button>
+                <section
+                  id="personal-dictate-preview"
+                  class="quick-dictate-preview"
+                  hidden
+                  aria-labelledby="personal-dictate-preview-title"
+                >
+                  <h3 id="personal-dictate-preview-title">Ready to add</h3>
+                  <ul id="personal-dictate-values"></ul>
+                  <p class="muted">Only these fields change. You can still edit before saving.</p>
+                  <button type="button" id="personal-dictate-apply">Add to entry</button>
+                </section>
+              </section>
+              <div id="personal-time-drawer" data-log-panel="time" hidden>
+                <label for="personal-weather-time" id="personal-weather-time-label">Local date and time</label>
+                <input id="personal-weather-time" type="datetime-local" required />
+              </div>
+              <div id="personal-weather-activity-field" data-log-panel="activity" hidden>
+                <div class="quick-log-picks" role="group" aria-label="Common activities">
+                  <button type="button" class="secondary" data-activity="Walking" aria-pressed="false">Walking</button>
+                  <button type="button" class="secondary" data-activity="Hiking" aria-pressed="false">Hiking</button>
+                  <button type="button" class="secondary" data-activity="Biking" aria-pressed="false">Biking</button>
+                  <button type="button" class="secondary" data-activity="Sitting outside" aria-pressed="false">Sitting outside</button>
+                </div>
+                <label for="personal-weather-activity">What were you doing?</label>
+                <input id="personal-weather-activity" type="text" maxlength="300" placeholder="Or add your own" />
+              </div>
+              <div id="personal-notes-drawer" data-log-panel="notes" hidden>
+                <label class="quick-log-sr" for="personal-weather-notes">Notes</label>
+                <textarea id="personal-weather-notes" maxlength="2000" rows="5"></textarea>
+              </div>
+              <div data-log-panel="hair" class="outfit-hair-editor" hidden>
+                <p class="muted">Saved with this outfit, not as a profile setting.</p>
+                <div>
+                  <label for="personal-weather-hairLength">Hair length</label>
+                  <div class="quick-log-picks" role="group" aria-label="Hair length options">
+                    <button type="button" class="secondary" data-hair-field="hairLength" aria-pressed="false">Shaved</button>
+                    <button type="button" class="secondary" data-hair-field="hairLength" aria-pressed="false">Short</button>
+                    <button type="button" class="secondary" data-hair-field="hairLength" aria-pressed="false">Medium</button>
+                    <button type="button" class="secondary" data-hair-field="hairLength" aria-pressed="false">Long</button>
+                  </div>
+                  <input id="personal-weather-hairLength" type="text" maxlength="80" placeholder="Or describe it (e.g. shoulder-length)" />
+                </div>
+                <div>
+                  <label for="personal-weather-facialHair">Facial hair</label>
+                  <div class="quick-log-picks" role="group" aria-label="Facial hair options">
+                    <button type="button" class="secondary" data-hair-field="facialHair" aria-pressed="false">None</button>
+                    <button type="button" class="secondary" data-hair-field="facialHair" aria-pressed="false">Stubble</button>
+                    <button type="button" class="secondary" data-hair-field="facialHair" aria-pressed="false">Mustache</button>
+                    <button type="button" class="secondary" data-hair-field="facialHair" aria-pressed="false">Beard</button>
+                  </div>
+                  <input id="personal-weather-facialHair" type="text" maxlength="80" placeholder="Or describe it (e.g. trimmed beard)" />
+                </div>
+              </div>
+              <div id="personal-weather-layer-fields" data-log-panel="layers" hidden>
+                <label for="personal-weather-clothing">Clothes worn</label>
+                <input id="personal-weather-clothing" type="text" maxlength="300" placeholder="e.g. Fleece and rain jacket" />
+                <div class="personal-weather-layers">
+                  <div>
+                    <label for="personal-weather-layersKeptOn">Kept on</label>
+                    <input id="personal-weather-layersKeptOn" type="text" maxlength="300" placeholder="e.g. Base layer" />
+                  </div>
+                  <div>
+                    <label for="personal-weather-layersTakenOff">Took off</label>
+                    <input id="personal-weather-layersTakenOff" type="text" maxlength="300" placeholder="e.g. Fleece" />
+                  </div>
+                  <div>
+                    <label for="personal-weather-layersAdded">Added</label>
+                    <input id="personal-weather-layersAdded" type="text" maxlength="300" placeholder="e.g. Rain shell" />
+                  </div>
+                </div>
+              </div>
+              <div data-log-panel="marine" class="water-log-editor" hidden>
+                <p class="muted" id="personal-marine-hint"></p>
+                <div id="personal-marine-editor"></div>
+              </div>
+              <div data-log-panel="ice" class="water-log-editor" hidden>
+                <p class="muted">Record coverage and thickness for the area, or add readings from individual spots.</p>
+                <div id="personal-ice-editor"></div>
+                <button type="button" class="secondary" id="personal-add-ice-spot">+ Add a spot</button>
+                <div id="personal-ice-spots"></div>
+                <p class="muted">These are records, not guidance on whether the ice is safe.</p>
+              </div>
+              <div data-log-panel="custom" class="water-log-editor" hidden>
+                <div class="quick-log-picks" id="personal-custom-picks" role="group" aria-label="Your metrics"></div>
+                <p class="muted" id="personal-custom-status" role="status"></p>
+                <div class="water-log-entry" id="personal-custom-values"></div>
+                <button type="button" class="secondary" id="personal-custom-new">+ New metric</button>
+                <div id="personal-custom-definition" hidden>
+                  <label for="personal-custom-name">Metric name</label>
+                  <input type="text" id="personal-custom-name" maxlength="80" placeholder="e.g. Solar UV irradiance" />
+                  <label for="personal-custom-unit">Unit (optional)</label>
+                  <input type="text" id="personal-custom-unit" maxlength="30" placeholder="e.g. W/m²" />
+                  <button type="button" class="secondary" id="personal-custom-add">Create metric</button>
+                </div>
+              </div>
+              <div id="personal-measurements-drawer" data-log-panel="measurements" hidden>
+                <div id="personal-measurement-picks" class="quick-log-picks" role="group" aria-label="Measurement to add"></div>
+                <div id="personal-weather-measurements" class="personal-weather-grid"></div>
+              </div>
+            </div>
+            <div class="quick-edit-footer"><button type="button" id="personal-log-done">Done</button></div>
+          </section>
+          <footer class="quick-log-footer" id="personal-log-footer">
+            <p id="personal-weather-feedback" class="muted" role="status"></p>
+            <div class="icon-actions">
+              <button type="submit" id="personal-weather-save">Save</button>
+              <button type="button" class="secondary" id="personal-weather-cancel">Cancel</button>
+            </div>
+          </footer>
+        </form>
+      </dialog>
+      <details class="card webcam-card" id="webcam-pane" hidden>
+        <summary hidden>Weather webcams</summary>
+        <h2 class="workspace-heading">Weather webcams</h2>
+        <a class="secondary" id="webcam-analyze-link" href="./webcam-analysis.html">Analyze a webcam link</a>
+        <p id="webcam-status" role="status"></p>
+        <div id="webcam-fields" hidden>
+          <div class="chart-controls">
+            <div>
+              <button
+                type="button"
+                class="secondary selection-mode"
+                data-selection="control"
+                data-control="webcam-camera"
+                aria-haspopup="dialog"
+              >
+                Camera</button
+              ><select id="webcam-camera" aria-label="Camera" hidden></select>
+            </div>
+            <div>
+              <button
+                type="button"
+                class="secondary selection-mode"
+                data-selection="control"
+                data-control="webcam-time"
+                aria-haspopup="dialog"
+              >
+                Frame time</button
+              ><select id="webcam-time" aria-label="Saved at (local time)" hidden></select>
+            </div>
+          </div>
+          <figure>
+            <img id="webcam-image" alt="" />
+            <figcaption class="muted" id="webcam-credit"></figcaption>
+          </figure>
+          <button type="button" class="secondary" id="webcam-copy-id">Copy frame ID</button>
+          <section id="webcam-classification" class="webcam-classification" aria-live="polite" hidden></section>
+        </div>
+      </details>
+      <details class="card webcam-card" id="environment-pane" hidden>
+        <summary hidden>Air quality &amp; fires</summary>
+        <h2 class="workspace-heading">Air quality &amp; fires</h2>
+        <div id="environment-body" class="environment-body" aria-live="polite"></div>
+      </details>
+      <details class="card webcam-card" id="records-pane" hidden>
+        <summary hidden>More weather records</summary>
+        <h2 class="workspace-heading">More weather records</h2>
+        <div class="records-tools">
+          <div class="icon-switch" id="records-tabs" aria-label="Record type">
+            <button type="button" class="secondary" data-tab="surface" aria-pressed="true">Conditions</button>
+            <button type="button" class="secondary" data-tab="storm" aria-pressed="false">Storms</button>
+            <button type="button" class="secondary" data-tab="imagery" aria-pressed="false">Imagery</button>
+            <button type="button" class="secondary" data-tab="alerts" aria-pressed="false">Alerts</button>
+            <button type="button" class="secondary" data-tab="quakes" aria-pressed="false">Quakes</button>
+          </div>
+          <label id="records-saved-label" hidden><input id="records-saved" type="checkbox" /> Saved records</label>
+        </div>
+        <div id="records-output" aria-live="polite"></div>
+      </details>
+      <dialog id="record-series-modal" class="card area-dialog" aria-labelledby="record-series-title">
+        <form method="dialog"><button class="secondary" aria-label="Close record detail">Close</button></form>
+        <h2 id="record-series-title"></h2>
+        <p class="muted" id="record-series-credit"></p>
+        <div id="record-series-chart" class="chart"></div>
+        <ul id="record-series-values"></ul>
+      </dialog>
+      <button type="button" class="secondary methods-button" data-open-dialog="methods-dialog" aria-haspopup="dialog">
+        Sources &amp; tools
+      </button>
+      <dialog id="methods-dialog" class="card area-dialog methods" aria-labelledby="methods-title">
+        <form method="dialog"><button class="secondary">Close</button></form>
+        <h2 id="methods-title">Sources &amp; tools</h2>
+        <p><a id="plan-region" href="./watch.html">Plan regional forecast capture</a></p>
+        <p><a href="./agent-capture.html">Source capture status</a></p>
+        <p>
+          <a href="./icons.html">Browse the weather icon collection</a>. Icons use each source’s conditions and available cloud,
+          precipitation, and wind values for the selected hour.
+        </p>
+        <p>
+          <a href="https://open-meteo.com/en/docs/previous-runs-api">Open-Meteo Previous Runs</a> supplies archived forecasts at fixed lead
+          times. “3 days ahead” means the archive’s 72-hour offset for that target hour, not an exact model run timestamp. “Latest” means
+          the most recent data returned by a source, not a historical prediction.
+          <a href="https://open-meteo.com/en/docs/single-runs-api">Exact model runs</a> use their stated UTC initialization, which is
+          earlier than the time they became available to the public.
+        </p>
+        <p>
+          <a href="https://open-meteo.com/en/docs/historical-weather-api">Copernicus ERA5</a> blends observations with a weather model; it
+          is an estimate, not a thermometer reading.
+          <a href="https://www.weather.gov/documentation/services-web-api">National Weather Service</a> supplies nearby station readings where available,
+          shown at actual report times. Station readings can differ from conditions at the selected point.
+        </p>
+        <p>
+          <a href="https://api.met.no/weatherapi/locationforecast/2.0/documentation">MET Norway</a> contributes a separate live feed.
+          “Average error” uses only matching hourly samples against ERA5 at the selected lead. Hourly precipitation totals are labeled by
+          the end of their accumulation hour. Missing readings are never treated as zero.
+        </p>
+      </dialog>
+      <dialog id="fire-area-modal" class="card area-dialog" aria-labelledby="fire-area-title">
+        <form method="dialog"><button class="secondary" aria-label="Close fire history">Close</button></form>
+        <h2 id="fire-area-title"></h2>
+        <p class="muted">
+          Reported fire area in acres. Only dates with a reported area appear. This is not the percentage of land burned nearby.
+        </p>
+        <div id="fire-area-chart" class="chart"></div>
+        <ul id="fire-area-readings"></ul>
+      </dialog>
+    </main>
+    <footer>Regardless <span>Forecasts change. The record shouldn’t.</span></footer>
+  </body>
+</html>

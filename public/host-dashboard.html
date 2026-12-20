@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#ecf1e8" />
+    <title>Host dashboard · Regardless</title>
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <link rel="stylesheet" href="./host-dashboard.css" />
+    <script type="module" src="./host-dashboard.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a href="./ask.html"><img src="./logo.svg" alt="" />Regardless<span>.</span></a
+      ><span class="local">Host administration</span>
+    </header>
+    <main>
+      <header class="intro">
+        <div>
+          <p class="eyebrow">SERVER ACTIVITY</p>
+          <h1>Host dashboard</h1>
+        </div>
+        <button id="refresh" type="button" aria-label="Refresh dashboard">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6m2-10v4h-4" /></svg><span>Refresh</span>
+        </button>
+      </header>
+      <nav aria-label="Administration" class="shortcuts">
+        <a href="./ai-tools.html"
+          >Enroll an agent <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" /></svg></a
+        ><a href="./release-review.html"
+          >Review releases <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 12 12 4M6 4h6v6" /></svg
+        ></a>
+      </nav>
+      <p id="status" role="status" aria-live="polite">Loading activity…</p>
+      <div id="dashboard" hidden>
+        <section class="panel traffic" aria-labelledby="traffic-title">
+          <header>
+            <h2 id="traffic-title">Traffic</h2>
+            <span id="traffic-window"></span>
+          </header>
+          <dl class="metrics">
+            <div>
+              <dt>Requests</dt>
+              <dd id="request-count"></dd>
+            </div>
+            <div>
+              <dt>4xx</dt>
+              <dd id="client-errors"></dd>
+            </div>
+            <div>
+              <dt>5xx</dt>
+              <dd id="server-errors"></dd>
+            </div>
+            <div>
+              <dt>Avg. response</dt>
+              <dd id="average-duration"></dd>
+            </div>
+          </dl>
+          <ul id="routes" class="rows route-rows" aria-label="Requests by area"></ul>
+        </section>
+        <div class="split">
+          <section class="panel" aria-labelledby="agents-title">
+            <header>
+              <h2 id="agents-title">Active agents</h2>
+              <span id="agent-window"></span>
+            </header>
+            <ul id="agents" class="rows"></ul>
+            <p class="note">“Active” means a recent authenticated request, not a live connection.</p>
+          </section>
+          <section class="panel" aria-labelledby="actions-title">
+            <header>
+              <h2 id="actions-title">Recent actions</h2>
+              <span>Last hour</span>
+            </header>
+            <ul id="actions" class="rows"></ul>
+          </section>
+        </div>
+      </div>
+      <footer>Current host only. Activity resets on restart.</footer>
+    </main>
+  </body>
+</html>

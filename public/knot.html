@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101b29">
+  <title>Regardless.</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./regardless.webmanifest">
+  <link rel="stylesheet" href="./weather.css">
+  <link rel="stylesheet" href="./home-weather.css">
+  <link rel="stylesheet" href="./knot.css">
+  <script type="module" src="./pwa.js"></script>
+  <script type="module" src="./knot.js"></script>
+</head>
+<body class="weather-home knot-mode">
+  <header class="home-mast knot-mast">
+    <a class="home-wordmark" href="./" aria-label="Regardless home"><img src="./logo.svg" alt=""><b>Regardless<span>.</span></b></a>
+    <a class="knot-control" href="./" aria-label="Switch to Weather mode">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18a4 4 0 1 1 1-7.9 5 5 0 0 1 9.7 1.2A3.4 3.4 0 1 1 18 18Z"/></svg>
+    </a>
+  </header>
+  <main class="home-main knot-main">
+    <div class="home-sky knot-card" data-sky="cloud">
+      <div class="home-sky-art" aria-hidden="true"><i></i><i></i><i></i></div>
+      <section id="knot-library" aria-labelledby="knot-headline">
+        <header class="knot-section-head">
+          <h1 id="knot-headline" tabindex="-1">Knots</h1>
+          <button type="button" id="knot-search-toggle" class="knot-control" aria-label="Search knots" aria-controls="knot-search" aria-expanded="false" title="Search knots">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14.2 14.2 5 5"/></svg>
+          </button>
+        </header>
+        <div id="knot-search" hidden>
+          <input type="search" id="knot-query" placeholder="Find by name or use" aria-label="Find by name or use" autocomplete="off">
+        </div>
+        <div id="knot-filters" class="knot-filters" role="group" aria-label="Knot type"></div>
+        <p id="knot-result" class="knot-result" role="status"></p>
+        <ul id="knot-list" class="knot-list"></ul>
+      </section>
+      <article id="knot-lesson" class="knot-lesson" hidden aria-labelledby="knot-lesson-title"></article>
+      <noscript><p>Enable JavaScript to open the illustrated knot lessons.</p></noscript>
+    </div>
+    <p class="knot-footer">Practice with spare cord. Not for climbing, rescue, or other safety-critical loads.</p>
+  </main>
+</body>
+</html>

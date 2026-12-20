@@ -1,0 +1,28 @@
+# Forecast explorer
+The read-only explorer uses the existing Plat controller for the weather and geocoding endpoints. There is no UI timer or account system, and the event/outbox scaffolding is unchanged. The browser reloads data on explicit actions. Upstream requests are deduplicated, cached in memory, bounded by concurrency/timeout/size, and budgeted per instance. This budget is conservative but is not an upstream quota guarantee; the host's public IP may be shared and Open-Meteo weights large requests.
+
+| Feed | What it supplies | Terms and provenance |
+| --- | --- | --- |
+| [Open-Meteo Forecast](https://open-meteo.com/en/docs) and [Previous Runs](https://open-meteo.com/en/docs/previous-runs-api) | Latest blended forecast per model family, and archived fixed lead offsets (typically since 2024; model/variable coverage varies) | [Free hosted API terms](https://open-meteo.com/en/terms) are noncommercial; data are CC BY 4.0. No exact run ID/issue time is inferred. |
+| [Open-Meteo Single Runs](https://open-meteo.com/en/docs/single-runs-api) | Exact model outputs keyed by UTC initialization, using the six global configurations | Most models from April 2026 and ECMWF IFS from March 2024. A run can be missing or not extend to the selected date. Initialization is not the time the run became available to users. |
+| [MET Norway Locationforecast](https://api.met.no/weatherapi/locationforecast/2.0/documentation) | Separate live feed, which can share model inputs with other feeds | [Service and attribution requirements](https://api.met.no/doc/TermsOfService); identified User-Agent and cache honoring provider expiry. Requests use coordinates rounded to four decimals. The product update time is not treated as the underlying model's initialization. |
+| [Open-Meteo Historical Weather](https://open-meteo.com/en/docs/historical-weather-api) | ERA5 model-assisted historical estimate | Copernicus Climate Change Service reanalysis via Open-Meteo, not ground truth. Observations and source data undergo upstream processing. |
+| [National Weather Service](https://www.weather.gov/documentation/services-web-api) | Nearby station reports within 35 km of the requested point when available | Shows original UTC report timestamps, converted to local time for display. Unit conversions are explicit. Precipitation trace/unavailable are not zero. Station observations and grid forecasts can differ because of terrain and distance. |
+
+The app selects a local calendar day from UTC source data; repeated hours remain distinct. US/metric conversion is display only. Mean absolute error uses exact matched hourly samples against ERA5, considering only the selected lead and day. It is not a forecast-provider ranking or a comparison to airport ground truth.
+
+## Verification and open work
+- `npm run check`: strict typecheck, lint, formatting, Vitest suite with coverage, production build. New tests cover missing data, missing reference, malformed input, station parsing and the repeated DST hour. [DEVELOPMENT.md](DEVELOPMENT.md) lists everything the command enforces.
+- The app uses Bundler resolution with explicit `.js` imports in its own emitted Node ESM. It serves an exact, fixed asset allowlist on Plat's underlying HTTP server. Weather tool logic stays in Plat.
+- Live endpoints: Open-Meteo forecasts, archives and ERA5, MET Norway, and an aviation station tested at an example US location. Chromium tested with real feeds: latest and July 15 archive, six models in a July 14 00:00 UTC exact run, switching views and lead/target hour, Tokyo search, wind, unit conversion, and 390px mobile-width layout. NWS returned 403 in that test environment; Weather.gov has since been added as a live source and an opt-in capture source ([published forecasts](PUBLISHED_FORECASTS.md)).
+- Optional [local capture](LOCAL_ARCHIVE.md) stores raw forecast payloads and timestamps in PostgreSQL and provides a saved-capture viewer. The standalone explorer does not require or write a database. On a temporary native PostgreSQL instance, a real capture at a test location wrote one receipt, one event and one outbox entry; an immediate repeat wrote nothing. Chromium loaded the saved six-model forecast and a different location key did not return it.
+- Not implemented: per-user subscriptions; adaptive collection or a built-in scheduler; authenticated push and outbox dispatch; broader measured station coverage; alert rules and backtesting; a hosted deployment.
+
+## Ten-day forecast history
+Choose **Forecast history** and a target hour. The leftmost point is 10 days out; the rightmost is the result. The fixed lead-time archive supplies days 1–7. Days 8–10 use separately labeled dashed global runs from GFS and ECMWF where available, initialized at or before the nominal lead (nearest six-hour cycle, at most five hours earlier for an hourly target). Not all runs reach all leads; no values are extrapolated. The result can show a nearby measured station report (actual report time retained) and a separately labeled ERA5 estimate. Missing data stay blank.
+
+## Weather recap SVG
+The source chips, model readings, and icon studio share one renderer. See [weather icons](WEATHER_ICONS.md) for wind direction and gusts, probability versus intensity, hazard marks, and style/export options. [Air quality and fires](ENVIRONMENT.md) are separate environmental sources and captures.
+
+Verification: Chromium on a 390 px viewport plotted one location’s July 15 noon forecast with actual GFS values at days 8, 9 and 10 on the left, and a measured airport reading at the right. The configurable gallery rendered all 23 states; changing wind and condition changed the same SVG. The weather feed may omit codes or values for individual sources and leads.
+

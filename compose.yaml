@@ -1,0 +1,82 @@
+# Settings come from .env. Run: docker compose up -d --build
+name: regardless
+
+services:
+  app:
+    build:
+      context: .
+      target: production
+    init: true
+    restart: unless-stopped
+    # The archive only opens when the server binds to loopback, so share the host's network
+    # instead of publishing a port from 0.0.0.0. This also reaches a local Ollama.
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      HOST: 127.0.0.1
+      PORT: ${PORT:-3000}
+      REGARDLESS_AGENT_STATE_DIR: /var/lib/regardless-agents
+      ENABLE_LOCAL_ARCHIVE: "1"
+      REGARDLESS_CLAUDE_ASK_BRIDGE: ${REGARDLESS_CLAUDE_ASK_BRIDGE:-}
+      REGARDLESS_DETECTED_HOST_AI: ${REGARDLESS_DETECTED_HOST_AI:-}
+      REGARDLESS_MANAGED_OLLAMA: ${REGARDLESS_MANAGED_OLLAMA:-0}
+      REGARDLESS_HOST_OLLAMA_MODEL: ${REGARDLESS_HOST_OLLAMA_MODEL:-}
+      REGARDLESS_GROQ_API_KEY: ${REGARDLESS_GROQ_API_KEY:-}
+      REGARDLESS_BRAVE_SEARCH_API_KEY: ${REGARDLESS_BRAVE_SEARCH_API_KEY:-}
+      # Host networking cannot see the db service by name, so connect through its shared socket.
+      DATABASE_URL: socket:/var/run/postgresql?db=regardless&user=regardless
+    volumes:
+      - db-socket:/var/run/postgresql
+      - agent-credentials:/var/lib/regardless-agents
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:' + process.env.PORT).then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+
+  agent-gateway:
+    # Off by default. Tunnel this loopback-only service, never the dashboard or PostgreSQL.
+    profiles: ["agent"]
+    build:
+      context: .
+      target: production
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      REGARDLESS_APP_PORT: ${PORT:-3000}
+      REGARDLESS_AGENT_STATE_DIR: /var/lib/regardless-agents
+    volumes:
+      - agent-credentials:/var/lib/regardless-agents:ro
+    command: ["node", "dist/answer-tools/agent-gateway.js"]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  db:
+    # Publishes a host port only when DB_PORT is set.
+    extends:
+      file: docker/db${DB_PORT:+-exposed}.yaml
+      service: db
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      - db-socket:/var/run/postgresql
+
+volumes:
+  agent-credentials:
+  db-data:
+  db-socket:

@@ -1,0 +1,81 @@
+.home-week {
+  container-type: inline-size;
+}
+.home-day-slider {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px;
+  align-items: center;
+}
+.home-day-track {
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+  overflow-anchor: none;
+  --carousel-columns: 8;
+}
+.home-day-track::-webkit-scrollbar {
+  display: none;
+}
+.home-day-track.is-restoring {
+  scroll-snap-type: none;
+}
+.home-day-track #home-days {
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc(100% / var(--carousel-columns));
+  touch-action: pan-x pan-y;
+}
+.home-day-track #home-days > li {
+  scroll-snap-align: start;
+  min-width: 0;
+}
+.home-day-slider button.home-day-slide {
+  width: 29px;
+  min-height: 41px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--home-border);
+  background: #182a3b80;
+  color: var(--home-text);
+  border-radius: 10px;
+}
+.home-day-slider button.home-day-slide:hover:not(:disabled) {
+  background: #89c3ff2b;
+}
+.home-day-slider button.home-day-slide:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.home-day-slider .home-day-slide svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.home-week-tools .home-week-nav button {
+  white-space: nowrap;
+}
+@container (max-width: 615px) {
+  .home-day-track {
+    --carousel-columns: 6;
+  }
+}
+@container (max-width: 420px) {
+  .home-day-track {
+    --carousel-columns: 4;
+  }
+  .home-day-slider button.home-day-slide {
+    width: 27px;
+  }
+}
+
+#home-week-newer:disabled {
+  visibility: hidden;
+}

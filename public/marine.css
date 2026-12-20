@@ -1,0 +1,66 @@
+.marine-view {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: 20px;
+}
+.marine-view h1 {
+  margin: 14px 0 3px;
+}
+.marine-view header p {
+  margin: 0 0 16px;
+}
+.marine-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.marine-toolbar button {
+  min-height: 44px;
+}
+.marine-toolbar button[aria-pressed="false"] {
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.marine-setup {
+  margin-top: 10px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.marine-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.marine-fields label,
+.marine-fields a {
+  display: block;
+  font-size: 0.82rem;
+}
+.marine-fields input {
+  width: 100%;
+  box-sizing: border-box;
+}
+#marine-noaa .marine-toolbar {
+  margin: 0 0 10px;
+}
+.marine-readings,
+.marine-saved {
+  list-style: none;
+  padding: 0;
+}
+.marine-readings li,
+.marine-saved li {
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  display: grid;
+  gap: 2px;
+}
+.marine-saved button {
+  text-align: left;
+  background: var(--white);
+  color: var(--ink);
+  border: 1px solid var(--line);
+}

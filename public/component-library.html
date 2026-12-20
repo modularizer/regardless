@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Component library · Regardless</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./component-library.css" />
+    <script type="module" src="./component-library.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a href="./"><img src="./logo.svg" alt="" />Regardless<span>.</span></a
+      ><a href="./ask.html">Ask Regardless <span class="mini-arrow" aria-hidden="true"></span></a>
+    </header>
+    <main>
+      <header class="hero">
+        <p class="eyebrow"><span class="pip"></span> The field kit <span class="rule"></span> 01</p>
+        <h1>
+          Component<br />
+          library<span>.</span>
+        </h1>
+        <p class="intro">Pick a chart, a weather scene, or a field note. Use it on its own or build it into a bigger view.</p>
+      </header>
+      <a class="lead" href="./ask.html?ask=What+is+happening+now+and+what+did+forecasts+say+for+this+hour%3F"
+        ><div>
+          <p class="eyebrow">See it in use</p>
+          <strong>Now vs. the forecast</strong><span>Compare what’s happening with what earlier forecasts expected for this hour.</span>
+        </div>
+        <span class="mini-arrow" aria-hidden="true"></span
+      ></a>
+      <nav class="use-cases" aria-label="More working examples">
+        <a href="./ask.html?ask=How+have+forecasts+for+the+next+seven+days+evolved%3F">Week revisions</a>
+        <a href="./ask.html?ask=How+do+forecast+sources+differ+this+week%3F">Compare sources</a>
+        <a href="./ask.html?ask=Show+forecast+change+notifications">Forecast notices</a>
+      </nav>
+      <div class="catalog-bar">
+        <nav id="groups" aria-label="Filter components"></nav>
+        <p id="catalog-status" role="status">Loading sample renders…</p>
+      </div>
+      <div id="catalog" class="catalog"></div>
+    </main>
+    <dialog aria-labelledby="detail-title" id="detail">
+      <div class="detail-head">
+        <div>
+          <p id="detail-category" class="eyebrow"></p>
+          <h2 id="detail-title"></h2>
+        </div>
+        <button type="button" class="close" aria-label="Close component">×</button>
+      </div>
+      <p id="detail-description"></p>
+      <div class="detail-art" id="detail-art"></div>
+      <div id="themes" role="group" aria-label="Preview theme"></div>
+      <p class="hint" id="component-hint">These are sample values. Replace them with your data; authenticated requests use the agent gateway.</p>
+      <div class="actions">
+        <button type="button" class="primary" id="copy-url">Copy GET URL</button><button type="button" id="copy-json">Copy JSON</button>
+      </div>
+      <div id="local-exports" class="actions" role="group" aria-label="Download format" hidden></div>
+<p id="copy-status" role="status"></p>
+      <details>
+        <summary>View the recipe and props</summary>
+        <pre id="recipe"></pre>
+        <dl id="props"></dl>
+      </details>
+    </dialog>
+  </body>
+</html>

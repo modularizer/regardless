@@ -1,0 +1,14 @@
+node_modules/
+dist/
+dist-browser/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+*.tsbuildinfo
+.cache/
+.tmp/
+data/

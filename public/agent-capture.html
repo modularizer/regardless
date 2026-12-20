@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Regardless · Source capture</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./weather.css" />
+    <script type="module" src="./agent-capture.js"></script>
+  </head>
+  <body>
+    <header class="mast">
+      <a class="brand" href="./"><img src="./logo.svg" alt="" />Regardless<span>.</span></a
+      ><a href="./">Back to forecast</a>
+    </header>
+    <main class="icon-page">
+      <aside id="capture-source-handoff" class="card" hidden>
+        <h2>Add this forecast source</h2>
+        <p id="capture-source-url"></p>
+        <p class="muted">Download a reviewed browser-capture recipe for your local connector. No collection starts here.</p>
+        <button type="button" id="capture-prepare-source">Prepare capture recipe</button>
+        <p class="muted" id="capture-handoff-status" role="status"></p>
+      </aside>
+      <h1>Source capture</h1>
+      <p>See recent forecast and webcam captures, including results waiting for owner review.</p>
+      <section class="card webcam-card" aria-labelledby="capture-sources-heading" id="capture-sources-panel" hidden>
+        <h2 id="capture-sources-heading">Configured sources</h2>
+        <ul id="capture-sources" class="report-list"></ul>
+      </section>
+      <section class="card" aria-labelledby="capture-runs-heading">
+        <h2 id="capture-runs-heading">Recent runs</h2>
+        <div class="icon-actions"><button type="button" class="secondary" id="capture-refresh">Refresh status</button></div>
+        <p class="muted" role="status" id="capture-status">Loading runs…</p>
+        <div id="capture-runs"></div>
+      </section>
+    </main>
+  </body>
+</html>

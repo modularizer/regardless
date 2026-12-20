@@ -1,0 +1,20 @@
+import type { AskClarification } from "./home-ask-clarify.js";
+export type AskCard = {
+  view: "day" | "history" | "chart" | "archive" | "years" | "search" | "forecast" | "workflow" | "sky" | "marine" | "reply" | "clarify";
+  message?: string;
+  date?: string;
+  event?: "sunrise"|"sunset"|"first-light"|"last-light"|"moonrise"|"moonset"|"night-sky";
+  metric?: "all" | "temperature" | "rain" | "snow" | "wind";
+  source?: "auto" | "observed" | "forecast";
+  lead?: number;
+  path?: string;
+  location?: string;
+  locationDate?: string;
+  clarification?: AskClarification;
+};
+export const askCardSchema: object;
+export function askCapabilityGap(raw: unknown): string | null;
+export function askWording(raw: unknown): string | null;
+export function validateAskCard(raw: unknown, today: string): AskCard | null;
+export function localAskArithmetic(text:string):AskCard|null;
+export function localAskCard(question: string, context: { today: string; selected?: string; previous?: AskCard | null }): AskCard | null;

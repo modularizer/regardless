@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Self-host Regardless</title>
+    <link rel="stylesheet" href="./weather.css" />
+    <style>
+      main {
+        max-width: 44rem;
+        margin: 6vh auto;
+        padding: 0 1.25rem;
+        line-height: 1.55;
+      }
+      h1 {
+        letter-spacing: -0.04em;
+      }
+      section {
+        border: 1px solid #ccd6c8;
+        border-radius: 1rem;
+        padding: 1.25rem;
+        margin: 1.25rem 0;
+      }
+      a.download {
+        display: inline-block;
+        margin: 0.4rem 0.5rem 0.4rem 0;
+        padding: 0.7rem 1rem;
+        border-radius: 0.6rem;
+        background: #1e4731;
+        color: #fff;
+        text-decoration: none;
+      }
+      code,
+      pre {
+        overflow-wrap: anywhere;
+      }
+      pre {
+        background: #f1f4ec;
+        padding: 1rem;
+        border-radius: 0.6rem;
+        overflow-x: auto;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p><a href="./">Regardless</a> · <a href="./browser-weather-sync.html">Connection</a></p>
+      <h1>Run your own Regardless server</h1>
+      <p>
+        Keep the static site on a CDN. Run the server for storage, sync, and AI access. When the server starts, it prints a private
+        connection link. Open that link; the static client connects automatically.
+      </p>
+      <section>
+        <h2>Docker</h2>
+        <p>
+          Download the launcher or the full source archive. The launcher downloads the public source, starts Docker Compose, and prints the
+          connection link.
+        </p>
+        <a class="download" href="./downloads/regardless-docker.sh" download>Download Docker launcher</a>
+        <a class="download" href="./downloads/regardless-source.tar.gz" download>Download source archive</a>
+        <pre><code>chmod +x regardless-docker.sh
+REGARDLESS_STATIC_SITE_URL=https://your.site/ ./regardless-docker.sh</code></pre>
+      </section>
+      <section>
+        <h2>Single-file server</h2>
+        <p>
+          Download the single-file Node.js hub. It needs Node.js 22.9 or newer and a PostgreSQL database through <code>DATABASE_URL</code>.
+        </p>
+        <a class="download" href="./downloads/regardless-hub.mjs" download>Download regardless-hub.mjs</a>
+        <pre><code>REGARDLESS_STATIC_SITE_URL=https://your.site/ \
+REGARDLESS_HUB_ORIGIN=https://hub.example.com \
+DATABASE_URL=postgres://user:pass@host/db \
+node regardless-hub.mjs</code></pre>
+        <p>
+          The server prints a link with <code>#server=…&amp;token=…&amp;access=access&amp;mode=both&amp;kind=weather</code>. The token stays
+          in the URL fragment and is never sent to the static host. Use <code>--access admin</code> for an admin login token.
+        </p>
+      </section>
+      <section>
+        <h2>Create only a connection link</h2>
+        <p>From a checkout, configure the host and print a link for one client:</p>
+        <pre><code>npm run connect:link -- --site https://your.site/ --server https://hub.example.com --mode both
+npm run connect:link -- --site https://your.site/ --server https://hub.example.com --access admin</code></pre>
+      </section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+# Owner-managed. Install only after reviewing cadence and enabling the local archive.
+# Set DATABASE_URL in the service's private environment, not in a shared crontab.
+# Replace the working directory and npm path with the installation's values.
+# For a different runtime, use npm run checkins:wake -- --watch instead of this line.
+* * * * * cd /absolute/path/to/regardless && /absolute/path/to/npm run checkins:wake -- --once
+# Optional NOAA capture every ten minutes; only if you want to retain these snapshots:
+# */10 * * * * cd /absolute/path/to/regardless && /absolute/path/to/npm run aurora:collect

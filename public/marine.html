@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Marine sources · Regardless</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./marine.css" />
+    <script type="module" src="./marine.js"></script>
+  </head>
+  <body>
+    <main class="marine-view">
+      <a href="./">‹ Weather explorer</a>
+      <header>
+        <h1>Marine sources</h1>
+        <p>Save an offshore forecast or a NOAA station reading to your local archive.</p>
+      </header>
+      <div class="marine-toolbar" role="group" aria-label="Marine source">
+        <button type="button" data-source="open-meteo-marine" aria-pressed="true">Offshore model</button>
+        <button type="button" data-source="noaa-coops" aria-pressed="false">NOAA station</button>
+      </div>
+      <section class="marine-setup" aria-label="Source setup">
+        <div id="marine-point" class="marine-fields">
+          <div>
+            <label for="marine-latitude">Latitude</label
+            ><input id="marine-latitude" type="number" step="any" min="-90" max="90" inputmode="decimal" placeholder="44.62" />
+          </div>
+          <div>
+            <label for="marine-longitude">Longitude</label
+            ><input id="marine-longitude" type="number" step="any" min="-180" max="180" inputmode="decimal" placeholder="-124.24" />
+          </div>
+        </div>
+        <div id="marine-noaa" hidden>
+          <div class="marine-fields">
+            <div>
+              <label for="marine-station">Station ID</label
+              ><input id="marine-station" type="text" inputmode="numeric" maxlength="7" placeholder="9435380" /><a
+                href="https://tidesandcurrents.noaa.gov/stations.html"
+                >Find a NOAA station</a
+              >
+            </div>
+            <div><label for="marine-date">Date (UTC)</label><input id="marine-date" type="date" /></div>
+          </div>
+          <div class="marine-toolbar" role="group" aria-label="Station product">
+            <button type="button" data-product="water_level" aria-pressed="true">Water level</button>
+            <button type="button" data-product="predictions" aria-pressed="false">Predicted tides</button>
+            <button type="button" data-product="water_temperature" aria-pressed="false">Water temperature</button>
+          </div>
+        </div>
+        <div class="marine-toolbar">
+          <button type="button" id="marine-save">Save snapshot</button>
+          <button type="button" class="secondary" id="marine-list">Browse saved</button>
+        </div>
+      </section>
+      <p id="marine-status" class="muted" role="status"></p>
+      <div id="marine-results"></div>
+    </main>
+  </body>
+</html>

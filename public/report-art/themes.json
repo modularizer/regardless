@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "default": "forest",
+  "themes": [
+    {
+      "id": "forest",
+      "name": "Pine & moss",
+      "artwork": "forest",
+      "dark": "#193e37",
+      "accent": "#cdf2cf",
+      "paper": "#f9fcf7",
+      "line": "#89a88b",
+      "ridge": "#325b53"
+    },
+    {
+      "id": "sky",
+      "name": "Blue hour",
+      "artwork": "alpine",
+      "dark": "#292e52",
+      "accent": "#e8ddff",
+      "paper": "#f9f7fe",
+      "line": "#a4a0bb",
+      "ridge": "#747fae"
+    },
+    {
+      "id": "water",
+      "name": "Tide pool",
+      "artwork": "coast",
+      "dark": "#16444e",
+      "accent": "#bcebeb",
+      "paper": "#f5fbfc",
+      "line": "#80aaaa",
+      "ridge": "#2a7781"
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "artwork": "golden-hour",
+      "dark": "#532f2a",
+      "accent": "#ffe0a9",
+      "paper": "#fff8ed",
+      "line": "#bf9c82",
+      "ridge": "#ae6850"
+    },
+    {
+      "id": "aurora",
+      "name": "Aurora",
+      "artwork": "aurora",
+      "dark": "#25304c",
+      "accent": "#c2ffdb",
+      "paper": "#f6fbfb",
+      "line": "#8bb4a9",
+      "ridge": "#557092"
+    },
+    {
+      "id": "glacier",
+      "name": "Glacier",
+      "artwork": "alpine",
+      "dark": "#16374d",
+      "accent": "#d2f3ff",
+      "paper": "#f5fafc",
+      "line": "#92abc0",
+      "ridge": "#507e9e"
+    },
+    {
+      "id": "rain",
+      "name": "Rain glass",
+      "artwork": "storm",
+      "dark": "#2e4051",
+      "accent": "#cedee8",
+      "paper": "#f4f8fa",
+      "line": "#94a8b6",
+      "ridge": "#576e84"
+    },
+    {
+      "id": "plum",
+      "name": "Wild plum",
+      "artwork": "city",
+      "dark": "#4b2f4d",
+      "accent": "#ffd7ed",
+      "paper": "#fff7fb",
+      "line": "#b996b1",
+      "ridge": "#82577e"
+    },
+    {
+      "id": "dune",
+      "name": "Sandstone",
+      "artwork": "golden-hour",
+      "dark": "#563821",
+      "accent": "#ffe1b9",
+      "paper": "#fff8eb",
+      "line": "#ba9b83",
+      "ridge": "#a76d44"
+    },
+    {
+      "id": "lagoon",
+      "name": "Stillwater",
+      "artwork": "lake",
+      "dark": "#19474c",
+      "accent": "#cdf7df",
+      "paper": "#f3fbf6",
+      "line": "#82a999",
+      "ridge": "#548f87"
+    },
+    {
+      "id": "ink",
+      "name": "Black ink",
+      "artwork": "city",
+      "dark": "#272a31",
+      "accent": "#f1eada",
+      "paper": "#fcfaf4",
+      "line": "#b6b2ab",
+      "ridge": "#686b72"
+    },
+    {
+      "id": "ocean",
+      "name": "Night sea",
+      "artwork": "coast",
+      "dark": "#152d4b",
+      "accent": "#aee5ff",
+      "paper": "#f4f8ff",
+      "line": "#8da8c2",
+      "ridge": "#426488"
+    }
+  ]
+}

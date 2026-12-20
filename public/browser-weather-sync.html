@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Weather sync · Regardless</title>
+    <style>
+      :root {
+        color-scheme: dark;
+        font: 16px system-ui;
+        background: #101b29;
+        color: #eef6ff;
+      }
+      body {
+        max-width: 31rem;
+        margin: 9vh auto;
+        padding: 0 1.25rem;
+      }
+      h1 {
+        font-weight: 600;
+        letter-spacing: -0.045em;
+        font-size: 2.8rem;
+        margin: 0.5rem 0;
+      }
+      a {
+        color: #b7dafa;
+      }
+      p {
+        line-height: 1.55;
+        color: #c1d0df;
+      }
+      .options {
+        display: flex;
+        gap: 0.3rem;
+        flex-wrap: wrap;
+        margin: 1.4rem 0;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+        border: 1px solid #5b7187;
+        background: #19293a;
+        border-radius: 0.6rem;
+        padding: 0.6rem 0.8rem;
+      }
+      button[aria-pressed="true"],
+      #start:not(:disabled) {
+        background: #b7dafa;
+        color: #132130;
+      }
+      button:disabled {
+        opacity: 0.5;
+      }
+      label {
+        display: block;
+        margin: 0.75rem 0;
+        color: #cfdeeb;
+      }
+      input {
+        box-sizing: border-box;
+        display: block;
+        width: 100%;
+        margin: 0.35rem 0;
+      }
+      #status {
+        min-height: 3em;
+      }
+    </style>
+    <script defer src="./weather-sync-settings.js"></script>
+  </head>
+  <body>
+    <a href="./">Regardless</a> · <a href="./self-host.html">Run your own server</a>
+    <h1>Weather sync</h1>
+    <div class="options" aria-label="What to sync">
+      <button type="button" id="sync-weather" aria-pressed="true">Weather archive</button>
+      <button type="button" id="sync-personal" aria-pressed="false">My logs</button>
+      <button type="button" id="sync-wardrobe" aria-pressed="false">Wardrobe</button>
+      <button type="button" id="sync-trails" aria-pressed="false">Trail reports</button>
+      <button type="button" id="sync-raster" aria-pressed="false">Radar &amp; satellite</button>
+      <button type="button" id="sync-webcam" aria-pressed="false">Webcam archive</button>
+      <button type="button" id="sync-report" aria-pressed="false">Custom reports</button>
+      <button type="button" id="sync-layout" aria-pressed="false">Home layout</button>
+      <button type="button" id="sync-checkin" aria-pressed="false">Check-ins</button>
+    </div>
+    <p id="weather-description">
+      Copy saved forecasts and readings between this device and your own server. Weather captures can include the coordinates you searched.
+    </p>
+    <p id="personal-description" hidden>
+      Copies personal observations and forecasts, including notes, locations and saved outfit details, to or from your paired profile.
+      Requires a separate private token.
+    </p>
+    <p id="wardrobe-description" hidden>
+      Copies editable wardrobe items and photos for your paired profile. Conflicting edits are left untouched; removals do not transfer.
+    </p>
+    <p id="trail-description" hidden>
+      Copies reports, exact GPX tracks and attached photos for your paired profile. Conflicting reports are kept on their original device.
+    </p>
+    <p id="raster-description" hidden>
+      Copies original imagery and its time, coverage, and source credit. Primary profile only; enable it separately on the host.
+    </p>
+    <p id="webcam-description" hidden>
+      Copies original webcam images with coordinates and deterministic readings. Uses the primary profile only and must be enabled
+      separately on the host.
+    </p>
+    <p id="report-description" hidden>
+      Copies saved report forms and answers for the paired profile. Different reports with the same ID stay separate.
+    </p>
+    <p id="layout-description" hidden>
+      Copies widget order, shortcuts and saved bookmarks for the paired profile. Bookmark text and saved questions travel with it. The host
+      must enable this separately.
+    </p>
+    <p id="checkin-description" hidden>
+      Copies saved reminders and completion history. An offline copy does not schedule push or a closed-tab alarm.
+    </p>
+    <div hidden id="sync-profile-wrap">
+      <div class="options" id="sync-profiles" aria-label="Choose a local profile"></div>
+      <p id="sync-profile-id"></p>
+    </div>
+    <div class="options" aria-label="Sync direction">
+      <button type="button" data-mode="off" aria-pressed="true">Off</button>
+      <button type="button" data-mode="upload" aria-pressed="false">Upload</button>
+      <button type="button" data-mode="download" aria-pressed="false">Download</button>
+      <button type="button" data-mode="both" aria-pressed="false">Both ways</button>
+    </div>
+    <label>Server origin<input id="host" type="url" spellcheck="false" placeholder="https://weather.example.com" /></label>
+    <label>Sync token<input id="token" type="password" autocomplete="off" spellcheck="false" /></label>
+    <button type="button" id="start" disabled>Sync now</button>
+    <p id="status" role="status">Nothing syncs until you choose Sync now.</p>
+  </body>
+</html>

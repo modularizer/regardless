@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Trail reports · Regardless</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./sports.css" />
+    <link rel="stylesheet" href="./sports-map.css" />
+    <script type="module" src="./sports.js"></script>
+    <link rel="stylesheet" href="./household.css" />
+    <script type="module" src="./household.js"></script>
+  </head>
+  <body>
+    <main class="sports-page">
+      <nav class="sports-topnav" aria-label="Workspace">
+        <a class="sports-back" href="./">‹ Weather explorer</a>
+        <div class="household-slot" data-household></div>
+      </nav>
+      <header class="sports-head">
+        <svg class="sports-topography" viewBox="0 0 600 260" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <g fill="none" stroke="#c3e1b9" stroke-opacity=".25" stroke-width="1">
+            <path
+              d="M244 264Q190 199 253 132T363 65Q399 59 424 20T547-20M272 267Q223 197 292 135T391 72Q428 67 452 21T565-7M297 268Q249 209 318 147T408 91Q453 85 474 42T596 3M324 272Q281 228 341 163T431 113Q478 100 507 61T612 24M355 270Q319 244 365 188T451 137Q504 119 526 88T615 48M383 275Q349 254 394 207T475 159Q526 144 552 109T616 83M413 272Q391 252 426 221T495 183Q547 164 582 138T622 119M451 275Q427 252 455 228T527 199Q566 185 623 156M493 275Q464 256 503 233T579 210Q594 202 631 185M542 278Q503 259 549 241T633 215"
+            />
+          </g>
+          <path
+            d="M350 208c22-11 31-36 52-40 11-2 26 8 40-3 15-12 4-31 21-43 9-6 22-1 31-8 15-13 2-43 29-52"
+            fill="none"
+            stroke="#f0cd76"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            stroke-dasharray="2 6"
+          />
+          <circle cx="350" cy="208" r="4" fill="#f0cd76" />
+          <circle cx="523" cy="62" r="7" fill="#243d32" stroke="#f0cd76" stroke-width="2" />
+        </svg>
+        <div class="sports-hero-copy">
+          <p class="eyebrow">THE FIELD LOG</p>
+          <h1>Trail reports</h1>
+          <p>What the trail was like, and when.</p>
+        </div>
+        <button type="button" id="sports-new">New report</button>
+      </header>
+      <nav class="sports-viewbar" aria-label="Trail report views">
+        <div class="sports-pills sports-view-switch">
+          <button type="button" data-view="condition" aria-pressed="true">Conditions</button>
+          <button type="button" data-view="grooming" aria-pressed="false">Grooming</button>
+        </div>
+        <div class="sports-pills sports-view-tools">
+          <button type="button" class="secondary" id="sports-period">All dates</button>
+          <button type="button" class="secondary" id="sports-feeds-open" hidden>Grooming feeds</button>
+        </div>
+      </nav>
+      <div class="sports-layout">
+        <section class="sports-map-card" aria-label="Report map"><div id="sports-map"></div></section>
+        <section class="sports-sidebar" aria-label="Report history">
+          <h2 class="sports-history-title">Field notes</h2>
+          <p id="sports-status" class="muted" role="status"></p>
+          <div id="sports-report"></div>
+          <ol id="sports-list" class="sports-list"></ol>
+        </section>
+      </div>
+    </main>
+    <dialog id="sports-feeds" class="sports-dialog" aria-labelledby="sports-feeds-heading">
+      <header>
+        <h2 id="sports-feeds-heading">Grooming feeds</h2>
+        <button type="button" class="secondary" id="sports-feeds-close" aria-label="Close grooming feeds">×</button>
+      </header>
+      <section class="sports-feed-source" aria-label="Official external report">
+        <div><strong>Virginia Meissner</strong><small>Official report · Meissner Nordic via Nordic Pulse</small></div>
+        <a class="secondary" href="https://meissnernordic.org/grooming-nordic-pulse/" target="_blank" rel="noopener noreferrer"
+          >Open report ↗</a
+        >
+      </section>
+      <p class="muted">That official report opens separately. Nordic Pulse needs approval to sync or archive its data.</p>
+      <div id="sports-feed-list"></div>
+      <p id="sports-feed-status" class="muted" role="status"></p>
+    </dialog>
+    <dialog id="sports-filter" class="sports-dialog">
+      <header>
+        <h2>History range</h2>
+        <button type="button" class="secondary" id="sports-filter-close" aria-label="Close history range">×</button>
+      </header>
+      <div class="sports-pills">
+        <button type="button" data-period="0">All dates</button>
+        <button type="button" data-period="7">Last 7 days</button>
+        <button type="button" data-period="30">Last 30 days</button>
+      </div>
+    </dialog>
+    <dialog id="sports-editor" class="sports-dialog" aria-labelledby="sports-editor-title">
+      <header>
+        <h2 id="sports-editor-title">New report</h2>
+        <button type="button" class="secondary" id="sports-cancel" aria-label="Close report">×</button>
+      </header>
+      <div id="sports-edit-main">
+        <div class="sports-pills" id="sports-types" role="group" aria-label="Report type">
+          <button type="button" data-kind="condition">Trail condition</button>
+          <button type="button" data-kind="grooming">Grooming</button>
+        </div>
+        <label class="sports-visually-hidden" for="sports-name">Trail or activity name</label>
+        <input id="sports-name" maxlength="120" placeholder="Trail or activity name" />
+        <div class="sports-pills" id="sports-sports" role="group" aria-label="Sport"></div>
+        <label class="sports-visually-hidden" for="sports-notes">Report notes</label>
+        <textarea id="sports-notes" rows="2" maxlength="2500" placeholder="What was it like out there?"></textarea>
+        <div class="sports-tools">
+          <button type="button" class="secondary" id="sports-edit-conditions">Trail details</button>
+          <button type="button" class="secondary" id="sports-edit-location">Place &amp; time</button>
+          <button type="button" class="secondary" id="sports-edit-crowds">Crowds &amp; parking</button>
+          <button type="button" class="secondary" id="sports-edit-metrics">Add metrics</button>
+        </div>
+        <div class="sports-pills sports-evidence" aria-label="Attach evidence">
+          <label class="sports-file"
+            >Add GPX<input type="file" id="sports-gpx-input" accept=".gpx,application/gpx+xml,application/xml,text/xml"
+          /></label>
+          <label class="sports-file">Add photo<input type="file" id="sports-photo-input" accept="image/jpeg,image/png" /></label>
+        </div>
+        <div id="sports-evidence-result"></div>
+      </div>
+      <div id="sports-edit-panel" hidden>
+        <section data-panel="conditions" hidden>
+          <h3>Surface</h3>
+          <div class="sports-pills" id="sports-surfaces" role="group" aria-label="Surface"></div>
+          <h3 id="sports-status-label">Trail condition</h3>
+          <div class="sports-pills" id="sports-conditions" role="group" aria-labelledby="sports-status-label"></div>
+        </section>
+        <section data-panel="location" hidden>
+          <label for="sports-datetime">When (device-local time)</label>
+          <input id="sports-datetime" type="datetime-local" step="1" required />
+          <p id="sports-time-source" class="muted"></p>
+          <div class="sports-pair">
+            <div>
+              <label for="sports-lat">Latitude</label
+              ><input id="sports-lat" type="number" step="any" min="-90" max="90" inputmode="decimal" />
+            </div>
+            <div>
+              <label for="sports-lon">Longitude</label
+              ><input id="sports-lon" type="number" step="any" min="-180" max="180" inputmode="decimal" />
+            </div>
+          </div>
+          <p class="muted">Optional for most reports. Add a point or a GPX route to map grooming.</p>
+        </section>
+        <section data-panel="crowds" hidden>
+          <div class="sports-crowd-heading">
+            <h3 id="sports-trail-crowds-label">Trail crowds</h3>
+            <p>How many people were out?</p>
+          </div>
+          <div class="sports-crowd-scale" id="sports-trail-crowds" role="group" aria-labelledby="sports-trail-crowds-label"></div>
+          <div class="sports-crowd-heading">
+            <h3 id="sports-parking-crowds-label">Parking availability</h3>
+            <p>How hard was it to find a spot?</p>
+          </div>
+          <div class="sports-crowd-scale" id="sports-parking-crowds" role="group" aria-labelledby="sports-parking-crowds-label"></div>
+          <p class="sports-panel-note">Both are optional. Tap a rating again to clear it.</p>
+        </section>
+        <section data-panel="metrics" hidden>
+          <div id="sports-metrics-presets" class="sports-pills" role="group" aria-label="Add common metric"></div>
+          <button type="button" class="secondary" id="sports-custom-metric">+ Custom metric</button>
+          <div id="sports-metrics-edit"></div>
+        </section>
+        <section data-panel="sport" hidden>
+          <label for="sports-custom-sport">Sport name</label>
+          <input id="sports-custom-sport" maxlength="60" placeholder="e.g. Snowshoeing or horseback riding" />
+        </section>
+        <button type="button" id="sports-panel-done">Done</button>
+      </div>
+      <footer id="sports-editor-footer">
+        <p id="sports-editor-message" class="muted" role="status"></p>
+        <button type="button" id="sports-save">Save report</button>
+      </footer>
+    </dialog>
+  </body>
+</html>

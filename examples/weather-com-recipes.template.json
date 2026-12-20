@@ -1,0 +1,11 @@
+{
+  "weather-com-selected-city": {
+    "publisher": "weather-com-daily",
+    "method": "get-then-chromium",
+    "url": "https://weather.com/us/YOUR-STATE/city/YOUR-CITY/tenday",
+    "point": [null, null],
+    "heading": "YOUR CITY Daily Forecast",
+    "locationText": "YOUR CITY, YOUR STATE",
+    "timezone": "YOUR_IANA_TIME_ZONE"
+  }
+}

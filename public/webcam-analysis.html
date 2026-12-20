@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Webcam analysis · Regardless</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./webcam-analysis.css" />
+    <script type="module" src="./webcam-analysis.js"></script>
+  </head>
+  <body>
+    <main class="cam-tool">
+      <a href="./">‹ Weather explorer</a>
+      <header>
+        <p class="eyebrow">CAMERA TOOLS</p>
+        <h1>Analyze a webcam</h1>
+        <p class="muted">Save a still image and read visible conditions on your own computer.</p>
+      </header>
+      <section class="cam-card" id="camera-input" aria-label="Webcam input">
+        <label id="camera-input-label" for="camera-url">Direct JPEG or PNG link</label>
+        <input id="camera-url" type="url" placeholder="https://camera.example/snapshot.jpg" />
+        <label id="camera-file-option" hidden>Or import a saved still <input type="file" id="camera-file" accept="image/jpeg,image/png" /></label>
+        <div class="cam-pills">
+          <button type="button" class="secondary" id="camera-details-open">Camera details</button>
+          <button type="button" class="secondary" id="camera-ocr" aria-pressed="true">Read instrument text</button>
+          <button type="button" class="secondary" id="camera-agent" aria-pressed="false">Queue agent review</button>
+        </div>
+        <label class="cam-permission"
+          ><input id="camera-permission" type="checkbox" /> I have permission to save and analyze frames from this camera.</label
+        >
+        <button type="button" id="camera-capture">Capture frame</button>
+        <p id="camera-feedback" class="muted" role="status"></p>
+      </section>
+      <section class="cam-card" hidden id="camera-output" aria-labelledby="camera-output-label">
+        <header class="cam-output-head">
+          <h2 id="camera-output-label">Saved frame</h2>
+          <time id="camera-time"></time>
+        </header>
+        <div class="cam-image-stage" id="camera-stage">
+          <img id="camera-image" alt="Archived webcam still" />
+          <svg
+            id="camera-regions"
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 1000 1000"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          ></svg>
+        </div>
+        <div class="cam-pills"><button type="button" class="secondary" id="camera-copy">Copy frame ID</button></div>
+        <ul class="cam-result-list" id="camera-results"></ul>
+        <section class="cam-colors" aria-labelledby="camera-colors-title">
+          <h3 id="camera-colors-title">Sky &amp; snow by color</h3>
+          <p class="muted">Choose a patch of sky and a patch of natural ground. Avoid roofs, labels, and glare.</p>
+          <div class="cam-pills" role="group" aria-label="Paint a region">
+            <button type="button" class="secondary" data-camera-region="sky" aria-pressed="true">Select sky</button>
+            <button type="button" class="secondary" data-camera-region="ground" aria-pressed="false">Select ground</button>
+            <button type="button" class="secondary" id="camera-coordinates-open">Enter regions</button>
+          </div>
+          <button type="button" id="camera-colors-run" disabled>Analyze colors</button>
+          <p id="camera-color-feedback" class="muted" role="status"></p>
+          <p class="muted">Color estimates are not weather measurements or proof of snowfall.</p>
+        </section>
+      </section>
+    </main>
+    <dialog class="cam-dialog" id="camera-details" aria-labelledby="camera-details-title">
+      <h2 id="camera-details-title">Camera details</h2>
+      <label for="camera-name">Camera name</label><input id="camera-name" maxlength="100" placeholder="e.g. Ridge camera" />
+      <label for="camera-credit">Source credit</label><input id="camera-credit" maxlength="120" placeholder="e.g. Camera owner" />
+      <div class="cam-pair">
+        <div><label for="camera-lat">Latitude</label><input id="camera-lat" type="number" step="any" min="-90" max="90" /></div>
+        <div><label for="camera-lon">Longitude</label><input id="camera-lon" type="number" step="any" min="-180" max="180" /></div>
+      </div>
+      <p class="muted">Check that these are the camera’s coordinates, not just the location selected in the explorer.</p>
+      <button type="button" id="camera-details-done">Done</button>
+    </dialog>
+    <dialog class="cam-dialog" id="camera-coordinates" aria-labelledby="camera-coordinates-title">
+      <h2 id="camera-coordinates-title">Region coordinates</h2>
+      <p class="muted">Use percentages from the top-left of the image.</p>
+      <div id="camera-coordinate-fields"></div>
+      <button type="button" id="camera-coordinates-done">Done</button>
+      <p id="camera-coordinate-feedback" class="muted" role="status"></p>
+    </dialog>
+  </body>
+</html>

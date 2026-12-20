@@ -1,0 +1,11 @@
+# Used by npm run dev. It changes only the app container, not Postgres or its volumes.
+services:
+  app:
+    build:
+      target: development
+    # Keep container dependencies separate from any node_modules on the host.
+    volumes:
+      - ./src:/app/src
+      - ./public:/app/public
+      - ./scripts:/app/scripts
+      - ./docs:/app/docs

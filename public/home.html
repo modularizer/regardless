@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <base href="/" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#101e2e" />
+    <title>Regardless.</title>
+    <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="./regardless.webmanifest" />
+    <link rel="apple-touch-icon" href="./pwa-icon-192.png" />
+    <link rel="stylesheet" href="./weather.css" />
+    <link rel="stylesheet" href="./location-picker.css" />
+    <link rel="stylesheet" href="./ask-home.css" />
+    <link rel="stylesheet" href="./same-date-weather.css" />
+    <link rel="stylesheet" href="./home-weather.css" />
+    <link rel="stylesheet" href="./home-day-carousel.css" />
+    <link rel="stylesheet" href="./home-places.css" />
+    <link rel="stylesheet" href="./home-forecast-history.css" />
+    <link rel="stylesheet" href="./forecast-coach.css" />
+    <link rel="stylesheet" href="./home-composer.css" />
+    <link rel="stylesheet" href="./knot.css" />
+    <link rel="stylesheet" href="./home-ask.css" />
+    <link rel="stylesheet" href="./home-calendar.css" />
+    <link rel="stylesheet" href="./home-calendar-grid.css" />
+    <link rel="stylesheet" href="./home-surf-grid.css" />
+    <script type="module" src="./pwa.js"></script>
+    <script type="module" src="./home-weather.js"></script>
+  </head>
+  <body class="weather-home">
+    <button id="forecast-coach-open" type="button" aria-label="Learn the forecast grid" aria-controls="forecast-coach" aria-expanded="false" title="Learn the forecast grid">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.6 9.1a2.5 2.5 0 1 1 3.8 2.2c-.9.5-1.4 1.1-1.4 2m0 2.7h.01"/></svg>
+    </button>
+    <header class="home-mast">
+      <a class="home-wordmark" href="./" aria-label="Regardless home"
+        ><img alt="" src="./logo.svg" /><b>Regardless<span>.</span></b></a
+      >
+    </header>
+    <div class="home-scroll">
+      <main class="home-main history-open">
+        <div class="home-forecast-primary">
+            <div class="home-date-tools">
+              <button type="button" id="home-ask-return" aria-label="Return to forecast grid" title="Forecast grid" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16m-11 0v9m6-9v9"/></svg>
+              </button>
+              <button type="button" id="home-surf-open" aria-label="Surf mode" title="Surf mode" aria-controls="home-surf-grid" aria-pressed="false" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17c6 0 7-9 12-9 3 0 4 2 4 3-3-1-5 1-4 3 1 2 3 2 6 2M3 20c3-.5 4 .5 7 0s4-.5 7 0 3 0 4-.5"/></svg>
+              </button>
+              <button type="button" id="home-today" aria-label="Return to today" title="Today" aria-controls="home-day-track" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M4 10h16M8 4v4m8-4v4"/><circle cx="12" cy="15" r="1.65" fill="currentColor" stroke="none"/></svg>
+              </button>
+              <button type="button" id="home-calendar-open" aria-label="Upcoming events" title="Upcoming events" aria-expanded="false" aria-controls="home-calendar-grid">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="3"/><path d="M4 10h16M8 4v4m8-4v4m-9 6h4m2 0h3m-9 3h4"/></svg>
+              </button>
+              <button type="button" class="home-knot-switch" id="home-knot-switch" aria-label="Switch to Knot mode" aria-controls="home-knot-panel">
+                <svg data-mode-knot viewBox="0 0 24 24" aria-hidden="true">
+                  <defs>
+                    <mask id="home-knot-crossings">
+                      <rect width="24" height="24" fill="white" stroke="none"/>
+                      <path d="M11.97 8.46 Q13.59 10.26 15.77 11.12 M13.02 9.69 Q14.25 7.22 14.35 5.99 M14.06 11.59 Q14.92 10.45 15.77 8.84" stroke="black" stroke-width="3.8" fill="none"/>
+                    </mask>
+                  </defs>
+                  <g transform="translate(0 3)">
+                  <path d="M2 15.96 C8.17 15.96 11.97 14.15 14.44 10.83 C16.72 7.7 18.14 3.33 14.63 2.56 C11.4 1.9 9.79 4.37 11.21 7.22 C12.63 10.26 16.72 11.3 19.76 12.54 C23.09 13.87 21.18 17.39 17.86 16.25 C15.29 15.39 12.26 13.02 12.82 10.26 C13.02 9.03 14.92 6.17 14.15 3.9 L13.21 0.76" mask="url(#home-knot-crossings)" stroke-width="1.8"/>
+                  <path d="M11.97 8.46 Q13.59 10.26 15.77 11.12 M13.02 9.69 Q14.25 7.22 14.35 5.99 M14.06 11.59 Q14.92 10.45 15.77 8.84" stroke-width="1.8"/>
+                  </g>
+                </svg>
+                <svg data-mode-weather viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M6 18a4 4 0 1 1 1-7.9 5 5 0 0 1 9.7 1.2A3.4 3.4 0 1 1 18 18Z"/></svg>
+              </button>
+              <button type="button" id="home-tab-agent-stop" aria-label="Disconnect the paired agent" title="Disconnect the paired agent" hidden>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14v10H5zM9 21h6m-3-4v4M3 3l18 18"/></svg>
+              </button>
+              <button
+                id="home-forecast-menu-toggle"
+                type="button"
+                aria-label="Forecast options"
+                aria-expanded="false"
+                aria-controls="home-forecast-menu"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="5" cy="12" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="19" cy="12" r="1" />
+                </svg>
+                <span id="home-storm-unread" aria-hidden="true" hidden></span>
+              </button>
+              <section id="home-forecast-menu" aria-label="Options" hidden>
+                <div class="home-knot-options">
+                  <div id="knot-search"><input type="search" id="knot-query" placeholder="Find a knot" aria-label="Find a knot" autocomplete="off"></div>
+                  <div id="knot-filters" class="knot-filters" role="group" aria-label="Knot type"></div>
+                  <p class="knot-footer">Practice with spare cord. Not for climbing, rescue, or other safety-critical loads.</p>
+                </div>
+                <div class="home-weather-options">
+                  <a class="home-weather-search-link" href="./search" aria-label="Search weather" title="Search weather"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><path d="m14.2 14.2 5 5"/></svg></a>
+                <button type="button" class="home-weather-search-link" data-ask-transcript aria-label="Chats" title="Chats" aria-haspopup="dialog" aria-controls="home-ask-transcript-dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4zM8 9h8m-8 3h6"/></svg>
+                </button>
+                <button type="button" id="home-tab-agent-open" class="home-weather-search-link" title="Pair this weather tab with an agent" aria-label="Pair this weather tab with an agent" aria-haspopup="dialog">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v13H4zM8 21h8m-4-3v3m-2-9 2 2 4-4"/></svg>
+                </button>
+                <div class="forecast-menu-group">
+                  <span>Temperature units</span>
+                  <div class="forecast-menu-options" role="group" aria-label="Temperature units">
+                    <button type="button" data-temperature-unit="f" aria-pressed="true">°F</button>
+                    <button type="button" data-temperature-unit="c" aria-pressed="false">°C</button>
+                  </div>
+                  <span data-weather-unit-status role="status" hidden></span>
+                </div>
+                <div class="forecast-menu-group">
+                  <span>View</span>
+                  <div class="forecast-menu-options" role="group" aria-label="Forecast display">
+                    <button type="button" data-history-mode="fields" aria-pressed="true">Fields</button>
+                    <button type="button" data-history-mode="art" aria-pressed="false">Art</button>
+                    <button type="button" data-history-mode="cells" aria-pressed="false">Cells</button>
+                    <button type="button" data-history-mode="single" aria-pressed="false">Single row</button>
+                  </div>
+                </div>
+                <div class="forecast-menu-group" id="home-scenes">
+                  <span>Landscape</span>
+                  <div class="forecast-menu-options" role="group" aria-label="Forecast landscape">
+                    <button type="button" data-outlook-scene="valley" aria-pressed="true">River valley</button>
+                    <button type="button" data-outlook-scene="ocean" aria-pressed="false">Ocean</button>
+                    <button type="button" data-outlook-scene="desert" aria-pressed="false">Desert</button>
+                    <button type="button" data-outlook-scene="plains" aria-pressed="false">Plains</button>
+                    <button type="button" data-outlook-scene="farmland" aria-pressed="false">Farmland</button>
+                  </div>
+                </div>
+                <div id="home-axes">
+                  <div class="forecast-menu-group">
+                    <span>Time per column</span>
+                    <div class="forecast-menu-options" role="group" aria-label="Time per column">
+                      <button type="button" data-period="0" aria-pressed="true">Daily</button>
+                      <button type="button" data-period="12" aria-pressed="false">12h</button>
+                      <button type="button" data-period="6" aria-pressed="false">6h</button>
+                      <button type="button" data-period="3" aria-pressed="false">3h</button>
+                      <button type="button" data-period="1" aria-pressed="false">Hourly</button>
+                    </div>
+                  </div>
+                  <div class="forecast-menu-group">
+                    <span>Forecast history</span>
+                    <div class="forecast-menu-options" role="group" aria-label="Maximum forecast lead">
+                      <button type="button" data-horizon="3" aria-pressed="false">3 days</button>
+                      <button type="button" data-horizon="7" aria-pressed="false">7 days</button>
+                      <button type="button" data-horizon="10" aria-pressed="true">10 days</button>
+                    </div>
+                  </div>
+                </div>
+                <div id="home-sources">
+                  <div class="forecast-menu-group">
+                    <span>Forecast source</span>
+                    <div
+                      class="forecast-menu-options"
+                      data-source-options="forecastSource"
+                      role="group"
+                      aria-label="Forecast sources"
+                    ></div>
+                    <small data-publisher-status role="status" hidden></small>
+                  </div>
+                  <div class="forecast-menu-group">
+                    <span>Past weather source</span>
+                    <div
+                      class="forecast-menu-options"
+                      data-source-options="observationSource"
+                      role="group"
+                      aria-label="Past weather sources"
+                    ></div>
+                  </div>
+                </div>
+                <div class="forecast-menu-options forecast-menu-dates">
+                  <button id="home-compare-open" type="button" aria-controls="home-forecast-history" aria-pressed="false">Compare years</button>
+                  <button id="home-watch-open" type="button" aria-controls="home-storm-watch" aria-expanded="false">Storm changes</button>
+                  <button id="home-week-jump" type="button" aria-haspopup="dialog">Jump to date</button>
+                  <button id="home-week-today" type="button" hidden>Return to today</button>
+                </div>
+                </div>
+              </section>
+            </div>
+          <section class="home-sky" aria-labelledby="home-place-name">
+            <div class="home-sky-art" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            <div class="home-location-heading">
+              <a class="home-wordmark home-wordmark-inline" href="./" aria-label="Regardless home">
+                <img src="./logo.svg" alt="" /><b>Regardless<span>.</span></b>
+              </a>
+              <h1 id="home-place-name">
+                <button type="button" id="home-places-open" aria-haspopup="dialog">
+                  <span id="home-place">Choose location</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
+              </h1>
+              <div id="home-sun-moon" class="home-sun-moon" role="group" aria-label="Sun and moon for the selected date" hidden></div>
+            </div>
+            <section id="home-knot-panel" class="home-knot-panel" aria-label="Knots" hidden>
+              <section id="knot-library" aria-labelledby="knot-headline">
+                <div id="knot-summary" class="home-now knot-summary" aria-live="polite"></div>
+                <div class="home-week history-visible knot-grid-surface" data-history-view="cells">
+                  <div class="home-day-slider" aria-label="Browse knots">
+                    <button class="home-day-slide" id="knot-grid-left" type="button" aria-label="Previous knots">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>
+                    </button>
+                    <div class="home-day-track" id="knot-grid-track" tabindex="0" role="region" aria-label="Knots and tying stages, scroll for more">
+                      <ol id="knot-list" class="knot-grid-columns"></ol>
+                    </div>
+                    <button class="home-day-slide" id="knot-grid-right" type="button" aria-label="More knots">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                    </button>
+                  </div>
+                </div>
+                <p id="knot-result" class="knot-result" role="status"></p>
+              </section>
+            </section>
+            <section id="home-weather-search" class="home-weather-search" aria-labelledby="home-weather-search-title" hidden>
+              <div class="weather-search-heading">
+                <a data-weather-search-back aria-label="Back to forecast" title="Back to forecast"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></a>
+                <h1 id="home-weather-search-title">Weather search</h1>
+              </div>
+              <p data-weather-search-status role="status"></p>
+              <div data-weather-search-body></div>
+              <nav data-weather-search-examples aria-label="Example searches" hidden></nav>
+            </section>
+            <p id="home-ask-path-hint" class="home-ask-path-hint" hidden>
+              This weather link is unfamiliar. <button type="button">Ask AI</button>
+            </p>
+            <section id="home-ask-result" aria-label="Weather answer" hidden></section>
+            <section id="home-surf-grid" aria-label="Surf forecast" hidden></section>
+            <div id="home-now" class="home-now" aria-live="polite"><p>Choose a city or drop a pin.</p></div>
+            <div id="home-calendar-ribbon" class="home-calendar-ribbon" hidden>
+              <strong></strong><span role="status"></span>
+              <button type="button" aria-label="Close event forecast" title="Close event forecast">×</button>
+            </div>
+            <section id="home-calendar-grid" aria-label="Upcoming events forecast" hidden></section>
+            <div class="home-week" id="home-week" hidden>
+              <span id="home-week-status" class="home-weather-status" role="status"></span>
+              <p id="home-link-date-note" role="status" hidden></p>
+              <div class="home-day-slider" aria-label="Browse weather dates">
+                <button
+                  class="home-day-slide"
+                  id="home-week-older"
+                  type="button"
+                  aria-controls="home-day-track"
+                  aria-label="Earlier weather"
+                  title="Earlier weather"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6" /></svg>
+                </button>
+                <div
+                  id="home-day-track"
+                  class="home-day-track"
+                  tabindex="0"
+                  role="region"
+                  aria-label="Weather by day, scroll for neighboring dates"
+                >
+                  <ol id="home-days"></ol>
+                  <div id="home-forecast-history" class="home-history-track" role="region" aria-label="Forecast history"></div>
+                </div>
+                <button
+                  class="home-day-slide"
+                  id="home-week-newer"
+                  type="button"
+                  aria-controls="home-day-track"
+                  aria-label="Later weather"
+                  title="Later weather"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6" /></svg>
+                </button>
+              </div>
+              <section id="home-period-view" class="home-period-view" aria-label="Forecasts by time of day" hidden>
+                <div class="home-period-scroller" tabindex="0" role="region" aria-label="Times, scroll horizontally for more">
+                  <div id="home-period-hours"></div>
+                  <div id="home-period-chart" class="home-history-track"></div>
+                </div>
+              </section>
+              <p class="home-history-readout" data-revision-detail aria-live="off"></p>
+              <dialog id="home-year-picker" class="home-year-picker" aria-labelledby="home-year-picker-title">
+                <form method="dialog" class="home-year-picker-head">
+                  <strong id="home-year-picker-title">Compare years</strong>
+                  <button type="submit" aria-label="Done choosing years">Done</button>
+                </form>
+                <form data-year-entry class="home-year-entry">
+                  <input aria-label="Enter one or more years" autocomplete="off" inputmode="text" placeholder="Enter years, e.g. 2001, 2007">
+                  <button type="submit">Use</button>
+                </form>
+                <div class="home-year-pick-grid" role="group" aria-label="Past years"></div>
+                <div class="home-year-picker-foot">
+                  <span data-year-pick-status role="status"></span>
+                  <button type="button" data-year-default>Reset</button>
+                </div>
+              </dialog>
+              <div class="home-year-tools" hidden>
+                <span data-year-detail role="status"></span>
+                <div class="home-year-actions">
+                  <button type="button" data-year-retry aria-label="Retry past years" title="Retry" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 8a8 8 0 1 0 .2 7M20 3v5h-5"/></svg>
+                  </button>
+                  <button type="button" data-year-picker aria-haspopup="dialog" aria-controls="home-year-picker">Years</button>
+                  <button type="button" data-year-exit aria-label="Back to forecasts" title="Back to forecasts">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6-6 6 6 6M4 12h16"/></svg>
+                  </button>
+                </div>
+              </div>
+              <section id="home-timeline" aria-labelledby="home-timeline-title" hidden>
+                <header>
+                  <div>
+                    <h2 id="home-timeline-title"></h2>
+                    <time class="home-weather-status"></time>
+                  </div>
+                  <button type="button" data-timeline-close aria-label="Back to forecast">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+                  </button>
+                </header>
+                <p role="status"></p>
+                <ol></ol>
+              </section>
+              <section id="home-storm-watch" class="home-insight-panel" aria-labelledby="home-storm-watch-title" hidden>
+                <header>
+                  <h2 id="home-storm-watch-title" tabindex="-1">Storm changes</h2>
+                  <button type="button" data-close-insight aria-label="Close storm changes">×</button>
+                </header>
+                <p data-watch-status role="status"></p>
+                <div class="home-watch-actions">
+                  <button type="button" data-watch-toggle>Watch this place</button>
+                  <button type="button" data-watch-read hidden>Mark all read</button>
+                </div>
+                <ul data-watch-list></ul>
+                <p class="home-watch-scope">Compares revisions to rain, snow and strong gusts over the next seven days. Not an official weather warning.</p>
+              </section>
+              <span id="home-watch-announcement" class="home-insight-announcement" role="status"></span>
+            </div>
+          </section>
+        </div>
+        <section class="personal-home home-personal" id="personal-home" aria-label="Custom Home">
+          <div class="home-widgets" data-home-widgets></div>
+          <div class="home-shortcuts" data-home-shortcuts></div>
+          <div class="home-bookmarks" data-home-bookmarks hidden></div>
+        </section>
+        <p id="home-status" role="status"></p>
+        <aside id="home-ask" aria-label="Ask about the weather">
+          <div id="home-ask-conversation">
+            <ol data-ask-messages role="log" aria-label="Conversation" aria-live="off" tabindex="0"></ol>
+          </div>
+        </aside>
+      </main>
+      <aside id="home-upcoming" class="home-upcoming" aria-labelledby="home-upcoming-title" hidden>
+        <h2 id="home-upcoming-title">Upcoming</h2>
+        <ul></ul>
+      </aside>
+    </div>
+    <div id="home-ask-mobile">
+      <div id="home-ask-input-area">
+      <div class="home-ask-model-picker">
+        <button type="button" id="home-ask-model" aria-label="Ask model: Finding models…" aria-expanded="false" aria-controls="home-ask-model-options">
+          <span>Finding models…</span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>
+        </button>
+        <div id="home-ask-model-options" role="group" aria-label="Ask models" hidden></div>
+      </div>
+      <form id="home-ask-composer" class="home-composer" aria-label="Ask about the weather">
+        <textarea rows="1" aria-label="Ask about the weather" placeholder="Ask the weather" autocomplete="off" maxlength="600" enterkeyhint="send"></textarea>
+        <button type="button" data-ask-mic aria-label="Dictate using browser speech recognition" title="Dictate (browser speech recognition)" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></svg>
+          <span data-ask-wave aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+        </button>
+        <button type="submit" data-ask-send aria-label="Send" title="Send">
+          <svg data-ask-send-icon viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg>
+          <svg data-ask-stop-icon viewBox="0 0 24 24" aria-hidden="true" hidden><rect x="7" y="7" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>
+        </button>
+      </form>
+      </div>
+    </div>
+    <dialog id="home-tab-agent-dialog" aria-labelledby="home-tab-agent-title">
+      <header><h2 id="home-tab-agent-title">Let an agent show weather here</h2><button type="button" data-tab-agent-close>Close</button></header>
+      <p>The paired agent can open weather views in this tab for 15 minutes. It cannot read your chat, control other tabs, or change saved settings.</p>
+      <pre data-tab-agent-credentials hidden></pre>
+      <div><button type="button" data-tab-agent-start>Pair this tab</button><button type="button" data-tab-agent-copy hidden>Copy pairing headers</button></div>
+      <small data-tab-agent-status role="status"></small>
+    </dialog>
+    <dialog id="home-agent-access" aria-labelledby="home-agent-access-title">
+      <header><h2 id="home-agent-access-title">Agent access</h2><button type="button" data-agent-access-close>Close</button></header>
+      <p>Create a credential for an external agent. The key is shown once and never saved in chat.</p>
+      <form data-agent-unlock autocomplete="off" hidden>
+        <label>Admin password <input data-agent-admin-password type="password" autocomplete="off" maxlength="512"></label>
+        <label>Admin login token <input data-agent-admin-token type="password" autocomplete="off" maxlength="128"></label>
+        <button type="submit">Unlock local setup</button>
+      </form>
+      <form data-agent-enroll autocomplete="off" hidden>
+        <label>Agent name <input name="agentName" placeholder="weather-assistant" maxlength="48" spellcheck="false" required></label>
+        <button type="submit">Create credential</button>
+      </form>
+      <div data-agent-access-key hidden>
+        <label>One-time key <input aria-label="One-time key" data-agent-access-token type="password" readonly autocomplete="off"></label>
+        <button type="button" data-agent-access-reveal>Show</button>
+        <button type="button" data-agent-access-copy>Copy key</button>
+      </div>
+      <small data-agent-access-status role="status"></small>
+      <p data-agent-access-endpoint></p>
+      <ul data-agent-access-list aria-label="Active agent credentials"></ul>
+      <a href="https://github.com/modularizer/regardless/blob/main/docs/AGENT_CONNECTIONS.md" target="_blank" rel="noopener noreferrer">Connect from another device</a>
+    </dialog>
+    <dialog id="home-ask-connect" class="home-dialog" aria-labelledby="home-ask-connect-title">
+      <header class="home-dialog-head">
+        <h2 id="home-ask-connect-title"></h2>
+        <button type="button" data-close aria-label="Close model setup">×</button>
+      </header>
+      <div data-ask-connect-help></div>
+      <form data-ask-groq-connect hidden>
+        <label>Groq API key <input type="password" autocomplete="off" spellcheck="false" required></label>
+        <button type="submit">Connect</button>
+      </form>
+      <p role="status"></p>
+    </dialog>
+    <dialog id="home-ask-transcript-dialog" aria-label="Weather chat">
+      <button type="button" data-ask-close aria-label="Close messages" title="Close messages">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+      </button>
+      <div class="home-ask-heading">
+        <div class="home-ask-controls">
+        <button type="button" data-ask-saved-open aria-label="Saved chats" title="Saved chats" aria-controls="home-ask-saved" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h7l2 2h9v10H3zM3 7V5h7l2 2h7v2"/></svg>
+        </button>
+        <button type="button" data-ask-end aria-label="End chat" title="End chat">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5H4v14h4m8-3 4-4-4-4m4 4H8"/></svg>
+        </button>
+        <details class="home-ask-settings">
+          <summary aria-label="AI settings" title="AI settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h18M3 17h18"/><circle cx="8" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>
+          </summary>
+          <p>Unrecognized questions and unfamiliar weather links can go to your model. Weather records and location aren’t attached.</p>
+          <div data-home-ask-model></div>
+        </details>
+        </div>
+      </div>
+      <div data-ask-saved id="home-ask-saved" aria-label="Saved chats for this place" hidden></div>
+    </dialog>
+    <span id="home-ask-live" role="status" class="home-ask-live"></span>
+    <section id="forecast-coach" class="forecast-coach" aria-label="Forecast grid tutorial" hidden>
+      <svg class="forecast-coach-drawing" aria-hidden="true"></svg>
+      <button type="button" class="forecast-coach-earlier" aria-label="Browse earlier weather" aria-controls="home-day-track" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg>
+      </button>
+      <div class="forecast-coach-card">
+        <div class="forecast-coach-top">
+          <span data-coach-progress></span>
+          <button type="button" data-coach-close aria-label="Skip tutorial" title="Skip tutorial">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <h2 data-coach-title></h2>
+          <p data-coach-copy></p>
+          <small class="home-weather-status" data-coach-example hidden>Example overlay</small>
+        </div>
+        <div class="forecast-coach-controls">
+          <button type="button" data-coach-prev aria-label="Previous step">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>
+          </button>
+          <button type="button" data-coach-next aria-label="Next step">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+    <dialog id="home-week-calendar" class="home-dialog" aria-labelledby="home-week-calendar-title">
+      <header class="home-dialog-head">
+        <h2 id="home-week-calendar-title">Jump to date</h2>
+        <button type="button" data-close aria-label="Close calendar">×</button>
+      </header>
+      <div class="home-dialog-actions">
+        <input type="date" id="home-week-date" min="1940-01-01" aria-label="Past date" />
+      </div>
+    </dialog>
+    <dialog id="home-places" class="home-dialog home-places-dialog" aria-labelledby="home-places-title">
+      <header class="home-dialog-head">
+        <h2 id="home-places-title">Locations</h2>
+        <button type="button" data-close aria-label="Close locations">×</button>
+      </header>
+      <form class="home-places-search" role="search">
+        <input
+          type="search"
+          aria-label="Search locations"
+          placeholder="City, address, station, or coordinates"
+          maxlength="180"
+          autocomplete="off"
+        />
+        <button type="submit">Search</button>
+        <button type="button" id="home-near" title="Use my location" aria-label="Use my location">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="6" />
+            <circle cx="12" cy="12" r="2" />
+            <path d="M12 2v4m0 12v4M2 12h4m12 0h4" />
+          </svg>
+        </button>
+      </form>
+      <div class="home-place-results" data-location-results></div>
+      <div
+        class="home-map"
+        tabindex="0"
+        aria-label="Location map. Drag to pan. Use arrow keys to pan, or use the drop pin button to choose a point."
+      >
+        <div class="home-map-controls" data-map-ui>
+          <button type="button" data-location-zoom-in title="Zoom in" aria-label="Zoom in">+</button>
+          <button type="button" data-location-zoom-out title="Zoom out" aria-label="Zoom out">−</button>
+          <button type="button" data-location-pick title="Drop a pin" aria-label="Drop a pin" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 10c0 5-8 11-8 11s-8-6-8-11a8 8 0 1 1 16 0Z" />
+              <circle cx="12" cy="10" r="2.5" />
+            </svg>
+          </button>
+        </div>
+        <div class="home-map-caption" data-map-ui>
+          <span><i class="home-station-dot"></i><span data-location-stations>Stations</span></span
+          ><a href="https://www.openstreetmap.org/copyright">© OpenStreetMap</a>
+        </div>
+      </div>
+      <div class="home-location-selection" data-location-selected></div>
+      <button type="button" id="home-copy-place-link" class="home-share-place" aria-label="Copy link pinned to this place" title="Copy link pinned to this place">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 15l6-6m-7 8-1 1a4 4 0 0 1-6-6l5-5a4 4 0 0 1 6 0m0 10a4 4 0 0 0 6 0l5-5a4 4 0 0 0-6-6l-1 1"/></svg>
+      </button>
+      <input id="home-share-place-url" aria-label="Link pinned to this place" readonly hidden>
+      <p id="home-places-status" class="home-place-note" role="status"></p>
+      <div class="home-location-lists">
+        <section aria-labelledby="home-favorites-label">
+          <h3 id="home-favorites-label">Saved places</h3>
+          <ul id="home-saved" data-location-favorites></ul>
+        </section>
+        <section aria-labelledby="home-collection-label">
+          <h3 id="home-collection-label">Collection plan</h3>
+          <ul data-location-collection></ul>
+          <p class="home-place-note" data-location-collection-hint></p>
+          <button type="button" data-location-export>Download watch file</button>
+        </section>
+      </div>
+    </dialog>
+    <dialog id="home-calendar" aria-labelledby="home-calendar-title">
+      <header class="home-calendar-head">
+        <h2 id="home-calendar-title">Calendar</h2>
+        <button type="button" class="home-calendar-action" data-calendar-add aria-label="New event" title="New event">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-7-7h14"/></svg>
+        </button>
+        <button type="button" class="home-calendar-action" data-close aria-label="Close calendar" title="Close calendar">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+        </button>
+      </header>
+      <ul class="home-calendar-list" data-calendar-list aria-label="Upcoming events"></ul>
+      <form class="home-calendar-form" hidden>
+        <label>Event<input name="title" placeholder="Event name" maxlength="100" required></label>
+        <div class="home-calendar-fields">
+          <label>Date<input name="date" type="date" required></label>
+          <label>Local time<input name="time" type="time" required></label>
+          <button type="button" class="home-calendar-action home-calendar-end-toggle" data-calendar-end-toggle aria-controls="home-calendar-end">+</button>
+        </div>
+        <label id="home-calendar-end" data-calendar-end-field hidden>Ends<input name="endTime" type="time"></label>
+        <label>Repeat<select name="repeat"><option value="">Doesn’t repeat</option><option value="daily">Daily</option><option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option></select></label>
+        <fieldset class="home-calendar-weekdays" data-calendar-weekdays hidden>
+          <legend>Repeat on</legend>
+          <label><input type="checkbox" value="0" aria-label="Sunday"><span>S</span></label>
+          <label><input type="checkbox" value="1" aria-label="Monday"><span>M</span></label>
+          <label><input type="checkbox" value="2" aria-label="Tuesday"><span>T</span></label>
+          <label><input type="checkbox" value="3" aria-label="Wednesday"><span>W</span></label>
+          <label><input type="checkbox" value="4" aria-label="Thursday"><span>T</span></label>
+          <label><input type="checkbox" value="5" aria-label="Friday"><span>F</span></label>
+          <label><input type="checkbox" value="6" aria-label="Saturday"><span>S</span></label>
+        </fieldset>
+        <button type="button" class="home-calendar-place" data-calendar-edit-place><span data-calendar-place></span></button>
+        <div class="home-calendar-form-tools">
+          <button type="button" class="home-calendar-action" data-calendar-back aria-label="Upcoming events" title="Upcoming events">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m11 5-7 7 7 7m-7-7h16"/></svg>
+          </button>
+          <button type="submit" class="home-calendar-action" aria-label="Save event" title="Save event">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>
+          </button>
+        </div>
+      </form>
+      <form class="home-calendar-lookup" data-calendar-lookup hidden>
+        <input type="search" aria-label="Search places" placeholder="Search places" maxlength="100" required>
+        <button type="submit" class="home-calendar-action" aria-label="Find place" title="Find place">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="5"/><path d="m14 14 5 5"/></svg>
+        </button>
+      </form>
+      <div class="home-calendar-matches" data-calendar-matches></div>
+      <p data-calendar-status role="status"></p>
+    </dialog>
+  </body>
+</html>

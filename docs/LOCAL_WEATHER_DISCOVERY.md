@@ -1,0 +1,7 @@
+# Local weather discovery
+
+The Forecast Explorer and Ask request browser location on first open if there is no selected place. HTTPS or loopback is required. If permission is denied, use the place picker; that still discovers sources. A user can explicitly retry. Explicit place links win over device location.
+
+The app rounds device coordinates to two decimals **before** sending them to the server. It keeps that place for the browser tab, requests only the browser's single-position API, and never watches position in the background. One automatic prompt attempt is remembered in browser storage; an already-granted permission can provide a new fix when opening a fresh tab. Upstream weather providers receive the approximate point for weather and timezone lookup.
+
+**Nearby sources** lists the available Weather.gov grid forecast and observation stations returned by the [NWS station catalog](https://www.weather.gov/documentation/services-web-api), filtered to 75 km and sorted by estimated distance. It also lists Open-Meteo forecast models as the built-in model option. A station in the catalog is not a guarantee of a fresh or complete reading. Outside NWS coverage or during upstream failures, station discovery may be unavailable; the model option remains. The catalog is not an Internet-wide source or webcam search, and opening the app does not create a capture watch or schedule anything.

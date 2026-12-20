@@ -1,0 +1,10 @@
+# Used by the host-side npm launcher only after a local inventory refresh.
+services:
+  app:
+    volumes:
+      - type: bind
+        source: ./data/host-tool-inventory
+        target: /run/regardless-host-tool-inventory
+        read_only: true
+        bind:
+          create_host_path: false

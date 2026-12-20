@@ -1,0 +1,111 @@
+.weather-home #forecast-coach-open {
+  position: fixed;
+  z-index: 91;
+  inset: max(7px, env(safe-area-inset-top)) max(7px, env(safe-area-inset-right)) auto auto;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--home-border);
+  border-radius: 11px;
+  color: #d7eafb;
+  background: #1b2e42;
+}
+#forecast-coach-open svg {
+  width: 23px;
+  height: 23px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#forecast-coach-open:is(:hover, [aria-expanded="true"]) {
+  background: #29455d;
+  border-color: #83a7c5;
+}
+#forecast-coach-open:focus-visible { outline: 2px solid #ffd6a4; outline-offset: 2px; }
+.forecast-coach { position: fixed; inset: 0; z-index: 90; pointer-events: none; }
+.forecast-coach-drawing { display: block; width: 100%; height: 100%; position: absolute; inset: 0; }
+.forecast-coach-drawing .coach-outline {
+  fill: none;
+  stroke: #ffd6a4;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px #081725);
+}
+.forecast-coach-drawing .coach-label {
+  fill: #ffe5c8;
+  stroke: #102033;
+  stroke-width: 3px;
+  paint-order: stroke;
+  font: 680 11px system-ui, sans-serif;
+  dominant-baseline: middle;
+  text-anchor: middle;
+}
+.forecast-coach-card {
+  position: absolute;
+  pointer-events: auto;
+  width: min(336px, calc(100vw - 18px));
+  box-sizing: border-box;
+  padding: .7rem .85rem .65rem;
+  border: 1px solid #8cb6d174;
+  border-radius: 15px;
+  background: linear-gradient(150deg, #223c54, #172b3e 82%);
+  color: var(--home-text);
+  box-shadow: 0 10px 32px #020a15a0, inset 0 1px #cce9ff14;
+}
+.forecast-coach-top, .forecast-coach-controls { display: flex; align-items: center; justify-content: space-between; gap: .3rem; }
+.forecast-coach-top > span { color: #bbd1e6; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.forecast-coach-card h2 { margin: .12rem 0 .38rem; font-size: 1.06rem; line-height: 1.16; }
+.forecast-coach-card p { margin: 0; color: #d1e2f2; font-size: .86rem; line-height: 1.38; }
+.forecast-coach-card small { display: inline-block; margin-top: .36rem; font-size: .7rem; color: #ffc995; }
+.forecast-coach-controls { justify-content: end; margin-top: .28rem; }
+.forecast-coach-card button {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  min-height: 42px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: #b2dcff15;
+  color: #e3f1fd;
+}
+.forecast-coach-top button { background: transparent; }
+.forecast-coach-card button:hover, .forecast-coach-card button[data-coach-next] { background: #8ac7f23b; border-color: #91c8ec60; }
+.forecast-coach-card button:disabled { opacity: .38; }
+.forecast-coach-card svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.weather-home.forecast-coaching #weather-cell-preview { display: none; }
+/* Keep controls scrollable if the viewport is short or text is enlarged. */
+@media(max-height: 460px) {
+  .forecast-coach-card { max-height: calc(100dvh - 18px); overflow-y:auto; }
+}
+
+.forecast-coach-earlier:not([hidden]) {
+  position: absolute;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  padding: 0;
+  border: 1px solid #ffd6a492;
+  border-radius: 11px;
+  background: #263d50;
+  color: #ffd6a4;
+  box-shadow: 0 4px 14px #06111f91;
+}
+.forecast-coach-earlier:is(:hover, :focus-visible) { background: #38536a; }
+.forecast-coach-earlier svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

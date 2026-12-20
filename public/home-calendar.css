@@ -1,0 +1,131 @@
+#home-calendar {
+  width: min(25rem, calc(100vw - 1.25rem));
+  max-height: min(36rem, calc(100dvh - 1.5rem));
+  margin: auto;
+  padding: 1rem;
+  border: 1px solid #bad9ed4d;
+  border-radius: 1.15rem;
+  color: #e6f1fb;
+  background: #192d41;
+  box-shadow: 0 18px 64px #071420ad;
+  scrollbar-color: #6e8ca6 #192d41;
+}
+#home-calendar::backdrop { background: #09152391; }
+#home-calendar [hidden] { display: none !important; }
+.home-calendar-head { display: flex; align-items: center; gap: .4rem; }
+.home-calendar-head h2 { margin: 0 auto 0 0; font-size: 1.15rem; }
+.home-calendar-action, .home-calendar-remove {
+  min-height: 2.35rem;
+  min-width: 2.35rem;
+  display: inline-grid;
+  place-items: center;
+  color: inherit;
+  background: #abcde316;
+  border: 1px solid #bad9ed40;
+  border-radius: .65rem;
+  padding: .3rem;
+}
+.home-calendar-action:hover, .home-calendar-remove:hover { background: #abcde32b; }
+.home-calendar-action:disabled { opacity: .5; }
+.home-calendar-action svg {
+  width: 1.2rem; height: 1.2rem; fill: none; stroke: currentColor;
+  stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round;
+}
+.home-calendar-list { margin: .75rem 0 0; padding: 0; list-style: none; }
+.home-calendar-event {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem; margin: .4rem 0; align-items: center;
+}
+.home-calendar-event-main, .home-calendar-option, .home-calendar-place {
+  min-width: 0; padding: .55rem .65rem; text-align: left; color: inherit;
+  background: #abcde316; border: 1px solid #bad9ed2e; border-radius: .65rem;
+  overflow-wrap: anywhere;
+}
+.home-calendar-event-main:hover, .home-calendar-option:hover, .home-calendar-place:hover { background: #abcde32b; }
+.home-calendar-event-main span { display: block; color: #b9d3e9; font-size: .79rem; }
+.home-calendar-form { display: grid; gap: .65rem; margin-top: .65rem; }
+.home-calendar-form label { display: grid; gap: .2rem; min-width: 0; font-size: .8rem; color: #b9d3e9; }
+.home-calendar-form input, .home-calendar-lookup input {
+  box-sizing: border-box; width: 100%; min-width: 0; min-height: 2.35rem;
+  padding: .45rem .55rem; border: 1px solid #bad9ed40; border-radius: .65rem;
+  font: inherit; color: #e6f1fb; background: #0c2032;
+  color-scheme: dark;
+}
+.home-calendar-fields { display: grid; grid-template-columns: 1.25fr 1fr; gap: .55rem; }
+.home-calendar-form-tools { display: flex; justify-content: space-between; gap: .4rem; }
+.home-calendar-lookup { display: flex; align-items: center; gap: .4rem; margin-top: .6rem; }
+.home-calendar-matches { display: grid; gap: .35rem; margin-top: .35rem; }
+[data-calendar-status] { margin: .6rem 0 0; color: #b9d3e9; font-size: .83rem; }
+[data-calendar-status]:empty { display: none; }
+.home-calendar-ribbon {
+  box-sizing: border-box; width: max-content; max-width: calc(100% - 1rem); margin: .35rem .5rem .5rem;
+  display: inline-flex; gap: .4rem; align-items: center;
+  padding: .32rem .5rem; border-radius: .6rem; background: #153046;
+  border: 1px solid #c9e8fa45; font-size: .78rem; overflow-wrap: anywhere;
+}
+.home-calendar-ribbon[hidden] { display: none; }
+.home-calendar-ribbon strong { min-width: 0; }
+.home-calendar-ribbon span { color: #bdd5e6; }
+.home-calendar-ribbon button {
+  align-self: start; color: inherit; border: 0; background: transparent;
+  padding: 0 .4rem; font-size: 1rem; cursor: pointer;
+}
+.home-hour[data-calendar-hour] {
+  border-radius: .35rem; background: #d1ebfb25; outline: 1px solid #b9e8fc;
+  outline-offset: -1px;
+}
+body.home-knots-open #home-calendar-open { display: none; }
+.home-calendar-fields { grid-template-columns: 1.15fr 1fr min-content; align-items: end; }
+.home-calendar-form select {
+  width: 100%; padding: .4rem .5rem; border: 1px solid #bad9ed40; border-radius: .65rem;
+  min-height: 2.35rem; background: #0c2032; color: #e6f1fb; color-scheme: dark;
+}
+.home-calendar-weekdays { margin: 0; padding: .2rem 0 0; border: 0; display: flex; gap: .3rem; min-width: 0; }
+.home-calendar-weekdays legend { color: #b9d3e9; font-size: .8rem; }
+.home-calendar-weekdays label { position: relative; flex: 1; }
+.home-calendar-weekdays label input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.home-calendar-weekdays label span {
+  border-radius: .45rem; min-height: 2.1rem; border: 1px solid #bad9ed2e;
+  display: grid; place-items: center; color: #dbeef9; background: #0c2032;
+}
+.home-calendar-weekdays input:checked + span { background: #addff7; color: #143047; }
+.home-calendar-weekdays input:focus-visible + span { outline: 2px solid #f5e0b3; }
+.home-upcoming {
+  width: min(18rem, calc(100vw - 2rem));
+  margin: 0 auto 1.2rem max(1rem, calc((100vw - 91rem) / 2));
+  color: var(--home-text);
+}
+.home-upcoming h2 { font-size: .85rem; margin: 0 0 .45rem; color: var(--home-muted); }
+.home-upcoming ul { list-style: none; display: grid; gap: .4rem; padding: 0; margin: 0; }
+.home-upcoming li button {
+  box-sizing: border-box; color: inherit; background: #abcde30a; border: 1px solid #bad9ed20;
+  border-radius: .65rem; width: 100%; padding: .4rem .55rem; overflow-wrap: anywhere; text-align: left;
+}
+.home-upcoming li button:hover { background: #abcde319; }
+.home-upcoming button strong, .home-upcoming button span { display: block; }
+.home-upcoming button span { color: var(--home-muted); font-size: .72rem; }
+.home-upcoming button .home-upcoming-forecast { color: #c8e6f8; }
+@media (max-width: 759px) { .home-upcoming { display: none; } }
+@media (min-width: 1730px) and (min-height: 620px) {
+  .home-upcoming {
+    position: fixed; inset: auto auto max(1rem, env(safe-area-inset-bottom)) 1rem;
+    margin: 0; width: min(17rem, calc((100vw - 76rem) / 2 - 2rem));
+    max-height: min(42dvh, 20rem); overflow: auto; scrollbar-color: #6e8ca6 transparent;
+  }
+}
+.home-calendar-grid-open :is(#home-now, #home-week, #home-calendar-ribbon, #home-link-date-note, #home-sun-moon) { display: none; }
+/* A provider outage can collapse the current summary. Keep the event row below the floating toolbar. */
+.home-forecast-primary:has(#home-calendar-ribbon:not([hidden])) #home-now { min-height: 4rem; }
+@media (max-width: 759px) {
+  .home-forecast-primary:has(#home-calendar-ribbon:not([hidden])) #home-now { min-height: 4.6rem; }
+}
+/* The compact header lays out its temperature and location as direct grid items. */
+@media (max-width: 560px) {
+  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) #home-calendar-ribbon {
+    grid-column: 1 / -1;
+    grid-row: 6;
+  }
+  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)):has(#home-calendar-ribbon:not([hidden])) #home-week {
+    grid-row: 7;
+  }
+}
