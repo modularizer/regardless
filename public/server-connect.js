@@ -76,6 +76,11 @@ function goToSync(parts) {
   target.hash = parts.hash;
   location.href = target.href;
 }
+function pairSyncUrl(server) {
+  const target = new URL("browser-weather-sync", document.baseURI);
+  target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
+  return target.href;
+}
 function buildPanel(panel) {
   const style = document.createElement("style");
   style.textContent = `
@@ -226,9 +231,7 @@ function mount() {
     const server = tunnelNameOrigin(raw);
     if (!server) return "That QR code is not a Regardless connection link or tunnel name.";
     saveServer(server);
-    const target = new URL("browser-weather-sync", document.baseURI);
-    target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
-    location.href = target.href;
+    location.href = pairSyncUrl(server);
     return null;
   }
   camera.onclick = () => {
@@ -245,9 +248,7 @@ function mount() {
       return;
     }
     saveServer(server);
-    const target = new URL("browser-weather-sync", document.baseURI);
-    target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
-    location.href = target.href;
+    location.href = pairSyncUrl(server);
   };
   const connectRow = document.createElement("div");
   connectRow.className = "server-panel-row";
@@ -307,12 +308,10 @@ function mount() {
       label.textContent = origin;
       const use = document.createElement("button");
       use.type = "button";
-      use.textContent = "Open sync";
+      use.textContent = "Pair and sync";
       use.onclick = () => {
         saveServer(origin);
-        const target = new URL("browser-weather-sync", document.baseURI);
-        target.hash = new URLSearchParams({ server: origin, mode: "both", kind: "weather" }).toString();
-        location.href = target.href;
+        location.href = pairSyncUrl(origin);
       };
       item.append(label, use);
       list.append(item);
