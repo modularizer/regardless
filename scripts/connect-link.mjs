@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { openQrPage, renderTerminalQr } from "./qr-render.mjs";
 
 const kinds = new Set(["weather", "personal", "wardrobe", "trails", "webcam", "raster", "report", "checkin", "layout"]);
 const modes = new Set(["upload", "download", "both"]);
@@ -92,7 +93,7 @@ export function writeEnvFile(path, entries) {
     }
     let next = current;
     for (const [key, value] of Object.entries(entries)) {
-      if (!/^[A-Z][A-Z0-9_]*$/.test(key) || !/^[A-Za-z0-9_:/.-]+$/.test(value))
+      if (!/^[A-Z][A-Z0-9_]*$/.test(key) || !/^[A-Za-z0-9_:/.=+-]+$/.test(value))
         throw new Error("Invalid environment entry for " + key + ".");
       const pattern = new RegExp("^([ \\t]*(?:export[ \\t]+)?" + key + "[ \\t]*=)[^\\r\\n]*", "gm");
       const line = key + "=" + value;
@@ -141,6 +142,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const result = createConnectionLink(options);
     writeEnvFile(options.env, result.env);
     console.log("Connection link (contains a private token, do not share it):\n" + result.link);
+    console.log("Scan this QR code in the Regardless client:\n" + renderTerminalQr(result.link));
+    if (options.open) openQrPage(result.link);
     console.log("Saved the matching token hashes in " + options.env + ". Restart the host to apply them.");
   } catch (error) {
     console.error(error instanceof Error ? error.message : "Could not create the connection link.");

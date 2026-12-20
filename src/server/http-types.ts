@@ -24,5 +24,6 @@ export interface HttpApp {
   use(paths: string[], handler: Handler): unknown;
   get(path: string | RegExp, handler: Handler): unknown;
   post(path: string, handler: Handler): unknown;
+  options(path: string, handler: Handler): unknown;
   delete(path: string, handler: Handler): unknown;
 }

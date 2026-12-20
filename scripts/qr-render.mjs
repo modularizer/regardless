@@ -1,0 +1,79 @@
+/** Render scannable QR codes as terminal blocks, inline SVG, or a local HTML page. */
+import qrcode from "qrcode-generator";
+import { spawn } from "node:child_process";
+import { unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+export function qrMatrix(text, errorCorrection = "M") {
+  const qr = qrcode(0, errorCorrection);
+  qr.addData(String(text), "Byte");
+  qr.make();
+  const count = qr.getModuleCount();
+  return Array.from({ length: count }, (_, row) => Array.from({ length: count }, (_, col) => qr.isDark(row, col)));
+}
+
+/** Use half-height Unicode blocks so a terminal QR fits in a normal window. */
+export function renderTerminalQr(text, quiet = 2) {
+  const matrix = qrMatrix(text);
+  const size = matrix.length + quiet * 2;
+  const dark = (row, col) => {
+    const y = row - quiet,
+      x = col - quiet;
+    return y >= 0 && y < matrix.length && x >= 0 && x < matrix.length && matrix[y][x];
+  };
+  const lines = [];
+  for (let row = 0; row < size; row += 2) {
+    let line = "";
+    for (let col = 0; col < size; col++) {
+      const top = dark(row, col),
+        bottom = row + 1 < size && dark(row + 1, col);
+      line += top && bottom ? "█" : top ? "▀" : bottom ? "▄" : " ";
+    }
+    lines.push(line);
+  }
+  return lines.join("\n");
+}
+
+function escapeXml(value) {
+  return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+}
+
+export function qrSvg(text, size = 280) {
+  const matrix = qrMatrix(text);
+  const count = matrix.length;
+  let path = "";
+  for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) if (matrix[row][col]) path += `M${col} ${row}h1v1h-1z`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${count} ${count}" width="${size}" height="${size}" role="img" aria-label="QR code"><rect width="${count}" height="${count}" fill="#fff"/><path d="${path}" fill="#000"/></svg>`;
+}
+
+/** Write a self-contained local QR page (no external requests) and open it in the default browser. */
+export function openQrPage(text, { title = "Scan to connect Regardless", filename = "regardless-connect-qr.html", open = true } = {}) {
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${escapeXml(title)}</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f5f4ef;color:#233125;font:16px system-ui,sans-serif}main{padding:2rem;text-align:center;max-width:min(92vw,34rem)}h1{font-size:1.3rem;margin:0 0 1rem}svg{max-width:100%;height:auto}code{display:block;margin-top:1rem;word-break:break-all;font:12px ui-monospace,monospace;color:#415445}</style>
+</head><body><main><h1>${escapeXml(title)}</h1>${qrSvg(text, 320)}<code>${escapeXml(text)}</code></main></body></html>
+`;
+  const file = join(tmpdir(), filename);
+  writeFileSync(file, html, { mode: 0o600 });
+  if (open) {
+    const opener = process.platform === "darwin" ? "open" : process.platform === "win32" ? "cmd" : "xdg-open";
+    const args = process.platform === "win32" ? ["/c", "start", "", file] : [file];
+    try {
+      const child = spawn(opener, args, { stdio: "ignore", detached: true });
+      child.on("error", () => {});
+      child.unref();
+    } catch {
+      /* Opening a browser is optional; the terminal QR still works. */
+    }
+    setTimeout(() => {
+      try {
+        unlinkSync(file);
+      } catch {
+        /* Already removed. */
+      }
+    }, 120_000).unref();
+  }
+  return { file, html };
+}

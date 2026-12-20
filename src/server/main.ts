@@ -25,6 +25,7 @@ import { mountSkyRoutes } from "./routes/sky.js";
 import { mountSportsRoutes } from "./routes/sports.js";
 import { mountAssetRoutes } from "./routes/assets.js";
 import { mountWeatherSync } from "./routes/weather-sync.js";
+import { mountTunnelPairing } from "./tunnel-pairing.js";
 
 const port = Number(process.env.PORT ?? 3000);
 const server = createServer({ port, host: process.env.HOST ?? "127.0.0.1", rpc: false, cors: false, errorExposure: "none" });
@@ -51,6 +52,7 @@ app.get("/connectionStatus", (_req: IncomingMessage, res: ServerResponse) => {
   res.setHeader("Cache-Control", "no-store");
   res.json({ service: "regardless", version: 1 });
 });
+mountTunnelPairing(app);
 app.use(requirePasswordOutsideLoopback);
 mountInstalledAiRoutes(app);
 // The sync endpoint is separately authenticated and restricted to the configured origin.

@@ -28,6 +28,92 @@ async function request(path, { body } = {}) {
   return data;
 }
 for (const mount of document.querySelectorAll("[data-installed-ai]")) void mountTools(mount);
+const tunnelMount = document.querySelector("#tunnel-share");
+if (tunnelMount) void mountTunnelShare(tunnelMount);
+
+function qrSvg(text, size = 210) {
+  const make = window.qrcode;
+  if (typeof make !== "function") return null;
+  const qr = make(0, "M");
+  qr.addData(text, "Byte");
+  qr.make();
+  const count = qr.getModuleCount();
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", `0 0 ${count} ${count}`);
+  svg.setAttribute("width", String(size));
+  svg.setAttribute("height", String(size));
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "QR code for " + text.slice(0, 80));
+  svg.style.background = "#fff";
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  let d = "";
+  for (let row = 0; row < count; row++) for (let col = 0; col < count; col++) if (qr.isDark(row, col)) d += `M${col} ${row}h1v1h-1z`;
+  path.setAttribute("d", d);
+  path.setAttribute("fill", "#000");
+  svg.append(path);
+  return svg;
+}
+
+async function mountTunnelShare(mount) {
+  const data = await request("tunnel").catch(() => null);
+  if (!data?.server) return;
+  mount.hidden = false;
+  const title = el("h2", "Share access");
+  title.id = "tunnel-share-title";
+  const info = el("p", "Server: " + data.server, "ai-review-hint");
+  mount.append(title, info);
+  if (data.otpauth) {
+    const otp = el("div", undefined, "tunnel-otp");
+    otp.style.cssText = "margin:1rem 0;padding:1rem;border:1px solid #c9d3c6;border-radius:.75rem;";
+    const otpTitle = el("h3", "Google Authenticator enrollment");
+    const otpQr = qrSvg(data.otpauth);
+    const otpText = el("p", "Scan this QR code in Google Authenticator. Keep it private.", "ai-review-hint");
+    if (otpQr) otp.append(otpTitle, otpQr, otpText);
+    mount.append(otp);
+  } else {
+    mount.append(el("p", "Set REGARDLESS_TUNNEL_TOTP_SECRET with npm run tunnel:setup to enable OTP pairing.", "ai-review-hint"));
+  }
+  const actions = el("div", "ai-review-actions");
+  const access = button("New access link", false);
+  const admin = button("New admin link");
+  actions.append(access, admin);
+  const output = el("div", undefined, "tunnel-link");
+  mount.append(actions, output);
+  async function create(scope) {
+    output.replaceChildren(el("p", "Creating link…"));
+    try {
+      const result = await request("tunnel-invite", { body: { access: scope } });
+      const link = result.link;
+      const qr = qrSvg(link, 230);
+      const copy = button("Copy link", false);
+      copy.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(link);
+          copy.textContent = "Copied";
+        } catch {
+          copy.textContent = "Select the link to copy";
+        }
+      });
+      const note = el(
+        "p",
+        "Scan this QR code, or send the link. The recipient needs the Google Authenticator code. This link works until " +
+          new Date(result.expiresAt).toLocaleString() +
+          ".",
+        "ai-review-hint",
+      );
+      const area = el("textarea", link);
+      area.readOnly = true;
+      area.rows = 3;
+      area.style.cssText = "width:100%;box-sizing:border-box;font:13px ui-monospace,monospace;margin:.5rem 0;";
+      area.setAttribute("aria-label", "Connection link");
+      output.replaceChildren(...(qr ? [qr] : []), copy, area, note);
+    } catch (error) {
+      output.replaceChildren(el("p", error instanceof Error ? error.message : "Could not create a link."));
+    }
+  }
+  access.addEventListener("click", () => void create("access"));
+  admin.addEventListener("click", () => void create("admin"));
+}
 
 async function mountTools(mount) {
   const standalone = mount.dataset.installedAi === "page";

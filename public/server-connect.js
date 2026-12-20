@@ -1,4 +1,5 @@
 /** Optional server discovery and connection. The site stays fully usable with no server. */
+import { scanQr } from "./server-qr-scan.js";
 const serversKey = "regardless.servers.v1";
 const seenKey = "regardless.connection.seen.v1";
 const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
@@ -41,6 +42,20 @@ function linkParts(value) {
     return null;
   }
 }
+async function tunnelServer() {
+  try {
+    const response = await fetch(new URL("./tunnel.json", document.baseURI), { cache: "no-store", signal: AbortSignal.timeout(1500) });
+    if (!response.ok) return null;
+    const data = await response.json();
+    if (typeof data?.server !== "string" || !data.server) return null;
+    const url = new URL(data.server);
+    if (!["http:", "https:"].includes(url.protocol)) return null;
+    if (url.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
 async function online(origin) {
   try {
     const response = await fetch(origin.replace(/\/$/, "") + "/connectionStatus", {
@@ -61,36 +76,81 @@ function goToSync(parts) {
   target.hash = parts.hash;
   location.href = target.href;
 }
-function buildPanel(panel, status, list, input, connect) {
+function buildPanel(panel) {
   const style = document.createElement("style");
   style.textContent = `
     .server-panel { position: fixed; inset: auto 1rem 1rem 1rem; z-index: 10000; max-width: 28rem; margin-left: auto;
-      background: #f5f4ef; color: #233125; border: 1px solid #c9d3c6; border-radius: 1rem; padding: 1rem 1.1rem;
-      box-shadow: 0 10px 35px rgba(16,30,46,.24); font: 15px/1.45 system-ui, sans-serif; }
+      background: var(--home-surface, #1c2d40); color: var(--home-text, #edf3f8);
+      border: 1px solid var(--home-border, #afc5da38); border-radius: 1rem; padding: 1rem 1.1rem;
+      box-shadow: 0 12px 38px rgba(4, 12, 22, .55); font: 15px/1.45 inherit; }
     .server-panel[hidden] { display: none; }
-    .server-panel h2 { margin: 0 0 .35rem; font-size: 1.05rem; }
-    .server-panel p { margin: .35rem 0; }
+    .server-panel h2 { margin: 0 0 .35rem; font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
+    .server-panel p { margin: .35rem 0; color: var(--home-muted, #b3c4d4); }
     .server-panel ul { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
     .server-panel li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
-    .server-panel input { width: 100%; box-sizing: border-box; padding: .55rem; border: 1px solid #a9b8a6; border-radius: .5rem; }
-    .server-panel button { padding: .45rem .7rem; border: 1px solid #1e4731; background: #1e4731; color: #fff; border-radius: .5rem; cursor: pointer; }
-    .server-panel button.secondary { background: transparent; color: #1e4731; }
+    .server-panel li span { overflow-wrap: anywhere; }
+    .server-panel input { width: 100%; box-sizing: border-box; padding: .55rem .65rem; color: var(--home-text, #edf3f8);
+      background: #132334; border: 1px solid var(--home-border, #afc5da38); border-radius: .6rem; font: inherit; }
+    .server-panel input::placeholder { color: var(--home-muted, #b3c4d4); opacity: .8; }
+    .server-panel button { padding: .45rem .75rem; border: 1px solid transparent; background: #b8e8ff; color: #102033;
+      border-radius: .6rem; cursor: pointer; font: inherit; }
+    .server-panel button.secondary { background: transparent; color: var(--home-text, #edf3f8); border-color: var(--home-border, #afc5da38); }
+    .server-panel button:hover, .server-fab:hover { filter: brightness(1.08); }
+    .server-panel button:focus-visible, .server-fab:focus-visible { outline: 2px solid #b8e8ff; outline-offset: 2px; }
+    .server-panel-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
+    .server-panel-head h2 { margin: 0; }
+    .server-panel-head button { padding: .2rem .5rem; background: transparent; color: var(--home-muted, #b3c4d4); border-color: transparent; }
+    .server-fab { position: fixed; right: .75rem; bottom: .75rem; z-index: 9999; width: 2.75rem; height: 2.75rem;
+      display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--home-border, #afc5da38);
+      background: var(--home-surface, #1c2d40); color: #b8e8ff;
+      box-shadow: 0 6px 20px rgba(4, 12, 22, .5); font: 18px system-ui, sans-serif; cursor: pointer; }
+    .server-fab[hidden] { display: none; }
+    .server-panel-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
+    .server-camera-dialog { background: var(--home-surface, #1c2d40); color: var(--home-text, #edf3f8);
+      border: 1px solid var(--home-border, #afc5da38); border-radius: 1rem; padding: 1rem; width: min(92vw, 26rem);
+      box-shadow: 0 16px 45px rgba(4, 12, 22, .65); font: 15px/1.45 inherit; }
+    .server-camera-dialog::backdrop { background: rgba(4, 12, 22, .78); }
+    .server-camera-dialog h2 { margin: 0 0 .4rem; font-size: 1.05rem; }
+    .server-camera-dialog p { margin: .4rem 0; color: var(--home-muted, #b3c4d4); }
+    .server-camera-dialog video { display: block; width: 100%; max-height: 60vh; border-radius: .65rem;
+      background: #0a1520; border: 1px solid var(--home-border, #afc5da38); object-fit: cover; }
+    .server-camera-dialog button { margin-top: .6rem; padding: .45rem .8rem; border-radius: .6rem; cursor: pointer;
+      border: 1px solid var(--home-border, #afc5da38); background: transparent; color: var(--home-text, #edf3f8); font: inherit; }
+    .server-camera-dialog button:focus-visible { outline: 2px solid #b8e8ff; outline-offset: 2px; }
   `;
   document.head.append(style);
-  panel.append(status, list, input, connect);
   document.body.append(panel);
 }
-function openPanel(panel) {
-  panel.hidden = false;
+function tunnelNameOrigin(raw) {
+  let text = raw.trim();
+  if (!text || /\s/.test(text) || text.length > 200) return null;
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = "https://" + text;
+  try {
+    const url = new URL(text);
+    if (!["http:", "https:"].includes(url.protocol)) return null;
+    if (url.username || url.password || url.search || url.hash) return null;
+    if (url.protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
 }
 function mount() {
   if (typeof document === "undefined" || document.querySelector(".server-panel")) return;
   const panel = document.createElement("section");
   panel.className = "server-panel";
+  panel.id = "server-connection-panel";
   panel.setAttribute("aria-label", "Connect to a Regardless server");
   panel.hidden = true;
+  const head = document.createElement("div");
+  head.className = "server-panel-head";
   const title = document.createElement("h2");
-  title.textContent = "Connect to a server (optional)";
+  title.textContent = "Connect to a server";
+  const minimize = document.createElement("button");
+  minimize.type = "button";
+  minimize.setAttribute("aria-label", "Minimize server panel");
+  minimize.textContent = "–";
+  head.append(title, minimize);
   const status = document.createElement("p");
   status.setAttribute("role", "status");
   status.textContent = "Checking for online servers…";
@@ -100,20 +160,49 @@ function mount() {
   input.placeholder = "Paste a connection link";
   input.setAttribute("aria-label", "Connection link");
   input.autocomplete = "off";
+  const tunnelInput = document.createElement("input");
+  tunnelInput.type = "text";
+  tunnelInput.placeholder = "Tunnel name, e.g. weather.example.com";
+  tunnelInput.setAttribute("aria-label", "Tunnel name or URL");
+  tunnelInput.autocomplete = "off";
+  tunnelInput.style.marginTop = ".5rem";
+  const byName = document.createElement("button");
+  byName.type = "button";
+  byName.className = "secondary";
+  byName.textContent = "Connect by tunnel name";
+  byName.style.marginTop = ".35rem";
   const connect = document.createElement("button");
   connect.type = "button";
   connect.textContent = "Connect";
+  const camera = document.createElement("button");
+  camera.type = "button";
+  camera.className = "secondary";
+  camera.textContent = "Scan QR with camera";
+  camera.setAttribute("aria-label", "Scan a server connection QR code with the camera");
   const dismiss = document.createElement("button");
   dismiss.type = "button";
   dismiss.className = "secondary";
   dismiss.textContent = "Use without a server";
+  let fab;
+  function showPanel(open) {
+    panel.hidden = !open;
+    if (fab) {
+      fab.hidden = open;
+      fab.setAttribute("aria-expanded", String(open));
+    }
+  }
+  // Closing the panel never removes the floating button, so it can be reopened later.
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !panel.hidden) showPanel(false);
+  });
+  minimize.onclick = () => showPanel(false);
   dismiss.onclick = () => {
     try {
       localStorage.setItem(seenKey, "1");
     } catch {
       /* Keep the page usable without storage. */
     }
-    panel.hidden = true;
+    showPanel(false);
   };
   connect.onclick = () => {
     const parts = linkParts(input.value);
@@ -124,20 +213,57 @@ function mount() {
     saveServer(parts.server);
     goToSync(parts);
   };
+  function useScanned(raw) {
+    const parts = linkParts(raw);
+    if (parts) {
+      saveServer(parts.server);
+      goToSync(parts);
+      return null;
+    }
+    const server = tunnelNameOrigin(raw);
+    if (!server) return "That QR code is not a Regardless connection link or tunnel name.";
+    saveServer(server);
+    const target = new URL("browser-weather-sync.html", document.baseURI);
+    target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
+    location.href = target.href;
+    return null;
+  }
+  camera.onclick = () => {
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
+      status.textContent = "Camera scanning needs HTTPS and a browser with camera support. Paste the link instead.";
+      return;
+    }
+    void scanQr(useScanned);
+  };
+  byName.onclick = () => {
+    const server = tunnelNameOrigin(tunnelInput.value);
+    if (!server) {
+      status.textContent = "Enter a tunnel hostname like weather.example.com, or its HTTPS URL.";
+      return;
+    }
+    saveServer(server);
+    const target = new URL("browser-weather-sync.html", document.baseURI);
+    target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
+    location.href = target.href;
+  };
+  const connectRow = document.createElement("div");
+  connectRow.className = "server-panel-row";
+  connectRow.append(connect, camera);
   const actions = document.createElement("p");
   actions.append(dismiss);
-  panel.append(title, actions);
-  buildPanel(panel, status, list, input, connect);
-  const toggle = document.createElement("button");
-  toggle.type = "button";
-  toggle.textContent = "Servers";
-  toggle.setAttribute("aria-label", "Connect to a Regardless server");
-  toggle.style.cssText =
-    "position:fixed;right:.75rem;bottom:.75rem;z-index:9999;padding:.35rem .6rem;border-radius:999px;border:1px solid #919f8e;background:#f5f4ef;color:#233125;font:13px system-ui,sans-serif;";
-  toggle.onclick = () => {
-    panel.hidden = !panel.hidden;
-  };
-  document.body.append(toggle);
+  panel.append(head, status, list, input, connectRow, tunnelInput, byName, actions);
+  buildPanel(panel);
+  fab = document.createElement("button");
+  fab.type = "button";
+  fab.className = "server-fab";
+  fab.title = "Connect to a server";
+  fab.setAttribute("aria-label", "Connect to a server");
+  fab.setAttribute("aria-controls", panel.id);
+  fab.setAttribute("aria-expanded", "false");
+  fab.textContent = "⇄";
+  fab.hidden = true;
+  fab.onclick = () => showPanel(true);
+  document.body.append(fab);
 
   const direct = linkParts(location.href);
   if (direct && !/browser-weather-sync\.html$/i.test(location.pathname)) {
@@ -151,17 +277,20 @@ function mount() {
   } catch {
     /* Show the optional prompt once. */
   }
-  if (!seen) openPanel(panel);
+  showPanel(!seen);
   const candidates = new Set(readServers());
   if (loopback) {
     candidates.add("http://127.0.0.1:3000");
     if (location.protocol === "http:" || location.protocol === "https:") candidates.add(location.origin);
   }
-  if (!candidates.size) {
-    status.textContent = "No saved servers. Paste a connection link from your host.";
-    return;
-  }
-  void Promise.all([...candidates].map(async (origin) => ({ origin, ok: await online(origin) }))).then((results) => {
+  void (async () => {
+    const known = await tunnelServer();
+    if (known) candidates.add(known);
+    if (!candidates.size) {
+      status.textContent = "No saved servers. Paste a connection link from your host.";
+      return;
+    }
+    const results = await Promise.all([...candidates].map(async (origin) => ({ origin, ok: await online(origin) })));
     const found = results.filter((item) => item.ok).map((item) => item.origin);
     list.replaceChildren();
     if (!found.length) {
@@ -185,7 +314,7 @@ function mount() {
       item.append(label, use);
       list.append(item);
     }
-  });
+  })();
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
 else mount();

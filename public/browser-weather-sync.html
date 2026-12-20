@@ -66,6 +66,20 @@
       #status {
         min-height: 3em;
       }
+      #pair-dialog {
+        background: #142334;
+        color: #eef6ff;
+        border: 1px solid #5b7187;
+        border-radius: 0.8rem;
+        max-width: 24rem;
+      }
+      #pair-dialog::backdrop {
+        background: rgba(4, 10, 18, 0.7);
+      }
+      #pair-otp {
+        letter-spacing: 0.25em;
+        font-size: 1.2rem;
+      }
     </style>
     <script defer src="./weather-sync-settings.js"></script>
   </head>
@@ -127,5 +141,17 @@
     <label>Sync token<input id="token" type="password" autocomplete="off" spellcheck="false" /></label>
     <button type="button" id="start" disabled>Sync now</button>
     <p id="status" role="status">Nothing syncs until you choose Sync now.</p>
+    <dialog id="pair-dialog" aria-labelledby="pair-title">
+      <form id="pair-form">
+        <h2 id="pair-title">Pair this client</h2>
+        <p>Enter the 6-digit code from Google Authenticator for this server.</p>
+        <label
+          >Pairing code<input id="pair-otp" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required
+        /></label>
+        <p id="pair-status" role="status"></p>
+        <button type="submit" id="pair-submit">Pair and sync</button>
+        <button type="button" id="pair-cancel">Cancel</button>
+      </form>
+    </dialog>
   </body>
 </html>

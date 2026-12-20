@@ -40,6 +40,103 @@ const description = document.querySelector<HTMLElement>("#personal-description")
 const weatherDescription = document.querySelector<HTMLElement>("#weather-description")!;
 const wrap = document.querySelector<HTMLElement>("#sync-profile-wrap")!;
 const pref = () => (kind === "weather" ? preferences : preferences + ":private");
+const pairedKey = "regardless.tunnel.paired.v1";
+const pairDialog = document.querySelector<HTMLDialogElement>("#pair-dialog")!;
+const pairForm = document.querySelector<HTMLFormElement>("#pair-form")!;
+const pairOtp = document.querySelector<HTMLInputElement>("#pair-otp")!;
+const pairStatus = document.querySelector<HTMLElement>("#pair-status")!;
+const pairCancel = document.querySelector<HTMLButtonElement>("#pair-cancel")!;
+const pairSubmit = document.querySelector<HTMLButtonElement>("#pair-submit")!;
+const pairingId = async (server: string, value: string) => {
+  const bytes = new TextEncoder().encode(server + "\0" + value);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+};
+async function pairedLocally(server: string, value: string) {
+  const id = await pairingId(server, value);
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(pairedKey) ?? "[]");
+    return Array.isArray(list) && list.includes(id);
+  } catch {
+    return false;
+  }
+}
+async function rememberPairing(server: string, value: string) {
+  const id = await pairingId(server, value);
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(pairedKey) ?? "[]");
+    const next = [...new Set([...(Array.isArray(list) ? list.filter((entry) => typeof entry === "string") : []), id])].slice(-24);
+    localStorage.setItem(pairedKey, JSON.stringify(next));
+  } catch {
+    /* Pairing still works for this page load. */
+  }
+}
+/** Ask for the authenticator code. Without a token the server issues a new access token. */
+async function promptPair(server: string, value: string | null): Promise<string | null> {
+  return new Promise<string | null>((resolve) => {
+    pairOtp.value = "";
+    pairStatus.textContent = "";
+    pairSubmit.disabled = false;
+    const cleanup = (result: string | null) => {
+      pairForm.removeEventListener("submit", submit);
+      pairCancel.removeEventListener("click", cancel);
+      pairDialog.removeEventListener("cancel", cancelDialog);
+      if (pairDialog.open) pairDialog.close();
+      resolve(result);
+    };
+    const cancel = () => cleanup(null);
+    const cancelDialog = (event: Event) => {
+      event.preventDefault();
+      cleanup(null);
+    };
+    const submit = (event: Event) => {
+      event.preventDefault();
+      void (async () => {
+        const otp = pairOtp.value.replace(/\s+/g, "");
+        if (!/^\d{6}$/.test(otp)) {
+          pairStatus.textContent = "Enter the 6-digit code from Google Authenticator.";
+          return;
+        }
+        pairSubmit.disabled = true;
+        pairStatus.textContent = "Checking pairing code…";
+        try {
+          const response = await fetch(server.replace(/\/$/, "") + "/tunnelPair", {
+            method: "POST",
+            mode: "cors",
+            cache: "no-store",
+            credentials: "omit",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(value ? { token: value, otp } : { otp }),
+            signal: AbortSignal.timeout(8000),
+          });
+          const data: unknown = await response.json().catch(() => null);
+          const message =
+            data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Pairing failed.";
+          if (!response.ok) throw new Error(message);
+          const issued = value ?? (data && typeof data === "object" && "token" in data && typeof data.token === "string" ? data.token : "");
+          if (!/^[A-Za-z0-9_-]{43}$/.test(issued)) throw new Error("The server did not return a valid access token.");
+          await rememberPairing(server, issued);
+          cleanup(issued);
+        } catch (error) {
+          pairSubmit.disabled = false;
+          pairStatus.textContent = error instanceof Error ? error.message : "Could not reach the server to pair.";
+        }
+      })();
+    };
+    pairForm.addEventListener("submit", submit);
+    pairCancel.addEventListener("click", cancel);
+    pairDialog.addEventListener("cancel", cancelDialog);
+    pairDialog.showModal();
+    pairOtp.focus();
+  });
+}
+async function ensurePaired(server: string, value: string) {
+  if (await pairedLocally(server, value)) return true;
+  return (await promptPair(server, value)) !== null;
+}
+async function pairByTunnel(server: string) {
+  return await promptPair(server, null);
+}
 function ready() {
   start.disabled = mode === "off" || (kind !== "weather" && !profile);
 }
@@ -108,7 +205,6 @@ try {
 } catch {
   /* A private browser may deny local preferences. */
 }
-
 for (const button of options)
   button.addEventListener("click", () => {
     select(button.dataset.mode as SyncMode);
@@ -153,6 +249,11 @@ async function runSync() {
                   : "Syncing saved weather…";
   try {
     const endpoint = syncEndpoint(origin.value.trim());
+    const key = token.value.trim();
+    if (!(await ensurePaired(endpoint.origin, key))) {
+      status.textContent = "Pairing was cancelled. Nothing synced.";
+      return;
+    }
     if (kind === "raster" && selectedProfile) {
       const sync = await syncRaster(endpoint.origin, token.value.trim(), current, selectedProfile);
       const summary = (direction: string, result: NonNullable<typeof sync.uploaded>) =>
@@ -245,15 +346,16 @@ function readConnectionFragment() {
     access = params.get("access") ?? "access",
     modeValue = params.get("mode") ?? "both",
     kindValue = params.get("kind") ?? "weather";
+  const pairOnly = !value && params.get("pair") === "otp";
   const kinds = ["weather", "personal", "wardrobe", "trails", "webcam", "raster", "report", "checkin", "layout"];
   if (
     !host ||
-    !value ||
-    !/^[A-Za-z0-9_-]{43}$/.test(value) ||
+    (!pairOnly && (!value || !/^[A-Za-z0-9_-]{43}$/.test(value))) ||
     !options.some((button) => button.dataset.mode === modeValue) ||
     !kinds.includes(kindValue)
   )
     return null;
+  if (pairOnly && (kindValue !== "weather" || modeValue !== "both")) return null;
   try {
     syncEndpoint(host);
   } catch {
@@ -261,7 +363,7 @@ function readConnectionFragment() {
   }
   const profileValue = params.get("profile") ?? undefined;
   history.replaceState(history.state, "", location.pathname + location.search);
-  if (access === "admin") {
+  if (access === "admin" && value) {
     try {
       sessionStorage.setItem("regardless-connection-admin-token", value);
     } catch {
@@ -271,17 +373,27 @@ function readConnectionFragment() {
     return null;
   }
   if (access !== "access") return null;
-  return { host, token: value, mode: modeValue as SyncMode, kind: kindValue as typeof kind, profile: profileValue };
+  return { host, token: value ?? "", mode: modeValue as SyncMode, kind: kindValue as typeof kind, profile: profileValue, pairOnly };
 }
 async function autoConnect(link: NonNullable<ReturnType<typeof readConnectionFragment>>) {
   origin.value = link.host;
+  let activeToken = link.token;
+  if (link.pairOnly || !activeToken) {
+    status.textContent = "Enter the Google Authenticator code for this tunnel to pair.";
+    const issued = await pairByTunnel(link.host);
+    if (!issued) {
+      status.textContent = "Pairing was cancelled. Nothing synced.";
+      return;
+    }
+    activeToken = issued;
+  }
   await choose(link.kind);
   if (link.kind !== "weather" && link.profile) {
     const match = [...profiles.querySelectorAll<HTMLButtonElement>("button")].find((button) => button.dataset.profileId === link.profile);
     if (match) match.click();
   }
   select(link.mode);
-  token.value = link.token;
+  token.value = activeToken;
   await runSync();
 }
 const connection = readConnectionFragment();

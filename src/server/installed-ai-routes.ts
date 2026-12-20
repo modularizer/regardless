@@ -15,6 +15,7 @@ import {
 } from "../storage/browser-admin.js";
 import { adminLoginTokenConfigured, adminPasswordConfigured, hasAdminLoginToken, verifyAdminPassword } from "./admin-password.js";
 import { localDatabase } from "../webcams/archive.js";
+import { createTunnelInvite, tunnelServerOrigin } from "./tunnel-pairing.js";
 
 type Request = IncomingMessage & { body?: unknown };
 interface Response {
@@ -59,7 +60,10 @@ function localHeader(req: Request, res: Response): boolean {
 function directLocal(req: RequestContext): boolean {
   return (
     isLocalAiRequest(req) &&
-    !Object.keys(req.headers).some((name) => ["forwarded", "via", "x-real-ip", "true-client-ip"].includes(name) || name.startsWith("x-forwarded-") || name.startsWith("cf-"))
+    !Object.keys(req.headers).some(
+      (name) =>
+        ["forwarded", "via", "x-real-ip", "true-client-ip"].includes(name) || name.startsWith("x-forwarded-") || name.startsWith("cf-"),
+    )
   );
 }
 
@@ -103,7 +107,7 @@ async function authorizedDb(req: Request, res: Response, writing: boolean) {
 export async function installedAskAccess(req: Request, writing = false): Promise<AskRunnerAccess> {
   if (!directLocal(req) || (writing && !browserAdminMutation(req, requestIsSecure(req)))) return { owner: false };
   const db = localDatabase();
-  const approved = db && (await listInstalledAi(db).catch(() => [])).find(tool => tool.id === "claude" && tool.approved);
+  const approved = db && (await listInstalledAi(db).catch(() => [])).find((tool) => tool.id === "claude" && tool.approved);
   return { owner: true, ...(approved ? { approvedClaudeFingerprint: approved.fingerprint } : {}) };
 }
 
@@ -200,9 +204,88 @@ function requestStartupReview(): void {
     });
 }
 
+async function tunnelAdmin(req: Request): Promise<boolean> {
+  if (hasInstalledAiAdmin(req.headers.authorization)) return true;
+  const db = localDatabase();
+  if (!db) return false;
+  try {
+    return (await localBrowserAdminState(db, browserAdminToken(req.headers.cookie))) === "admin";
+  } catch {
+    return false;
+  }
+}
+
+function tunnelOtpauth(server: string) {
+  const secret = process.env.REGARDLESS_TUNNEL_TOTP_SECRET?.trim();
+  if (!secret) return null;
+  let label = "Regardless";
+  try {
+    label = "Regardless:" + new URL(server).host;
+  } catch {
+    /* Keep the generic label. */
+  }
+  return (
+    "otpauth://totp/" +
+    encodeURIComponent(label) +
+    "?secret=" +
+    encodeURIComponent(secret) +
+    "&issuer=Regardless&algorithm=SHA1&digits=6&period=30"
+  );
+}
+
 export function mountInstalledAiRoutes(app: HttpApp): void {
   requestStartupReview();
   mountBrowserAdminRoutes(app);
+  app.get("/api/admin/tunnel", async (req: Request, res: Response) => {
+    if (!localHeader(req, res)) return;
+    if (!directLocal(req)) {
+      res.status(403).json({ error: "Open tunnel sharing directly on loopback." });
+      return;
+    }
+    if (!(await tunnelAdmin(req))) {
+      res.status(401).json({ error: "Unlock this browser as the local administrator first." });
+      return;
+    }
+    const server = tunnelServerOrigin();
+    if (!server) {
+      res.status(503).json({ error: "Set the tunnel hostname with npm run tunnel:setup first." });
+      return;
+    }
+    res.json({ server, totpConfigured: !!process.env.REGARDLESS_TUNNEL_TOTP_SECRET?.trim(), otpauth: tunnelOtpauth(server) });
+  });
+  app.post("/api/admin/tunnel-invite", async (req: Request, res: Response) => {
+    if (!localHeader(req, res)) return;
+    if (!directLocal(req)) {
+      res.status(403).json({ error: "Open tunnel sharing directly on loopback." });
+      return;
+    }
+    try {
+      const db = await authorizedDb(req, res, true);
+      if (!db) return;
+      if (!(await tunnelAdmin(req))) {
+        res.status(401).json({ error: "Unlock this browser as the local administrator first." });
+        return;
+      }
+      const server = tunnelServerOrigin();
+      if (!server) {
+        res.status(503).json({ error: "Set the tunnel hostname with npm run tunnel:setup first." });
+        return;
+      }
+      if (!process.env.REGARDLESS_TUNNEL_TOTP_SECRET?.trim()) {
+        res.status(503).json({ error: "TOTP pairing is not configured. Run npm run tunnel:setup." });
+        return;
+      }
+      const access = (req.body as { access?: unknown } | undefined)?.access === "admin" ? "admin" : "access";
+      const { token, expiresAt } = createTunnelInvite(access);
+      const base = new URL(process.env.REGARDLESS_STATIC_SITE_URL?.trim() || "https://modularizer.github.io/regardless/");
+      if (!base.pathname.endsWith("/")) base.pathname += "/";
+      const link = new URL("browser-weather-sync.html", base);
+      link.hash = new URLSearchParams({ server, token, access, mode: "both", kind: "weather" }).toString();
+      res.json({ link: link.href, access, expiresAt, otpauth: tunnelOtpauth(server) });
+    } catch {
+      res.status(503).json({ error: "Could not create the sharing link. Check the local database." });
+    }
+  });
   app.get("/api/admin/installed-ai", async (req: Request, res: Response) => {
     try {
       const db = await authorizedDb(req, res, false);

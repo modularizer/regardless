@@ -25,6 +25,9 @@ services:
       REGARDLESS_HOST_OLLAMA_MODEL: ${REGARDLESS_HOST_OLLAMA_MODEL:-}
       REGARDLESS_GROQ_API_KEY: ${REGARDLESS_GROQ_API_KEY:-}
       REGARDLESS_BRAVE_SEARCH_API_KEY: ${REGARDLESS_BRAVE_SEARCH_API_KEY:-}
+      REGARDLESS_TUNNEL_HOSTNAME: ${REGARDLESS_TUNNEL_HOSTNAME:-}
+      REGARDLESS_TUNNEL_TOTP_SECRET: ${REGARDLESS_TUNNEL_TOTP_SECRET:-}
+      REGARDLESS_STATIC_SITE_URL: ${REGARDLESS_STATIC_SITE_URL:-https://modularizer.github.io/regardless/}
       # Host networking cannot see the db service by name, so connect through its shared socket.
       DATABASE_URL: socket:/var/run/postgresql?db=regardless&user=regardless
     volumes:
@@ -44,6 +47,20 @@ services:
       interval: 10s
       timeout: 5s
       start_period: 20s
+
+  cloudflared:
+    # Existing Cloudflare tunnel. Run with: docker compose --profile tunnel up -d cloudflared
+    # Set REGARDLESS_TUNNEL_TOKEN in .env and point the tunnel hostname to http://127.0.0.1:3000.
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      TUNNEL_TOKEN: ${REGARDLESS_TUNNEL_TOKEN:-}
+    command: ["tunnel", "--no-autoupdate", "run"]
+    depends_on:
+      app:
+        condition: service_healthy
 
   agent-gateway:
     # Off by default. Tunnel this loopback-only service, never the dashboard or PostgreSQL.

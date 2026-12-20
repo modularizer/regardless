@@ -43,13 +43,16 @@
     "format:check": "prettier --check .",
     "build:browser": "node scripts/build-browser.mjs",
     "sync:token": "node scripts/weather-sync-token.mjs",
-    "connect:link": "node scripts/connect-link.mjs"
+    "connect:link": "node scripts/connect-link.mjs",
+    "tunnel:setup": "node scripts/tunnel-setup.mjs"
   },
   "dependencies": {
     "@modularizer/plat": "^0.17.2",
+    "jsqr": "1.4.0",
     "lucide-static": "1.93.0",
     "pg": "^8.13.1",
     "pgsql-ast-parser": "12.0.1",
+    "qrcode-generator": "^1.4.4",
     "web-push": "4.0.0"
   },
   "devDependencies": {

@@ -41,6 +41,7 @@ The working forecast explorer covers live and historical comparisons plus option
 - [CLAUDE.md](CLAUDE.md) — agent entrypoint referring to the same contract.
 - [docs/WEATHER_LANDING.md](docs/WEATHER_LANDING.md) — forecast-history rows and weather-band replay.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — quality gates, architecture boundaries, and evidence.
+- [docs/TUNNEL.md](docs/TUNNEL.md) — Cloudflare tunnel in Docker, Google Authenticator pairing, and admin QR sharing.
 - [docs/HOUSEHOLD.md](docs/HOUSEHOLD.md) — household profiles and multi-person outfit logging.
 
 ## Getting started
