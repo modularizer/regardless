@@ -1,4 +1,4 @@
 {
-  "server": "",
+  "server": "https://begun-beads-volumes-cam.trycloudflare.com",
   "pairing": "totp"
 }
