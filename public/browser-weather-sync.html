@@ -6,10 +6,16 @@
     <title>Weather sync · Regardless</title>
     <style>
       :root {
-        color-scheme: dark;
+        --theme-dark: #193e37;
+        --theme-bright: #cdf2cf;
+        --theme-paper: #f9fcf7;
+        --theme-line: #abc7b2;
+        --theme-preview: #325b53;
+        --theme-accent: #cdf2cf;
+        color-scheme: light;
         font: 16px system-ui;
-        background: #101b29;
-        color: #eef6ff;
+        background: var(--theme-paper);
+        color: var(--theme-dark);
       }
       body {
         max-width: 31rem;
@@ -23,11 +29,12 @@
         margin: 0.5rem 0;
       }
       a {
-        color: #b7dafa;
+        color: var(--theme-dark);
+        text-decoration-color: var(--theme-accent);
       }
       p {
         line-height: 1.55;
-        color: #c1d0df;
+        color: color-mix(in srgb, var(--theme-dark) 72%, transparent);
       }
       .options {
         display: flex;
@@ -38,24 +45,34 @@
       button,
       input {
         font: inherit;
-        color: inherit;
-        border: 1px solid #5b7187;
-        background: #19293a;
+        color: var(--theme-dark);
+        border: 1px solid var(--theme-line);
+        background: color-mix(in srgb, var(--theme-paper) 90%, var(--theme-dark));
         border-radius: 0.6rem;
         padding: 0.6rem 0.8rem;
       }
-      button[aria-pressed="true"],
+      button[aria-pressed="true"] {
+        background: var(--theme-accent);
+        color: var(--theme-dark);
+        border-color: var(--theme-line);
+      }
       #start:not(:disabled) {
-        background: #b7dafa;
-        color: #132130;
+        background: var(--theme-dark);
+        color: var(--theme-paper);
+        border-color: var(--theme-dark);
       }
       button:disabled {
         opacity: 0.5;
       }
+      button:focus-visible,
+      input:focus-visible {
+        outline: 2px solid var(--theme-accent);
+        outline-offset: 2px;
+      }
       label {
         display: block;
         margin: 0.75rem 0;
-        color: #cfdeeb;
+        color: color-mix(in srgb, var(--theme-dark) 82%, transparent);
       }
       input {
         box-sizing: border-box;
@@ -67,9 +84,9 @@
         min-height: 3em;
       }
       #pair-dialog {
-        background: #142334;
-        color: #eef6ff;
-        border: 1px solid #5b7187;
+        background: var(--theme-paper);
+        color: var(--theme-dark);
+        border: 1px solid var(--theme-line);
         border-radius: 0.8rem;
         max-width: 24rem;
       }
@@ -81,6 +98,7 @@
         font-size: 1.2rem;
       }
     </style>
+    <script type="module" src="./appearance.js"></script>
     <script defer src="./weather-sync-settings.js"></script>
   </head>
   <body>

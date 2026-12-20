@@ -80,43 +80,46 @@ function buildPanel(panel) {
   const style = document.createElement("style");
   style.textContent = `
     .server-panel { position: fixed; inset: auto 1rem 1rem 1rem; z-index: 10000; max-width: 28rem; margin-left: auto;
-      background: var(--home-surface, #1c2d40); color: var(--home-text, #edf3f8);
-      border: 1px solid var(--home-border, #afc5da38); border-radius: 1rem; padding: 1rem 1.1rem;
-      box-shadow: 0 12px 38px rgba(4, 12, 22, .55); font: 15px/1.45 inherit; }
+      background: var(--theme-paper, var(--home-surface, #f9fcf7)); color: var(--theme-dark, var(--home-text, #193e37));
+      border: 1px solid var(--theme-line, var(--home-border, #abc7b2)); border-radius: 1rem; padding: 1rem 1.1rem;
+      box-shadow: 0 12px 38px rgba(4, 12, 22, .45); font: 15px/1.45 inherit; }
     .server-panel[hidden] { display: none; }
     .server-panel h2 { margin: 0 0 .35rem; font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
-    .server-panel p { margin: .35rem 0; color: var(--home-muted, #b3c4d4); }
+    .server-panel p { margin: .35rem 0; color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)); }
     .server-panel ul { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
     .server-panel li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
     .server-panel li span { overflow-wrap: anywhere; }
-    .server-panel input { width: 100%; box-sizing: border-box; padding: .55rem .65rem; color: var(--home-text, #edf3f8);
-      background: #132334; border: 1px solid var(--home-border, #afc5da38); border-radius: .6rem; font: inherit; }
-    .server-panel input::placeholder { color: var(--home-muted, #b3c4d4); opacity: .8; }
-    .server-panel button { padding: .45rem .75rem; border: 1px solid transparent; background: #b8e8ff; color: #102033;
+    .server-panel input { width: 100%; box-sizing: border-box; padding: .55rem .65rem; color: var(--theme-dark, var(--home-text, #193e37));
+      background: color-mix(in srgb, var(--theme-paper, var(--home-surface, #f9fcf7)) 90%, var(--theme-dark, var(--home-text, #193e37)));
+      border: 1px solid var(--theme-line, var(--home-border, #abc7b2)); border-radius: .6rem; font: inherit; }
+    .server-panel input::placeholder { color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 60%, transparent)); opacity: .9; }
+    .server-panel button { padding: .45rem .75rem; border: 1px solid transparent; background: var(--theme-dark, #b8e8ff); color: var(--theme-paper, #102033);
       border-radius: .6rem; cursor: pointer; font: inherit; }
-    .server-panel button.secondary { background: transparent; color: var(--home-text, #edf3f8); border-color: var(--home-border, #afc5da38); }
+    .server-panel button.secondary { background: transparent; color: var(--theme-dark, var(--home-text, #193e37));
+      border-color: var(--theme-line, var(--home-border, #abc7b2)); }
     .server-panel button:hover, .server-fab:hover { filter: brightness(1.08); }
-    .server-panel button:focus-visible, .server-fab:focus-visible { outline: 2px solid #b8e8ff; outline-offset: 2px; }
+    .server-panel button:focus-visible, .server-fab:focus-visible { outline: 2px solid var(--theme-accent, #b8e8ff); outline-offset: 2px; }
     .server-panel-head { display: flex; justify-content: space-between; align-items: center; gap: .5rem; }
     .server-panel-head h2 { margin: 0; }
-    .server-panel-head button { padding: .2rem .5rem; background: transparent; color: var(--home-muted, #b3c4d4); border-color: transparent; }
+    .server-panel-head button { padding: .2rem .5rem; background: transparent; color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)); border-color: transparent; }
     .server-fab { position: fixed; right: .75rem; bottom: .75rem; z-index: 9999; width: 2.75rem; height: 2.75rem;
-      display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--home-border, #afc5da38);
-      background: var(--home-surface, #1c2d40); color: #b8e8ff;
-      box-shadow: 0 6px 20px rgba(4, 12, 22, .5); font: 18px system-ui, sans-serif; cursor: pointer; }
+      display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+      background: var(--theme-paper, var(--home-surface, #f9fcf7)); color: var(--theme-dark, #b8e8ff);
+      box-shadow: 0 6px 20px rgba(4, 12, 22, .4); font: 18px system-ui, sans-serif; cursor: pointer; }
     .server-fab[hidden] { display: none; }
     .server-panel-row { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .45rem; }
-    .server-camera-dialog { background: var(--home-surface, #1c2d40); color: var(--home-text, #edf3f8);
-      border: 1px solid var(--home-border, #afc5da38); border-radius: 1rem; padding: 1rem; width: min(92vw, 26rem);
-      box-shadow: 0 16px 45px rgba(4, 12, 22, .65); font: 15px/1.45 inherit; }
+    .server-camera-dialog { background: var(--theme-paper, var(--home-surface, #f9fcf7)); color: var(--theme-dark, var(--home-text, #193e37));
+      border: 1px solid var(--theme-line, var(--home-border, #abc7b2)); border-radius: 1rem; padding: 1rem; width: min(92vw, 26rem);
+      box-shadow: 0 16px 45px rgba(4, 12, 22, .55); font: 15px/1.45 inherit; }
     .server-camera-dialog::backdrop { background: rgba(4, 12, 22, .78); }
     .server-camera-dialog h2 { margin: 0 0 .4rem; font-size: 1.05rem; }
-    .server-camera-dialog p { margin: .4rem 0; color: var(--home-muted, #b3c4d4); }
+    .server-camera-dialog p { margin: .4rem 0; color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)); }
     .server-camera-dialog video { display: block; width: 100%; max-height: 60vh; border-radius: .65rem;
-      background: #0a1520; border: 1px solid var(--home-border, #afc5da38); object-fit: cover; }
+      background: var(--theme-dark, #0a1520); border: 1px solid var(--theme-line, var(--home-border, #abc7b2)); object-fit: cover; }
     .server-camera-dialog button { margin-top: .6rem; padding: .45rem .8rem; border-radius: .6rem; cursor: pointer;
-      border: 1px solid var(--home-border, #afc5da38); background: transparent; color: var(--home-text, #edf3f8); font: inherit; }
-    .server-camera-dialog button:focus-visible { outline: 2px solid #b8e8ff; outline-offset: 2px; }
+      border: 1px solid var(--theme-line, var(--home-border, #abc7b2)); background: transparent;
+      color: var(--theme-dark, var(--home-text, #193e37)); font: inherit; }
+    .server-camera-dialog button:focus-visible { outline: 2px solid var(--theme-accent, #b8e8ff); outline-offset: 2px; }
   `;
   document.head.append(style);
   document.body.append(panel);
