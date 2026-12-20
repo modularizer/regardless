@@ -81,6 +81,41 @@ function pairSyncUrl(server) {
   target.hash = new URLSearchParams({ server, pair: "otp", mode: "both", kind: "weather" }).toString();
   return target.href;
 }
+async function pairingId(server, value) {
+  const bytes = new TextEncoder().encode(server + "\0" + value);
+  const hash = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(hash)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+async function rememberPairing(server, value) {
+  const id = await pairingId(server, value);
+  try {
+    const list = JSON.parse(localStorage.getItem("regardless.tunnel.paired.v1") ?? "[]");
+    const next = [...new Set([...(Array.isArray(list) ? list.filter((entry) => typeof entry === "string") : []), id])].slice(-24);
+    localStorage.setItem("regardless.tunnel.paired.v1", JSON.stringify(next));
+  } catch {
+    /* Pairing still works for this page load. */
+  }
+}
+async function pairWithOtp(server, raw) {
+  const otp = raw.replace(/\s+/g, "");
+  if (!/^\d{6}$/.test(otp)) throw new Error("Enter the 6-digit code from Google Authenticator.");
+  const response = await fetch(server.replace(/\/$/, "") + "/tunnelPair", {
+    method: "POST",
+    mode: "cors",
+    cache: "no-store",
+    credentials: "omit",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ otp }),
+    signal: AbortSignal.timeout(8000),
+  });
+  const data = await response.json().catch(() => null);
+  const message = data && typeof data === "object" && "error" in data && typeof data.error === "string" ? data.error : "Pairing failed.";
+  if (!response.ok) throw new Error(message);
+  const issued = data && typeof data === "object" && "token" in data && typeof data.token === "string" ? data.token : "";
+  if (!/^[A-Za-z0-9_-]{43}$/.test(issued)) throw new Error("The server did not return a valid access token.");
+  await rememberPairing(server, issued);
+  return issued;
+}
 function buildPanel(panel) {
   const style = document.createElement("style");
   style.textContent = `
@@ -92,8 +127,10 @@ function buildPanel(panel) {
     .server-panel h2 { margin: 0 0 .35rem; font-size: 1.05rem; font-weight: 600; letter-spacing: -.02em; }
     .server-panel p { margin: .35rem 0; color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)); }
     .server-panel ul { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .35rem; }
-    .server-panel li { display: flex; justify-content: space-between; gap: .5rem; align-items: center; }
+    .server-panel li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; align-items: center; }
     .server-panel li span { overflow-wrap: anywhere; }
+    .server-pair { display: flex; flex: 1 1 13rem; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: .35rem; }
+    .server-panel .server-pair input { flex: 1 1 8rem; min-width: 0; width: 9.5rem; }
     .server-panel input { width: 100%; box-sizing: border-box; padding: .55rem .65rem; color: var(--theme-dark, var(--home-text, #193e37));
       background: color-mix(in srgb, var(--theme-paper, var(--home-surface, #f9fcf7)) 90%, var(--theme-dark, var(--home-text, #193e37)));
       border: 1px solid var(--theme-line, var(--home-border, #abc7b2)); border-radius: .6rem; font: inherit; }
@@ -306,14 +343,47 @@ function mount() {
       const item = document.createElement("li");
       const label = document.createElement("span");
       label.textContent = origin;
+      const form = document.createElement("form");
+      form.className = "server-pair";
+      const otp = document.createElement("input");
+      otp.type = "text";
+      otp.inputMode = "numeric";
+      otp.autocomplete = "one-time-code";
+      otp.maxLength = 7;
+      otp.required = true;
+      otp.placeholder = "Authenticator code";
+      otp.setAttribute("aria-label", "Google Authenticator code for " + origin);
       const use = document.createElement("button");
-      use.type = "button";
+      use.type = "submit";
       use.textContent = "Pair and sync";
-      use.onclick = () => {
-        saveServer(origin);
-        location.href = pairSyncUrl(origin);
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        otp.disabled = true;
+        use.disabled = true;
+        status.textContent = "Pairing with " + origin + "…";
+        void (async () => {
+          try {
+            const issued = await pairWithOtp(origin, otp.value);
+            saveServer(origin);
+            const target = new URL("browser-weather-sync", document.baseURI);
+            target.hash = new URLSearchParams({
+              server: origin,
+              token: issued,
+              access: "access",
+              mode: "both",
+              kind: "weather",
+            }).toString();
+            location.href = target.href;
+          } catch (error) {
+            status.textContent = error instanceof Error ? error.message : "Could not reach the server to pair.";
+            otp.disabled = false;
+            use.disabled = false;
+            otp.focus();
+          }
+        })();
       };
-      item.append(label, use);
+      form.append(otp, use);
+      item.append(label, form);
       list.append(item);
     }
   })();

@@ -11,11 +11,15 @@ test("server connection panel follows the active appearance theme", () => {
   expect(connect).not.toContain("background: #132334");
 });
 
-test("online server action starts OTP pairing instead of opening an unpaired sync page", () => {
+test("online server rows accept a Google Authenticator code and pair directly", () => {
   const connect = read("server-connect.js");
-  const listAction = connect.slice(connect.indexOf("const use = document.createElement"));
-  expect(listAction).toContain('use.textContent = "Pair and sync"');
-  expect(listAction).toMatch(/use\.onclick = \(\) => \{[\s\S]*?location\.href = pairSyncUrl\(origin\);/);
+  const listAction = connect.slice(connect.indexOf("async function pairWithOtp"));
+  expect(connect).toContain('if (!/^\\d{6}$/.test(otp)) throw new Error("Enter the 6-digit code from Google Authenticator.");');
+  expect(listAction).toContain('otp.placeholder = "Authenticator code"');
+  expect(listAction).toContain('otp.inputMode = "numeric"');
+  expect(listAction).toContain('otp.autocomplete = "one-time-code"');
+  expect(listAction).toContain("pairWithOtp(origin, otp.value)");
+  expect(listAction).not.toContain('"Open sync"');
 });
 
 test("weather sync page loads the stored appearance theme", () => {
