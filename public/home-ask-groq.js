@@ -1,7 +1,7 @@
 import { groqPlannerFormat } from "./groq-planner-format.js";
 import { validAskPrompt } from "./home-ask-language.js";
 /** Shared Groq transport. A browser connection stores its key in tab memory only. */
-import { homeAskWorkflowInput, validateWorkflowDecision } from "./home-ask-workflow-plan.js";
+import { homeAskWorkflowInput, validateWorkflowDecision, workflowDecisionIssue } from "./home-ask-workflow-plan.js";
 import { homeAskModelInput } from "./home-ask-model-input.js";
 import { askCapabilityGap, askWording, validateAskCard } from "./home-ask-intent.js";
 
@@ -88,7 +88,7 @@ export function createAskGroqConnection(transport = (...args) => fetch(...args),
     async workflow(payload, signal) {
       if (!key) return { status: "unconfigured" };
       const config = homeAskWorkflowInput(payload);
-      if (!config) return { status: "invalid" };
+      if (!config) return { status: "invalid", issue: "workflow-input" };
       if (inFlight) throw new Error("Groq is already answering a question.");
       const request = generation;
       inFlight = true;
@@ -96,7 +96,7 @@ export function createAskGroqConnection(transport = (...args) => fetch(...args),
         const output = await requestGroqJSON(config,key,signal,transport);
         if (request !== generation) throw new DOMException("Groq connection changed.", "AbortError");
         const decision = validateWorkflowDecision(output,payload.today,payload.evidence,payload.finishOnly);
-        return decision ? { status: "ready", decision } : { status: "invalid" };
+        return decision ? { status: "ready", decision } : { status: "invalid", issue: workflowDecisionIssue(output,payload.today,payload.finishOnly) };
       } finally { inFlight = false; }
     },
     async plan(payload, signal) {

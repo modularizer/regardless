@@ -287,6 +287,16 @@ function compactEvidence(evidence) {
   return rows;
 }
 
+const initialIssues = new Map([
+  ["workflow-input","Couldn’t prepare the date or weather context for Groq."],
+  ["plan-object","Groq didn’t return a weather plan object."],
+  ["action","Groq’s plan didn’t specify a supported action."],
+  ["calls","Groq’s plan didn’t contain a valid list of weather checks."],
+  ["tool-name","Groq chose an unavailable tool."],
+  ["tool-arguments","Groq chose a tool but sent invalid weather filters."],
+  ["tool-shape","Groq’s plan mixed weather checks and answer fields."],
+  ["answer-shape","Groq returned an answer that couldn’t be checked against the weather results."],
+]);
 /** Each decision sees the previous tool results. No model-supplied code or endpoint is executed. */
 export async function executeAskWorkflow({
   question,today,selected,recent,temperatureUnit="f",clarified=false,model,decide,read,publicSearch,locate,ui,signal,onProgress,maxRounds=25,maxTools=36,
@@ -318,6 +328,7 @@ export async function executeAskWorkflow({
     }
     feedback=undefined;
     signal.throwIfAborted();
+    if(envelope?.issue==="workflow-input") return {message:initialIssues.get("workflow-input"),steps,sources:[]};
     if((envelope?.status==="invalid" || fault?.askStatusCode===422 || fault?.rejectedReply) &&
       planRepairs++<2 && round+1<maxRounds) {
       feedback="repair-tool-decision";
@@ -326,7 +337,7 @@ export async function executeAskWorkflow({
     if(fault)throw fault;
     if(envelope?.status!=="ready") return {message:steps.length
       ? "The model stopped before it could finish. The completed steps are still available."
-      : "This model couldn’t start a research workflow.",steps,sources:[]};
+      : initialIssues.get(envelope?.issue) ?? "This model couldn’t start a research workflow.",steps,sources:[]};
     planRepairs=0;
     const decision=object(envelope.decision);
     if(decision.action==="finish") {

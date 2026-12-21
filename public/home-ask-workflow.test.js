@@ -273,3 +273,13 @@ it("keeps a viewport correction in the current chat and requires proof of editin
  expect(result.message).toBe("Animation applied.");
  expect(result.steps.map(step=>step.viewportChanges)).toEqual([0,2]);
 });
+
+it("describes a rejected plan without exposing model text and does not call tools", async()=>{
+  const decide=vi.fn(async()=>({status:"invalid",issue:"tool-arguments",extra:"provider output never displayed"}));
+  const read=vi.fn();
+  const result=await executeAskWorkflow({...base,decide,read});
+  expect(result.message).toMatch(/invalid weather filters/);
+  expect(result.message).not.toMatch(/provider output/);
+  expect(decide).toHaveBeenCalledTimes(3);
+  expect(read).not.toHaveBeenCalled();
+});

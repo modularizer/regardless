@@ -72,5 +72,13 @@ test("keeps session workflow credentials in the tab and checks typed decisions",
       action:"finish",message:"July 10 was the hottest available day.",citations:["s1"],
     }});
   assert.deepEqual(await tab.workflow({question:"Invalid fixture",today:payload.today,selected:payload.today,
-    allowCloud:true,evidence}),{status:"invalid"});
+    allowCloud:true,evidence}),{status:"invalid",issue:"tool-arguments"});
+});
+
+test("labels invalid workflow inputs without contacting Groq", async () => {
+  let calls=0;
+  const transport = async()=>{calls++;};
+  const groq = createAskGroqConnection(transport, "fixture-test-key");
+  assert.deepEqual(await groq.workflow({ today:"no date" }),{status:"invalid",issue:"workflow-input"});
+  assert.equal(calls,0);
 });

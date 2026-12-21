@@ -112,6 +112,21 @@ function validateCall(raw,today) {
   }
   return null;
 }
+// Fixed labels only. Never surface literal provider output, tool arguments,
+// evidence values, or user input in diagnostics.
+export function workflowDecisionIssue(raw,today,finishOnly=false) {
+  if (!raw || typeof raw!=="object" || Array.isArray(raw)) return "plan-object";
+  if (!["tool","tools","finish"].includes(raw.action)) return "action";
+  if (finishOnly && raw.action!=="finish") return "finish-only";
+  if (raw.action==="tool" || raw.action==="tools") {
+    const calls=raw.action==="tool" ? [{tool:raw.tool,args:raw.args}] : raw.calls;
+    if (!Array.isArray(calls) || !calls.length || calls.length>6) return "calls";
+    if (calls.some(call=>!askWorkflowToolNames.includes(call?.tool))) return "tool-name";
+    if (calls.some(call=>!validateCall(call,today))) return "tool-arguments";
+    return "tool-shape";
+  }
+  return "answer-shape";
+}
 export function validateWorkflowDecision(raw,today,evidence=[],finishOnly=false) {
   if(!keys(raw,["action","tool","args","calls","message","citations","presentation","detail","clarification"]) || !date(today)) return null;
   if(raw.action==="tool" && !have(raw.clarification) && !finishOnly && !have(raw.message) && !have(raw.detail) && !raw.calls?.length && !raw.citations?.length && !raw.presentation?.length) {
