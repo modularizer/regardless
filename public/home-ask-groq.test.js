@@ -56,7 +56,7 @@ test("keeps session workflow credentials in the tab and checks typed decisions",
     const body=JSON.parse(req.body);
     assert.ok(!req.body.includes(key));
     assert.deepEqual(body.response_format,{type:"json_object"});
-    assert.match(body.messages[0].content,/Return exactly one JSON object matching this schema: /);
+    assert.match(body.messages[0].content,/Return exactly one JSON object, never a markdown block/);
     if(JSON.parse(JSON.parse(body.messages[1].content).question).question==="Invalid fixture")
       return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:JSON.stringify({
         action:"tool",tool:"weather-summary",args:{path:"https://unsanctioned.invalid/"},

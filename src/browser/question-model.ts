@@ -127,7 +127,9 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
           response_format: selected.url === groqURL
             ? groqPlannerFormat(input.name, input.schema, /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model))
             : { type: "json_schema", json_schema: { name: input.name, strict: true, schema: input.schema } },
-          messages: [{ role: "system", content: input.instructions + "\nReturn only a JSON object matching this schema: " + JSON.stringify(input.schema) + "\n" + examples },
+          messages: [{ role: "system", content: selected.url === groqURL && input.name === "weather_workflow_decision"
+            ? input.instructions
+            : input.instructions + "\nReturn only a JSON object matching this schema: " + JSON.stringify(input.schema) + "\n" + examples },
             { role: "user", content: JSON.stringify(input.input) }],
         }),
       });

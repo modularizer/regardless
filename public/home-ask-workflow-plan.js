@@ -33,6 +33,16 @@ inspect-ui: inspect the visible weather card. Use target grid/cell for forecast 
 annotate-ui: apply a visual change to a target you actually inspected, with effect circle, highlight, pulse, snow, rain, or wind. For target date include its exact date; for cell include date and measured/forecast row lead (0=observations, -1=latest when present, positive=days ahead). For grid/result/readings leave date and lead null. This changes the current rendered card, never raw CSS/JS, site data, or settings. Do not say you circled something until the tool reports success. Leave weather cards out of the final presentation if it would hide the inspected target. 
 For action tool supply tool and args, calls empty, message null, citations empty. For action tools provide calls and leave tool,args,message null, citations empty. Check that the number of results matches the question, their units and time windows agree with the request, and coverage supports any conclusion. If results disagree or are insufficient, follow up with another allowed tool before answering. For finish, answer directly in message, one or two short sentences (at most 360 characters). Put details, caveats and comparisons in detail, using safe Markdown (headings, lists, bold, compact tables) without links, images, or raw HTML. Cite actual evidence IDs (e.g. s1) in citations; leave tool,args null and calls empty. Keep detail null for tool calls. For a main-card presentation, choose up to six weather evidence IDs in presentation; the app renders their actual values and dates in its themed cards. Never put web evidence or fabricated values in presentation. Use [] for no cards or during tool calls. Only in exceptional cases, include one clarification {reason,question,choices} after your best grounded answer. Reasons: place, time, incompatible-scope, or estimate only if an observed search returned missing. Choices: 2–4 concrete options, ["Yes","No"], or [] for free text. No clarification for ordinary vague superlatives. Otherwise set clarification null, including on tool calls. Say what you could not verify separately; do not substitute conjecture. Unused fields within each args object are null. If finishOnly is true, do not request another call; return a clearly labeled partial answer when needed.`;
 
+// These are valid top-level decisions, not tool API wrappers. Keep them small:
+// the app accepts omitted unused fields, and verifies the decisions separately.
+const decisionExamples = [
+  'Return exactly one JSON object, never a markdown block, a "decision" wrapper, or a JSON schema. Keep tool args limited to fields that tool accepts.',
+  'Example single check: {"action":"tool","tool":"weather-day","args":{"date":"2023-02-01","source":"observed"}}',
+  'Example two checks: {"action":"tools","calls":[{"tool":"weather-day","args":{"date":"2023-02-01","source":"observed"}},{"tool":"weather-day","args":{"date":"2023-02-02","source":"observed"}}]}',
+  'Example finish after evidence: {"action":"finish","message":"The second day was warmer.","citations":["s1","s2"]}',
+  'Examples are shape guides only. Use the requested dates, data, and latest evidence. When using the open forecast location, omit place altogether.',
+].join("\n");
+
 export function homeAskWorkflowInput(input) {
   if (!keys(input,["question","today","selected","model","evidence","allowCloud","finishOnly","recent","feedback","temperatureUnit"]) || input.allowCloud!==true ||
     typeof input.question!=="string" || input.question.length>1200 || !date(input.today) || !date(input.selected) ||
@@ -54,7 +64,7 @@ export function homeAskWorkflowInput(input) {
   const recent=Array.isArray(input.recent) ? input.recent.slice(-3).filter(turn=>typeof turn==="string" && turn.length<=600).map(cleanAskLanguage) : [];
   const payload={question,temperatureUnit:input.temperatureUnit ?? "f",...(input.feedback ? {feedback:input.feedback} : {}),...(recent.length ? {recent} : {}),today:input.today,selected:input.selected,evidence,finishOnly:input.finishOnly===true};
   if(JSON.stringify(payload).length>14_000) return null;
-  return {name:"weather_workflow_decision",schema:workflowDecisionSchema,instructions,
+  return {name:"weather_workflow_decision",schema:workflowDecisionSchema,instructions:decisionExamples+"\n"+instructions,
     input:{question:JSON.stringify(payload),today:input.today}};
 }
 const have = (value) => value !== undefined && value !== null;

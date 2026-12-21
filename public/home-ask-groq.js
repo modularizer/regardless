@@ -44,15 +44,12 @@ function requestOptions(key, signal, timeout) {
 export async function requestGroqJSON(input, key, signal, transport = fetch) {
   const options = requestOptions(key, signal, 12_000);
   const responseFormat = groqPlannerFormat(input.name, input.schema);
-  const instructions = responseFormat.type === "json_object"
-    ? input.instructions + "\nReturn exactly one JSON object matching this schema: " + JSON.stringify(input.schema)
-    : input.instructions;
   const response = await transport(base + "/chat/completions", {
     ...options, method: "POST", headers: { ...options.headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       model, temperature: 0, max_completion_tokens: 1536, stream: false, reasoning_effort: "low",
       response_format: responseFormat,
-      messages: [{ role: "system", content: instructions }, { role: "user", content: JSON.stringify(input.input) }],
+      messages: [{ role: "system", content: input.instructions }, { role: "user", content: JSON.stringify(input.input) }],
     }),
   });
   const result = object(await readJson(response, 32_768));
