@@ -196,14 +196,23 @@ body.weather-home {
   .weather-home .home-forecast-primary > .home-date-tools {
     position: relative;
     inset: auto;
-    min-height: 50px;
+    min-height: 44px;
     align-items: center;
     justify-content: end;
-    flex-wrap: wrap;
-    margin: 0 max(7px, env(safe-area-inset-right)) 3px max(7px, env(safe-area-inset-left));
+    flex-wrap: nowrap;
+    gap: 1px;
+    margin: 0 max(5px, env(safe-area-inset-right)) 2px max(5px, env(safe-area-inset-left));
   }
-  .weather-home:not(.home-knots-open):not(.home-no-place) .home-forecast-primary > .home-date-tools {
-    padding-inline-end: 48px; /* room for the fixed Forecast guide button */
+  .weather-home .home-forecast-primary > .home-date-tools > button {
+    flex: 0 1 44px;
+    min-inline-size: 0;
+    min-block-size: 44px;
+    padding-inline: 0;
+  }
+  .weather-home #forecast-coach-open {
+    position: static;
+    width: auto;
+    min-height: 44px;
   }
   .weather-home .home-wordmark-phone {
     display: inline-flex;
@@ -215,7 +224,7 @@ body.weather-home {
   .weather-home .home-wordmark-phone img { width: 30px; height: 30px; }
 }
 @media (width <= 400px) {
-  .home-date-tools:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]))
+  .home-date-tools:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]))
   .home-wordmark-phone b { display: none; }
 }
 

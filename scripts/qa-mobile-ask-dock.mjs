@@ -75,13 +75,17 @@ async function run() {
         toggle: rect("#home-ask-model"), dock: rect("#home-ask-mobile"),
         labelHidden: !node("#home-ask-model span").getClientRects().length,
         name: node("#home-ask-model").getAttribute("aria-label"),
-        toolsClear: [...node(".home-date-tools").querySelectorAll(":scope > button:not([hidden])")]
-          .every((button) => button.getBoundingClientRect().right <= rect("#forecast-coach-open").left),
+        row: [...node(".home-date-tools").querySelectorAll(":scope > a, :scope > button:not([hidden])")]
+          .filter((control) => control.getBoundingClientRect().width > 0)
+          .map((control) => control.getBoundingClientRect().toJSON()),
+        helpInRow: node("#forecast-coach-open").parentElement === node(".home-date-tools"),
         mainBottom: parseFloat(getComputedStyle(node(".home-main")).paddingBottom),
       };
     })()`);
     assert.equal(box.width, width);
-    assert.ok(box.toolsClear && box.logo.width > 75 && box.toolbar.height <= 52 && box.card.top - box.toolbar.bottom <= 5 && box.mainBottom <= 8, JSON.stringify(box));
+    assert.ok(box.helpInRow && box.logo.width >= 30 && box.toolbar.height <= 46 && box.card.top - box.toolbar.bottom <= 5 && box.mainBottom <= 8, JSON.stringify(box));
+    assert.ok(box.row.every((control, i) => control.top >= box.toolbar.top - 1 && control.bottom <= box.toolbar.bottom + 1 &&
+      (i === 0 || control.left >= box.row[i - 1].right - 1) && control.right <= width), JSON.stringify(box));
     assert.ok(box.toggle.right <= box.field.left && Math.abs(box.toggle.top - box.field.top) <= 10 &&
       box.toggle.width >= 44 && box.toggle.height >= 44 && box.field.width >= 115 &&
       box.dock.height <= 67 && box.labelHidden && box.scrollWidth === width, JSON.stringify(box));
@@ -99,6 +103,19 @@ async function run() {
     await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
     assert.equal(await js("document.querySelector('#home-ask-model-options').hidden && document.activeElement.id==='home-ask-model'"), true);
   }
+  win.setSize(320, 750);
+  await until("innerWidth === 320", "The narrow toolbar test did not resize");
+  assert.equal(await js(`(() => {
+    const toolbar = document.querySelector(".home-date-tools");
+    const ruler = toolbar.getBoundingClientRect();
+    const actions = [...toolbar.querySelectorAll(":scope > button")];
+    for (const button of actions) button.hidden = false;
+    return actions.every((button) => {
+      const box = button.getBoundingClientRect();
+      return box.top >= ruler.top - 1 && box.bottom <= ruler.bottom + 1 && box.right <= innerWidth;
+    });
+  })()`), true, "Forecast, help and secondary controls must stay in a single line at 320px");
+
   await js(`(() => {
     document.querySelector("#home-ask-model").click();
     document.querySelector('#home-ask-model-options [data-choice=""]').click();

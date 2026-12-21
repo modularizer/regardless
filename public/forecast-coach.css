@@ -13,7 +13,7 @@
   color: #d7eafb;
   background: #1b2e42;
 }
-.weather-home.forecast-coaching #forecast-coach-open { z-index: 91; }
+.weather-home.forecast-coaching .home-forecast-primary > .home-date-tools { z-index: 91; }
 #forecast-coach-open svg {
   width: 23px;
   height: 23px;
