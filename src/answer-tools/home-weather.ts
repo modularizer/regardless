@@ -14,7 +14,7 @@ import {
   readForecastSources,
   type Model,
 } from "./home-weather-sources.js";
-import { blendForecastHourly, detectedDenseFog, forecastHourlyReader, fogVisibilityKm, groundSnowGainMm, supportedSnowAccumulationMm, rainAndShowersMm, observedHourly, type ForecastHourly } from "./forecast-periods.js";
+import { blendForecastHourly, blendSnowpack, detectedDenseFog, forecastHourlyReader, fogVisibilityKm, groundSnowGainMm, localDaySnowfallCm, snowpackWindow, rainAndShowersMm, observedHourly, type ForecastHourly } from "./forecast-periods.js";
 import { liveStormTiming, sharedStormTiming } from "./storm-timing.js";
 import { wmoCondition } from "../weather/conditions.js";
 import { dateInZone, items, record, sameDay, shiftDay, validDay } from "../weather/model.js";
@@ -149,14 +149,17 @@ export function parseHomeForecastDays(data: Record<string, unknown>, model: Mode
     .map((day) => {
       const i = dailyIndex.get(day.date)!;
       const hours = hourlyGraph(Array.from({ length: 24 }, (_, h) => day.date + "T" + String(h).padStart(2, "0") + ":00"));
-      const snowfallCm = number(items(daily.snowfall_sum)[i]);
+      const next = shiftDay(day.date, 1);
+      const snowpack = snowpackWindow(depths.get(day.date), depths.get(next));
+      const snowfallCm = localDaySnowfallCm(day.date, items(hourly.time), items(hourly.snowfall),
+        typeof data.timezone === "string" ? data.timezone : undefined) ??
+        number(items(daily.snowfall_sum)[i]);
       return {
         ...day,
         rainMm: rainAndShowersMm(items(daily.rain_sum)[i], items(daily.showers_sum)[i]),
         snowfallCm,
-        snowAccumulationMm: supportedSnowAccumulationMm(
-          groundSnowGainMm(depths.get(day.date), depths.get(shiftDay(day.date, 1))), snowfallCm,
-        ),
+        snowAccumulationMm: snowpack ? Math.max(0, snowpack.changeMm) : null,
+        snowpack,
         stormTiming: liveStormTiming(hourly, day.date),
         hourly: hours,
         denseFog: detectedDenseFog(hours),
@@ -216,6 +219,7 @@ export async function homeForecast(input: unknown, now = new Date()) {
     days: blendDates(data.map((model) => model.days)).map(({ readings, ...day }) => {
       const hourly = blendForecastHourly(readings.map((point) => point.hourly));
       const snowfallCm = average(readings.map((point) => point.snowfallCm));
+      const snowpack = blendSnowpack(readings.map((point) => point.snowpack));
       return {
         ...day,
         condition: agreement(readings.map((point) => point.condition)),
@@ -223,9 +227,8 @@ export async function homeForecast(input: unknown, now = new Date()) {
         windKmh: average(readings.map((point) => point.windKmh)),
         gustKmh: average(readings.map((point) => point.gustKmh)),
         snowfallCm,
-        snowAccumulationMm: supportedSnowAccumulationMm(
-          average(readings.map((point) => point.snowAccumulationMm)), snowfallCm,
-        ),
+        snowAccumulationMm: snowpack ? Math.max(0, snowpack.changeMm) : null,
+        snowpack,
         stormTiming: sharedStormTiming(readings.map((point) => point.stormTiming)),
         hourly,
         denseFog: detectedDenseFog(hourly),

@@ -4,7 +4,7 @@ The same forecast and history code runs in both modes. Hosted mode uses PostgreS
 
 On the home forecast, tap an hour for weather details or tap the Today cell to see station readings and future predictions on the same daily graphs. Now uses the forecast location’s clock; missing readings are not filled in with model estimates. On phones, open model selection with the icon to the left of the Ask input.
 
-Falling snow and snow depth come from separate provider fields. Regardless only reports a new-snow-on-ground estimate when the same period’s modeled increase in snowpack depth is supported by its snowfall total. A conflicting depth increase is unavailable as fresh snowfall, not clipped or substituted for the provider’s snowfall. Original archived responses are unchanged.
+Forecast snowfall and snowpack are separate provider fields. For complete 24-hour samples, Regardless totals snowfall by the hour it ends, so it compares the same midnight-to-midnight period as snowpack depth; incomplete or ambiguous daylight-saving hours use the provider’s daily snowfall total. The details show both forecast snowpack endpoints and their signed change, even if the increase exceeds the predicted snowfall. A snowpack change is not another forecast of fresh snow. Original archived responses are unchanged.
 
 Daily weather statistics use the same PostgreSQL plan, statements and derived index schema on the host and in the static browser.
 The host sends those statements to PostgreSQL. The static build loads an embedded PostgreSQL engine (PGlite) in a browser worker on the first daily-index use.

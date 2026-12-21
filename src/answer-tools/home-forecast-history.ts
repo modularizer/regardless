@@ -16,7 +16,7 @@ import { homeStationObservations } from "./home-station-observations.js";
 import { dateInZone, record, shiftDay, validDay } from "../weather/model.js";
 import { readOpenMeteoRange } from "../weather/open-meteo-range.js";
 import { getSource, sourceURL } from "../weather/upstream.js";
-import { blendForecastHourly, coverage, detectedDenseFog, forecastHourlyReader, forecastPeriods, localHourlyStarts, observedHourly, precipitationDays, rainAndShowersMm, type ForecastHourly } from "./forecast-periods.js";
+import { blendForecastHourly, blendSnowpack, coverage, detectedDenseFog, forecastHourlyReader, forecastPeriods, localHourlyStarts, observedHourly, precipitationDays, rainAndShowersMm, type snowpackWindow, type ForecastHourly } from "./forecast-periods.js";
 import { recapDays, type DayRecap } from "./forecast-day-recap.js";
 import { archivedStormTiming, sharedStormTiming, type StormWindow } from "./storm-timing.js";
 import { getProviderCapturesByDate, providerDatabase } from "../weather/provider-archive.js";
@@ -68,6 +68,7 @@ function blendHistory<
     rainMm?: number | null;
     snowfallCm?: number | null;
     snowAccumulationMm?: number | null;
+    snowpack?: ReturnType<typeof snowpackWindow>;
     recap?: DayRecap | null;
     stormTiming?: StormWindow[];
     hourly?: ForecastHourly | undefined;
@@ -89,25 +90,30 @@ function blendPeriods(
     rainMm?: number | null;
     snowfallCm?: number | null;
     snowAccumulationMm?: number | null;
+    snowpack?: ReturnType<typeof snowpackWindow>;
     recap?: Partial<DayRecap> | null;
     stormTiming?: StormWindow[];
     hourly?: ForecastHourly | undefined;
   }[][],
 ) {
-  return blendDates(series).map(({ readings, ...value }) => ({
-    ...value,
-    stormTiming: sharedStormTiming(readings.map((reading) => reading.stormTiming)),
-    hourly: blendForecastHourly(readings.map((reading) => reading.hourly)),
-    rainMm: average(readings.map((reading) => reading.rainMm)),
-    snowfallCm: average(readings.map((reading) => reading.snowfallCm)),
-    snowAccumulationMm: average(readings.map((reading) => reading.snowAccumulationMm)),
-    recap: {
-      condition: agreement(readings.map((reading) => reading.recap?.condition)),
-      meanCloudPercent: average(readings.map((reading) => reading.recap?.meanCloudPercent)),
-      gustKmh: average(readings.map((reading) => reading.recap?.gustKmh)),
-      windKmh: average(readings.map((reading) => reading.recap?.windKmh)),
-    },
-  }));
+  return blendDates(series).map(({ readings, ...value }) => {
+    const snowpack = blendSnowpack(readings.map((reading) => reading.snowpack));
+    return {
+      ...value,
+      stormTiming: sharedStormTiming(readings.map((reading) => reading.stormTiming)),
+      hourly: blendForecastHourly(readings.map((reading) => reading.hourly)),
+      rainMm: average(readings.map((reading) => reading.rainMm)),
+      snowfallCm: average(readings.map((reading) => reading.snowfallCm)),
+      snowAccumulationMm: snowpack ? Math.max(0, snowpack.changeMm) : average(readings.map((reading) => reading.snowAccumulationMm)),
+      snowpack,
+      recap: {
+        condition: agreement(readings.map((reading) => reading.recap?.condition)),
+        meanCloudPercent: average(readings.map((reading) => reading.recap?.meanCloudPercent)),
+        gustKmh: average(readings.map((reading) => reading.recap?.gustKmh)),
+        windKmh: average(readings.map((reading) => reading.recap?.windKmh)),
+      },
+    };
+  });
 }
 
 async function homePeriodHistory(

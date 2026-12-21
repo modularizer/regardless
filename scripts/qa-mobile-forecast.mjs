@@ -31,7 +31,8 @@ const today = "2026-12-20";
 const stack = Array.from({length:9}, (_,i) => {
   const date = new Date(Date.parse(today) + i * 86400000).toISOString().slice(0,10);
   return {date,condition:i===1?"snow":i===2?"rain":"clear",high:3,low:-4,
-    rainMm:i===2?5:0,snowfallCm:i===1?8:0,forecastLead:i,daylight:[{from:.25,to:.75}]};
+    rainMm:i===2?5:0,snowfallCm:i===1?5.84:0,
+    ...(i===1 ? {snowpack:{startMm:50,endMm:138.9,changeMm:88.9},snowAccumulationMm:88.9} : {}),forecastLead:i,daylight:[{from:.25,to:.75}]};
 });
 const hours = new Map(stack.map(day => [day.date, Array.from({length:24},(_,h)=>({
   time:day.date+"T"+String(h).padStart(2,"0")+":00",
@@ -141,6 +142,11 @@ async function run() {
     // Reproduce the shared corner when a tall forecast chart reaches the top of the viewport.
     Object.assign(panel.style, { top: "9px", left: "9px", width: "calc(100vw - 18px)" });
   })()`);
+  const snow = await window.webContents.executeJavaScript('document.querySelector("#weather-cell-preview").innerText');
+  assert.match(snow, /Snowfall\s+2\.3 in/);
+  assert.match(snow, /Snowpack\s+2 → 5\.5 in/);
+  assert.match(snow, /Depth change\s+\+3\.5 in/);
+  assert.match(snow, /These are separate forecasts/);
   const hit = await window.webContents.executeJavaScript(`(() => {
     const button = document.querySelector("#weather-cell-preview .weather-preview-calendar");
     const help = document.querySelector("#forecast-coach-open").getBoundingClientRect();

@@ -78,7 +78,7 @@ export function weatherAmounts(day) {
   const rain = day.rainMm;
   if (finite(rain) && rain > 0) amounts.push({ kind: "rain", label: "Rain", mm: rain, digits: 2 });
   const snowMm = day.snowAccumulationMm;
-  if (finite(snowMm) && (snowMm > 0 || (snow && snowMm === 0))) amounts.push({ kind: "snow", label: "New snow on ground (est.)", mm: snowMm, digits: 1 });
+  if (finite(snowMm) && (snowMm > 0 || (snow && snowMm === 0))) amounts.push({ kind: "snow", label: "Projected snowpack gain", mm: snowMm, digits: 1 });
   const total = day.precipitationMm ?? day.recap?.precipitationMm;
   if (!snow && !amounts.length && finite(total) && total > 0)
     amounts.push({ kind: "precip", label: "Precipitation", mm: total, digits: 2 });
@@ -759,11 +759,19 @@ export function renderWeatherPreview(model) {
   if (finite(day?.high)) display(model.temperatureOnly ? "Temp." : "High", temp(day.high), "weather-high");
   if (finite(day?.low)) display("Low", temp(day.low), "weather-low");
   for (const { kind, label, mm, digits } of weatherAmounts(day)) {
+    if (kind === "snow" && day?.snowpack) continue;
     const amount = amountText(mm, digits) + " in";
-    display(kind === "snow" ? "New snow" : label, amount, "", label + ": " + amount);
+    display(kind === "snow" ? "Snowpack gain" : label, amount, "", label + ": " + amount);
   }
-  if (day?.snowfallCm > 0) display("Snowfall", amountText(day.snowfallCm * 10, 1) + " in");
-  if (hasSnow(day) && !finite(day?.snowAccumulationMm)) display("New snow", "—", "", "New snow on ground: unavailable");
+  if (finite(day?.snowfallCm) && (day.snowfallCm > 0 || hasSnow(day) || day.snowpack?.changeMm > 0))
+    display("Snowfall", amountText(day.snowfallCm * 10, 1) + " in", "", "Forecast falling snow in this period");
+  if (day?.snowpack && (hasSnow(day) || day.snowpack.startMm > 0 || day.snowpack.endMm > 0)) {
+    const { startMm, endMm, changeMm } = day.snowpack;
+    display("Snowpack", amountText(startMm, 1) + " → " + amountText(endMm, 1) + " in", "",
+      "Forecast ground depth at the start and end of this period");
+    const depthChange = (changeMm < 0 ? "−" : changeMm > 0 ? "+" : "") + amountText(Math.abs(changeMm), 1) + " in";
+    display("Depth change", depthChange);
+  } else if (!finite(day?.snowAccumulationMm) && hasSnow(day)) display("Snowpack", "—", "", "Forecast ground depth unavailable");
   if (finite(wind(day))) display(day?.kind === "current" || day?.expectedHours === 1 ? "Wind" : "Max wind", mph(wind(day)) + " mph");
   if (finite(gust(day))) display("Gusts", mph(gust(day)) + " mph");
   if (finite(day?.precipitationProbability)) display("Precip. chance", Math.round(day.precipitationProbability) + "%");
@@ -776,6 +784,11 @@ export function renderWeatherPreview(model) {
     output.push(node("p", "weather-preview-condition", (day.denseFog ? key === "fog" ? "Dense fog" : label + " · Dense fog" : label) + (day.estimatedSky || (day.kind === "station" && !day.denseFog) ? " · estimated sky" : "")));
   }
   if (data.childElementCount && !model.chartOnly) output.push(data);
+  if (!model.chartOnly && day?.snowpack?.changeMm > 0 && finite(day.snowfallCm) &&
+      day.snowpack.changeMm / 25.4 - day.snowfallCm / 2.54 >= .1) {
+    output.push(node("p", "weather-preview-series-key",
+      "The model predicts more snowpack growth than falling snow. These are separate forecasts, not two totals of fresh snow."));
+  }
   chart = model.showHourly ? hourlyChart(model.hourly, day?.kind === "station" || day?.observed, model.astronomy, model.metric, model.timeline) : null;
   if (model.timeline) output.push(node("p", "weather-preview-series-key",
     model.readingsLoading ? "Loading readings · Forecast after Now"

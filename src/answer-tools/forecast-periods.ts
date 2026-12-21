@@ -1,5 +1,5 @@
 /** Aggregate original hourly forecasts without filling gaps. */
-import { dateInZone, items, shiftDay, type Point } from "../weather/model.js";
+import { items, shiftDay, type Point } from "../weather/model.js";
 import { average } from "./home-weather-sources.js";
 import { recapDays, type DayRecap } from "./forecast-day-recap.js";
 const hour = 3_600_000;
@@ -12,14 +12,53 @@ export function groundSnowGainMm(start: unknown, end: unknown) {
   return before !== null && after !== null && before >= 0 && after >= 0 ? Math.max(0, Math.round((after - before) * 10000) / 10) : null;
 }
 
-/** A forecast snowpack change is not usable as new snow if it exceeds the same period's falling snow. */
-export function supportedSnowAccumulationMm(depthGainMm: unknown, snowfallCm: unknown) {
-  const gain = number(depthGainMm);
-  const fall = number(snowfallCm);
-  if (gain === null || gain < 0 || fall === null || fall < 0) return null;
-  // Compare at the depth conversion's 0.1 mm precision, not at rounded display inches.
-  const limit = Math.round(fall * 100) / 10;
-  return gain <= limit ? gain : null;
+/** Compare snowpack at two instants, independently of how much snow fell between them. */
+export function snowpackWindow(start: unknown, end: unknown) {
+  const before = number(start);
+  const after = number(end);
+  if (before === null || after === null || before < 0 || after < 0) return null;
+  return {
+    startMm: Math.round(before * 10000) / 10,
+    endMm: Math.round(after * 10000) / 10,
+    changeMm: Math.round((after - before) * 10000) / 10,
+  };
+}
+
+export function blendSnowpack(windows: Array<ReturnType<typeof snowpackWindow> | undefined>) {
+  // Both endpoints must come from the same contributing models.
+  const before = average(windows.map((window) => window?.startMm));
+  const after = average(windows.map((window) => window?.endMm));
+  return before === null || after === null ? null : snowpackWindow(before / 1000, after / 1000);
+}
+
+/** Provider snowfall is for the preceding hour. Do not count the preceding day's midnight. */
+export function localDaySnowfallCm(date: string, times: unknown[], snowfall: unknown[], zone?: string) {
+  // Local provider labels without UTC offsets cannot uniquely identify repeated civil hours.
+  // Use the provider's own daily total on non-24-hour days.
+  if (zone) {
+    try {
+      if (localHourlyStarts(date, zone).length !== 24) return null;
+    } catch (error) {
+      if (error instanceof RangeError) return null;
+      throw error;
+    }
+  }
+  const expected = Array.from({ length: 23 }, (_, i) => date + "T" + String(i + 1).padStart(2, "0") + ":00");
+  expected.push(shiftDay(date, 1) + "T00:00");
+  const hours = new Map<string, number | null>();
+  const relevant = new Set(expected);
+  for (const [index, stamp] of times.entries()) {
+    if (typeof stamp !== "string" || !relevant.has(stamp)) continue;
+    const value = number(snowfall[index]);
+    hours.set(stamp, hours.has(stamp) || value === null || value < 0 ? null : value);
+  }
+  let total = 0;
+  for (const stamp of expected) {
+    const value = hours.get(stamp);
+    if (value == null) return null;
+    total += value;
+  }
+  return Math.round(total * 1000) / 1000;
 }
 
 export function rainAndShowersMm(rain: unknown, showers: unknown) {
@@ -80,8 +119,9 @@ export function blendForecastHourly(series: (ForecastHourly | undefined)[]): For
 
 export function localHourlyStarts(date: string, zone: string) {
   const first = Date.parse(shiftDay(date, -1) + "T00:00:00Z");
+  const localDate = new Intl.DateTimeFormat("sv-SE", { timeZone: zone, year: "numeric", month: "2-digit", day: "2-digit" });
   return Array.from({ length: 72 }, (_, index) => new Date(first + index * hour))
-    .filter((time) => dateInZone(time, zone) === date)
+    .filter((time) => localDate.format(time) === date)
     .map((time) => time.toISOString());
 }
 
@@ -128,6 +168,7 @@ export type TemperatureDay = {
   rainMm?: number | null;
   snowfallCm?: number | null;
   snowAccumulationMm?: number | null;
+  snowpack?: ReturnType<typeof snowpackWindow>;
   recap?: DayRecap | null;
   availableHours: number;
   expectedHours: number;
@@ -197,24 +238,23 @@ export function forecastPeriods(
     const stratiform = extras && precipitationDays(extras.rain, buckets);
     const showers = extras && precipitationDays(extras.showers, buckets);
     const snowfall = extras && precipitationDays(extras.snowfall, buckets);
-    windows[size] = coverage(points, summaries, buckets, size > 1).map((period) => ({
-      ...period,
-      precipitationMm: water.get(period.date) ?? null,
-      ...(extras
-        ? {
-            rainMm: rainAndShowersMm(stratiform?.get(period.date), showers?.get(period.date)),
-            snowfallCm: snowfall?.get(period.date) ?? null,
-            snowAccumulationMm: supportedSnowAccumulationMm(
-              groundSnowGainMm(
-                depths.get(period.date),
-                depths.get(new Date(Date.parse(period.date) + period.expectedHours * hour).toISOString()),
-              ),
-              snowfall?.get(period.date),
-            ),
-          }
-        : {}),
-      recap: recap.get(period.date) ?? null,
-    }));
+    windows[size] = coverage(points, summaries, buckets, size > 1).map((period) => {
+      const snowpack = extras ? snowpackWindow(
+        depths.get(period.date),
+        depths.get(new Date(Date.parse(period.date) + period.expectedHours * hour).toISOString()),
+      ) : null;
+      return {
+        ...period,
+        precipitationMm: water.get(period.date) ?? null,
+        ...(extras ? {
+          rainMm: rainAndShowersMm(stratiform?.get(period.date), showers?.get(period.date)),
+          snowfallCm: snowfall?.get(period.date) ?? null,
+          snowAccumulationMm: snowpack ? Math.max(0, snowpack.changeMm) : null,
+          snowpack,
+        } : {}),
+        recap: recap.get(period.date) ?? null,
+      };
+    });
   }
   return { starts: times, windows };
 }

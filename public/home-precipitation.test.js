@@ -15,7 +15,7 @@ it("preserves falling snow without pretending it accumulates", () => {
   const day = { condition: "snow", snowfallCm: 2.54 };
   expect(forecastPrecipitation(day).snow).toBe(true);
   expect(weatherAmountDetails(day)).toEqual([]);
-  expect(weatherAmountDetails({ ...day, snowAccumulationMm: 0 })).toEqual(["New snow on ground (est.): 0 in"]);
+  expect(weatherAmountDetails({ ...day, snowAccumulationMm: 0 })).toEqual(["Projected snowpack gain: 0 in"]);
 });
 
 it("shows separate rain and snow indications when both are forecast", () => {
