@@ -1,5 +1,6 @@
 import { record } from "./model.js";
-import { providerDatabase } from "./provider-archive.js";
+import { dailyWeatherDatabase } from "./daily-weather-database.js";
+import { dailySqlUnavailable } from "./daily-weather-sql-port.js";
 
 export type DailyPlace = { latitude: number; longitude: number; timezone: string };
 type Dated = { date: string };
@@ -7,12 +8,12 @@ const key = (place: DailyPlace) => [place.latitude, place.longitude, place.timez
 export const snowSearchSeries = "station:precip:snow:storm:v1";
 
 function missingIndex(error: unknown) {
-  return error && typeof error === "object" && "code" in error && error.code === "42P01";
+  return error && typeof error === "object" && "code" in error && (error.code === "42P01" || error.code === dailySqlUnavailable);
 }
 
 export async function readWeatherDays<T extends Dated>(place: DailyPlace, series: string, first: string, through: string) {
   try {
-    const { rows } = await providerDatabase().pool.query<{ days: T[] }>(`
+    const { rows } = await dailyWeatherDatabase().pool.query<{ days: T[] }>(`
       SELECT COALESCE(jsonb_agg(r.reading ORDER BY r.ordinal) FILTER (WHERE r.ordinal IS NOT NULL), '[]') AS days
       FROM weather_day_blocks b LEFT JOIN weather_day_readings r USING (place_key, series, first_day)
       WHERE b.place_key=$1 AND b.series=$2 AND b.first_day=$3::date AND b.through_day >= $4::date
@@ -29,7 +30,7 @@ export async function saveWeatherDays<T extends Dated>(
   place: DailyPlace, series: string, first: string, through: string, expiresAt: Date | null, days: T[],
 ) {
   try {
-    await providerDatabase().transaction(async client => {
+    await dailyWeatherDatabase().transaction(async client => {
       const updated = await client.query(`
         INSERT INTO weather_day_blocks (place_key,series,first_day,through_day,expires_at) VALUES($1,$2,$3,$4,$5)
         ON CONFLICT (place_key,series,first_day) DO UPDATE SET
@@ -78,7 +79,7 @@ export async function findIndexedDays(
     WHEN 'f' THEN ${value} * 9 / 5 + 32 ELSE ${value}
     END - $6::double precision AS d) amount`;
   try {
-    const { rows } = await providerDatabase().pool.query<{ coveredFrom: string; newerUsable: number; days: unknown[] }>(`
+    const { rows } = await dailyWeatherDatabase().pool.query<{ coveredFrom: string; newerUsable: number; days: unknown[] }>(`
       WITH years AS (
         SELECT first::date AS first, least((first + interval '1 year - 1 day')::date,$3::date) AS last
         FROM generate_series(date_trunc('year',$2::date::timestamp),date_trunc('year',$3::date::timestamp),'1 year') first
@@ -206,7 +207,7 @@ type AggregateGap = { field: AggregateField; from: string; until: string };
 export async function dailyAggregateGaps(place: DailyPlace, plan: AggregatePlan): Promise<AggregateGap[] | null> {
   const needed = plan.estimate ? fieldsNeeded(plan).slice(0,1) : fieldsNeeded(plan);
   try {
-    const { rows } = await providerDatabase().pool.query<AggregateGap>(`
+    const { rows } = await dailyWeatherDatabase().pool.query<AggregateGap>(`
       WITH needed AS (SELECT * FROM unnest($2::text[],$3::text[]) AS fields(field,series)),
       years AS (SELECT first::date AS first, least((first+interval '1 year - 1 day')::date,$5::date) AS last
         FROM generate_series(date_trunc('year',$4::date::timestamp),date_trunc('year',$5::date::timestamp),'1 year') first)
@@ -364,7 +365,7 @@ export async function runDailyAggregate(place: DailyPlace, plan: AggregatePlan) 
     : `${result} AS value,count(*)::integer AS comparable,${extremeDate} AS date,${extremeSource} AS source`+
       (plan.monthOfYear ? `,(SELECT jsonb_agg(to_jsonb(monthly) ORDER BY month) FROM monthly) AS "monthRows",
         min(date)::text AS first,max(date)::text AS last` : "");
-  const { rows } = await providerDatabase().pool.query<{ value:number|null; comparable:number; date:string|null; source:string|null; annual?:AnnualContext; monthRows?:{month:number;value:number;comparable:number}[];first?:string;last?:string; winterRows?:WinterRow[]; spell?:WeatherSpell; alternative?:WeatherSpell; peakDay?:{date:string;value:number} }>(`
+  const { rows } = await dailyWeatherDatabase().pool.query<{ value:number|null; comparable:number; date:string|null; source:string|null; annual?:AnnualContext; monthRows?:{month:number;value:number;comparable:number}[];first?:string;last?:string; winterRows?:WinterRow[]; spell?:WeatherSpell; alternative?:WeatherSpell; peakDay?:{date:string;value:number} }>(`
     WITH candidates AS (
       SELECT r.date,v.metric,v.value,r.reading->>'source' AS reading_source, row_number() OVER (PARTITION BY r.date,v.metric
         ORDER BY (r.reading->>'distanceKm')::double precision NULLS LAST,

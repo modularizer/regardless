@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { tsImport } from "tsx/esm/api";
 
 import { browserServiceWorker } from "./browser-service-worker.mjs";
+import { emitBrowserWeatherSql } from "./browser-weather-sql.mjs";
 import { browserHomeShell } from "./browser-home-shell.mjs";
 import { emitBrowserReportArt } from "./browser-report-art.mjs";
 import { emitSelfHostDownloads } from "./build-self-host.mjs";
@@ -57,7 +58,8 @@ const ocr = Object.fromEntries([
   ["eng.traineddata.gz", "@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz"],
   ["data.README.md", "@tesseract.js-data/eng/README.md"],
 ]);
-const lazyAssets = [];
+const lazyAssets = await emitBrowserWeatherSql(root, output);
+assetList.push(...lazyAssets);
 await mkdir(join(output, "local-ocr"), { recursive: true });
 for (const [name, modulePath] of Object.entries(ocr)) {
   const file = "local-ocr/" + name;
@@ -109,8 +111,8 @@ await build({
         builder.onResolve({ filter: /\/history-plan-platform\.js$/ }, () => ({
           path: resolve(root, "src/browser/history-plan-platform.ts"),
         }));
-        builder.onResolve({ filter: /\/daily-weather-index\.js$/ }, () => ({
-          path: resolve(root, "src/browser/daily-weather-index.ts"),
+        builder.onResolve({ filter: /\/daily-weather-database\.js$/ }, () => ({
+          path: resolve(root, "src/browser/daily-weather-database.ts"),
         }));
         builder.onResolve({ filter: /\/provider-archive\.js$/ }, () => ({
           path: resolve(root, "src/browser/provider-weather-runtime.ts"),

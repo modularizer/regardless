@@ -1,5 +1,6 @@
 /** The client executes shared weather handlers for same-origin app requests. */
 import { syncServerConnection } from "./server-connection.js";
+import { configureBrowserWeatherSql } from "./daily-weather-database.js";
 import { rasterSyncRoute } from "../sync/raster.js";
 import { homeLayoutSyncRoute } from "../sync/home-layout.js";
 import { webcamSyncRoute } from "../sync/webcam.js";
@@ -37,6 +38,7 @@ const nativeFetch = globalThis.fetch.bind(globalThis);
 const entry = document.currentScript;
 if (!(entry instanceof HTMLScriptElement)) throw new Error("Initialize the local weather runtime from its script.");
 const base = new URL("./", entry.src);
+configureBrowserWeatherSql(new URL("local-weather-sql/worker.js", base));
 const assets = new Set(__BROWSER_BUILD_ASSETS__);
 const defaults: Record<string, unknown> = {
   homeCollectionPlaces: { places: [] },

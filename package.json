@@ -49,6 +49,7 @@
     "host:setup": "node scripts/host-setup.mjs"
   },
   "dependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@modularizer/plat": "^0.17.2",
     "jsqr": "1.4.0",
     "lucide-static": "1.93.0",

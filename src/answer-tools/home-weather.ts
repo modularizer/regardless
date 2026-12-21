@@ -430,11 +430,12 @@ export async function homePastWeather(input: unknown, now = new Date()) {
   const request = record(input);
   const indexedEstimate = request.historyIndex === "1" && request.observationSource === "era5" && !request.todayObserved;
   if (request.dailyAggregate !== undefined) {
-    if (browserOfflineArchive) return { days: [], aggregateUnavailable:"Daily statistics require the PostgreSQL host." };
     const aggregate = parseDailyAggregate(request.dailyAggregate, yesterday);
     if (!aggregate) throw new WeeklyForecastEvolutionError("Choose a supported daily statistic and completed date range.");
     const gaps = await dailyAggregateGaps(place, aggregate);
-    if (!gaps) return { days: [], aggregateUnavailable:"The daily weather index isn’t installed on this host." };
+    if (!gaps) return { days: [], aggregateUnavailable: browserOfflineArchive
+      ? "Browser SQL could not open. On your first browser search, go online to load the SQL engine."
+      : "The daily weather index isn’t installed on this host." };
     let failed = aggregate.estimate && aggregate.rollingDays ? await fillEra5AggregateGaps(place,gaps,yesterday,now) : 0;
     // Leave capacity for other requests; very large cold ranges are completed
     // by the background backfill, not unbounded fan-out within a chat reply.

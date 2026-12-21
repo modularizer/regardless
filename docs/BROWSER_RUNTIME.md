@@ -2,6 +2,12 @@
 
 The same forecast and history code runs in both modes. Hosted mode uses PostgreSQL; the optional static build calls supported providers directly from the browser and stores provider responses and capture times in IndexedDB before serving weather. Identical payloads are deduplicated without losing capture history.
 
+Daily weather statistics use the same PostgreSQL plan, statements and derived index schema on the host and in the static browser.
+The host sends those statements to PostgreSQL. The static build loads an embedded PostgreSQL engine (PGlite) in a browser worker on the first daily-index use.
+The normalized SQL tables are rebuilt as needed from the existing IndexedDB provider archive, including downloaded captures; the worker does not replace or erase those receipts.
+Visit and use a daily statistic once online to cache the SQL engine. Query coverage remains explicit: an uncached day is not a zero measurement or proof that the observed maximum covered the entire period.
+This does not replace unrelated backend-only services or make browser-blocked providers available.
+
 ```sh
 npm ci
 npm run build:browser

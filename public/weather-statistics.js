@@ -181,7 +181,7 @@ function localDailyAggregate(question, today) {
     return {view:"search",path:"/stats/sum/"+field+"/in/by-"+(q.includes("calendar year") ? "calendar-" : "")+"year/past"+(estimate ? "/estimates" : "")+"/last-"+years+"-years"};
   }
   const end = "/past" + (estimate ? "/estimates" : "") + "/" + window;
-  const dayExtreme=/^(?:what|which|when) (?:was |is )?(?:the )?(?:(hottest|warmest|coldest) day(?: was)?|day (?:was|had) (?:the )?(hottest|warmest|coldest|highest high|lowest low))$/.exec(q);
+  const dayExtreme=/^(?:(?:what|which|when) (?:was |is )?)?(?:the )?(?:(hottest|warmest|coldest) day(?: was)?|day (?:was|had) (?:the )?(hottest|warmest|coldest|highest high|lowest low))$/.exec(q);
   if (dayExtreme) return {view:"search",path:"/stats/"+(/coldest|lowest/.test(dayExtreme[1] ?? dayExtreme[2]) ? "min/low" : "max/high")+"/f"+end};
   const snowiest = /^(?:what|which) day (?:(?:got|had|recorded|saw) (?:the )?most (?:snowfall|snow)|was (?:the )?snowiest)$/;
   if (snowiest.test(q)) return { view:"search",path:"/stats/max/snow/in" + end };
