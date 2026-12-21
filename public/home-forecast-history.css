@@ -1982,3 +1982,48 @@
 }
 .home-year-pick-grid button { padding-inline:.12rem;font-size:.78rem;font-variant-numeric:tabular-nums; }
 .home-year-picker-foot { margin-block-start:.5rem;font-size:.75rem;color:#bcd3e5; }
+
+
+/* Keep the sun/moon row and the forecast controls in separate lanes. The
+   latter scrolls with the card rather than floating over text or cells. */
+@media (max-width: 560px) {
+  .weather-home .home-forecast-primary > .home-date-tools {
+    position: relative;
+    inset: auto;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin: 0 max(6px, env(safe-area-inset-right)) 2px max(6px, env(safe-area-inset-left));
+  }
+  .weather-home .home-sun-moon {
+    margin-inline-end: 0;
+  }
+  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) #home-place-name {
+    grid-column: 2 / -1;
+    max-inline-size: 100%;
+  }
+}
+
+.home-outlook-cues {
+  display: none;
+  position: absolute;
+  inset: 0 0 auto;
+  grid-template-columns: repeat(var(--dates), minmax(0, 1fr));
+  pointer-events: none;
+}
+@media (max-width: 699px) {
+  .home-outlook-cues { display: grid; }
+  .home-outlook-cue {
+    min-width: 0;
+    height: min(23px, calc(var(--chart-height) / var(--history-rows)));
+    justify-self: center;
+    display: grid;
+    place-items: center;
+    width: min(92%, 30px);
+    border-radius: 8px;
+    background: #172b41a1;
+  }
+  .home-outlook-cue svg { display: block; width: 100%; max-height: 100%; }
+}

@@ -160,10 +160,10 @@ it("draws desktop scenery at display density without oversizing the backing surf
   expect(outlookRenderSize(2400, 1200, 3)).toEqual({ width: 2048, height: 1024 });
 });
 
-it("lowers the wide-screen horizon without warping the landscape or leaving it short", () => {
+it("preserves more sky on narrow screens without warping the landscape", () => {
   const compact = outlookTerrainProjection(112, 560, 39, 1.65, 960, 640, 0.17, 312);
   const wide = outlookTerrainProjection(112, 560, 39, 1.65, 960, 640, 0.17, 312, true);
-  expect(wide.top + wide.height * 0.17).toBeGreaterThan(compact.top + compact.height * 0.17);
+  expect(compact.top + compact.height * 0.17).toBeGreaterThan(wide.top + wide.height * 0.17);
   expect(wide.width * 1.65 / wide.height).toBeCloseTo(1.5);
   expect(wide.top + wide.height).toBeGreaterThanOrEqual(312);
 });

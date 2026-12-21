@@ -523,7 +523,7 @@ function imageProfile(image, snowPlate = false) {
 /** One image transform for the entire landscape. The aspect correction cancels the chart's CSS scaling. */
 export function outlookTerrainProjection(left, right, rowHeight, pixelAspect, assetWidth, assetHeight, ridgeFraction = 0.17, bottom = rowHeight * 8, spacious = false) {
   const ratio = (assetHeight / assetWidth) * pixelAspect;
-  const horizon = Math.min(rowHeight * (spacious ? 2.65 : 2.02), bottom * 0.58);
+  const horizon = Math.min(rowHeight * (spacious ? 2.65 : 3), bottom * (spacious ? 0.58 : 0.68));
   // Scale uniformly until foreground covers the deepest row, then crop horizontally.
   const width = Math.max(right - left, (bottom + 2 - horizon) / ((1 - ridgeFraction) * ratio));
   const height = width * ratio;
@@ -552,16 +552,18 @@ function outlookTerrain(ground, depths, cw, rh, aspect, spacious) {
 function drawOutlookGround(ground, ctx, terrain, profiles) {
   if (!terrain) return;
   const { asset, projection: { left, top, width, height } } = terrain;
+  ctx.save();
+  ctx.globalAlpha = 0.56;
   ctx.drawImage(ground, left, top, width, height);
   // Tint the same continuous terrain by snow depth, without adding a separate snow shape.
   for (let x = Math.max(0, Math.ceil(left)); x < left + width; x++) {
     const amount = 0.89 * clip01(Math.sqrt(Math.max(0, profiles[x].snowDepth ?? 0) / 25));
     if (!amount) continue;
     const sx = ((x - left) * asset.width) / width;
-    ctx.globalAlpha = amount;
+    ctx.globalAlpha = amount * 0.56;
     ctx.drawImage(asset.plate, sx, 0, asset.width / width, asset.height, x, top, 1, height);
   }
-  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 
 function outlookSceneMask(w, h, depths, cw, rh, spacious = false) {
@@ -914,7 +916,7 @@ export function latestWeatherScene(stack, rows, hourlyByDate, impossible, biome 
     }
     ctx.save();
     ctx.lineCap = "round";
-    if (spacious) ctx.globalAlpha = foreground ? 0.32 : 0.60;
+    ctx.globalAlpha = spacious ? (foreground ? 0.32 : 0.60) : 1;
     for (const { kind, start, end } of bands) {
       const snowy = kind === "snow";
       const ink = (snowy ? homePrecipInk.snow : homePrecipInk.rain).rgb;

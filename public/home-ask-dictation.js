@@ -56,6 +56,8 @@ function startMeter(win,audio,stream,onLevels,stillOpen) {
 export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}) {
   const Speech=win.SpeechRecognition ?? win.webkitSpeechRecognition;
   mic.hidden=!Speech;
+  // Mobile speech engines own the mic; do not start a competing capture.
+  const mobile=nav.userAgentData?.mobile===true || /Android|iPhone|iPad|iPod/i.test(nav.userAgent ?? "") || (nav.platform==="MacIntel" && nav.maxTouchPoints>1);
   const bars=[...mic.querySelectorAll("[data-ask-wave] i")];
   let run=null, synthetic=false, dictatedDraft=false, offerInstall=false, localState;
   const lang=nav.language || "en-US";
@@ -110,11 +112,19 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
     delete mic.dataset.wave;
     for(const bar of bars)bar.style.removeProperty("--ask-level");
   }
-  function stop(current,{discardLate=false,message="Dictation stopped."}={}) {
+  function finishMessage(current) {
+    if(current.hasText)return "Dictation stopped. Review your draft before sending.";
+    return current.heardAudio
+      ? "The mic heard sound, but no words came back. Try the microphone on your keyboard instead."
+      : "No words were captured. Check microphone access or try the microphone on your keyboard.";
+  }
+  function stop(current,{discardLate=false,message}={}) {
     if(!current || run!==current)return;
     clearTimeout(current.restart);
     clearTimeout(current.finishTimer);
     clearTimeout(current.captureCheck);
+    clearTimeout(current.startup);
+    clearTimeout(current.noText);
     current.stopping=true;
     function finish() {
       if(run!==current)return;
@@ -122,7 +132,7 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
       clearTimeout(current.finishTimer);
       run=null;
       ui("idle");
-      report(message);
+      report(message??finishMessage(current));
     }
     if(discardLate) {
       finish();
@@ -147,15 +157,18 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
       current.speech=speech;
       speech.lang=lang;
       if(current.local)speech.processLocally=true;
-      speech.continuous=true;
+      // Join the mobile engine’s single-utterance passes in our editable draft.
+      speech.continuous=!mobile;
       speech.interimResults=true;
       speech.maxAlternatives=1;
       const live=()=>run===current && current.speech===speech;
       speech.onstart=()=>{
         if(!live() || current.stopping)return;
+        clearTimeout(current.startup);
         ui("listening");
         report(current.local ? "Listening on this device… Tap the mic to stop." : "Listening… Tap the mic to stop.");
       };
+      speech.onsoundstart=()=>{if(live())current.heardAudio=true;};
       speech.onresult=event=>{
         if(!live())return;
         const confirmed=[], pending=[];
@@ -169,6 +182,8 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
         if(finalText || interimText){
           hadSpeech=true;
           current.hasText=true;
+          clearTimeout(current.startup);
+          clearTimeout(current.noText);
           current.emptyPasses=0;
           current.networkRetries=0;
           report("Listening… Tap the mic to stop.");
@@ -195,6 +210,7 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
       };
       speech.onend=()=>{
         if(!live())return;
+        clearTimeout(current.startup);
         current.speech=null;
         if(current.stopping){current.finish?.();return;}
         current.kept=joinWords(current.kept,finalText,interimText);
@@ -225,6 +241,10 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
           ? "The mic hears sound. Waiting for a transcript…" : "Listening… The mic hasn’t detected sound yet.");
         current.restart=setTimeout(()=>startPass(current),hadSpeech ? 100 : Math.min(1600,240+current.emptyPasses*160));
       };
+      current.startup=setTimeout(()=>{
+        if(live() && !current.stopping)stop(current,{discardLate:true,
+          message:"The browser did not start listening. Check microphone access or use the keyboard mic."});
+      },12000);
       if(current.track){
         try { speech.start(current.track); }
         catch {
@@ -259,7 +279,10 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
       run=current;
       ui("starting");
       report("Starting microphone…");
-      if(!nav.mediaDevices?.getUserMedia){startPass(current);return;}
+      current.noText=setTimeout(()=>{
+        if(run===current && !current.stopping && !current.hasText)stop(current,{discardLate:true});
+      },30000);
+      if(mobile || !nav.mediaDevices?.getUserMedia){startPass(current);return;}
       const Audio=win.AudioContext ?? win.webkitAudioContext;
       if(Audio)try {
         current.audio=new Audio();

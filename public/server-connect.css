@@ -130,23 +130,20 @@
   border-color: transparent;
 }
 .server-fab {
-  position: fixed;
-  right: max(0.75rem, env(safe-area-inset-right));
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-  z-index: 9999;
-  width: 2.75rem;
-  height: 2.75rem;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
+  padding: 0.5rem 0.7rem;
+  border-radius: 8px;
   border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
   background: var(--theme-paper, var(--home-surface, #f9fcf7));
-  color: var(--theme-dark, #b8e8ff);
-  box-shadow: 0 6px 20px rgba(4, 12, 22, 0.4);
-  font:
-    18px system-ui,
-    sans-serif;
+  color: var(--theme-dark, #193e37);
+  font: inherit;
   cursor: pointer;
+}
+.server-connect-inline {
+  width: fit-content;
+  margin: 0.75rem auto;
+}
+.server-connect-row {
+  margin-block-start: 0.45rem;
 }
 .server-fab[hidden] {
   display: none;

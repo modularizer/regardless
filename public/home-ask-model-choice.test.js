@@ -69,6 +69,19 @@ describe("Ask model choice", () => {
     expect(askModelAllowed("host-codex-cli:gpt-6.2-luna", true)).toBe(true);
   });
 
+  it("allows ready device AI and automatically selects configured Groq on the static browser build", () => {
+    for (const id of ["browser-device", "browser-groq"]) {
+      expect(askModelAllowed(id, false, true)).toBe(true);
+      expect(askModelAllowed(id, true, false)).toBe(false);
+    }
+    expect(askModelAllowed("browser-remote:custom", false, true)).toBe(false);
+    const available = new Map([["browser-groq", cloud]]);
+    expect(resolveAskModel(available, null, undefined, true)).toMatchObject({ id: "browser-groq", automatic: true });
+    expect(resolveAskModel(available, "", undefined, true)).toEqual({ state: "off", id: "" });
+    available.set("browser-device", { local: true });
+    expect(resolveAskModel(available, null, undefined, true)).toMatchObject({ id: "browser-device", local: true });
+  });
+
   it("requires selection for pay-as-you-go and custom endpoints", () => {
     for (const id of ["host-openai", "browser-remote:user"]) {
       const only = new Map([[id, cloud]]);

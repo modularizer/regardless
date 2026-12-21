@@ -152,6 +152,7 @@ function modelIdentity(id, label) {
   if (id === "host-groq" || id === "session-groq") {
     return { program: "Groq API", provider: "OpenAI", name: "gpt-oss-20b", detail: id === "session-groq" ? "This tab" : "Host" };
   }
+  if (id === "browser-groq") return { program: "Groq API", provider: "Groq", name: label, detail: "This tab" };
   if (id === "host-openai") return { program: "OpenAI API", provider: "OpenAI", name: label };
   if (id.startsWith("host-codex-cli:")) return { program: "Codex CLI", provider: "OpenAI", name: label };
   if (id === "host-claude-code" || id.startsWith("host-claude-code:"))
@@ -172,8 +173,9 @@ function modelIdentity(id, label) {
   return { program: "Regardless", provider: "Unspecified", name: label };
 }
 /** Standard users get only Ollama and Groq. Claude, Codex and OpenAI need a superuser. */
-export function askModelAllowed(id, superuser = false) {
+export function askModelAllowed(id, superuser = false, browser = false) {
   if (typeof id !== "string") return false;
+  if (id === "browser-device" || id === "browser-groq") return browser === true;
   if (id.startsWith("host-ollama") || id === "host-groq" || id === "session-groq") return true;
   if (superuser !== true) return false;
   return id === "host-openai" || id.startsWith("host-claude-code") || id.startsWith("host-codex-cli") || id.startsWith("browser-remote:");
@@ -194,7 +196,7 @@ export function resolveAskModel(available, preferred, recommended, discovered) {
   // Do not automatically choose a paid OpenAI API or a custom endpoint.
   const automatic =
     local ??
-    ["session-groq", "host-groq"].find((id) => available.has(id)) ??
+    ["session-groq", "browser-groq", "host-groq"].find((id) => available.has(id)) ??
     ready.find((id) => /^host-claude-code:claude-haiku-/.test(id)) ??
     ready.find((id) => /^host-claude-code:claude-sonnet-/.test(id)) ??
     ready.find((id) => /^host-codex-cli:.*(?:luna|mini)/.test(id)) ??
@@ -344,6 +346,7 @@ export function mountHomeAsk({
     if (event.relatedTarget && !model.parentElement.contains(event.relatedTarget)) closeModelOptions();
   });
   const modelKey = "regardless.home-ask.selected-model:" + profile;
+  const browserOnly = document.documentElement.dataset.runtime === "browser";
   const groq = createAskGroqConnection();
   const connect = document.querySelector("#home-ask-connect");
   const groqForm = connect.querySelector("[data-ask-groq-connect]");
@@ -378,7 +381,7 @@ export function mountHomeAsk({
       /* Selection works in memory. */
     }
     // A browser-connected model/key can disappear when its tab closes.
-    if (id === "session-groq" || id.startsWith("browser-remote:")) return;
+    if (id === "session-groq" || id === "browser-groq" || id.startsWith("browser-remote:")) return;
     try {
       localStorage.setItem(modelKey, id);
     } catch {
@@ -397,7 +400,7 @@ export function mountHomeAsk({
         /^setup-/.test(option.id) ||
         !option.label.trim() ||
         available.has(option.id) ||
-        !askModelAllowed(option.id, superuser)
+        !askModelAllowed(option.id, superuser, browserOnly)
       )
         continue;
       const label = option.label.trim().slice(0, 140);
@@ -419,7 +422,7 @@ export function mountHomeAsk({
           off: "AI off",
           checking: "Finding models…",
           unavailable: "Model unavailable",
-          unselected: "Choose model",
+          unselected: available.size ? "Choose model" : "Connect AI",
         }[modelState];
     const options = [...available.values()];
     programProviders.clear();
@@ -484,8 +487,14 @@ export function mountHomeAsk({
         info.append(node("span", "", runner.label.slice(0, 80)), node("small", "", runner.unsupported ? "Interactive only" : "Not ready"));
         primary.push(info);
       }
-      if (!available.has("host-groq") && !available.has("session-groq")) setup.append(row("Connect Groq…", "setup-groq"));
-      if (!options.some((choice) => choice.program === "Ollama")) setup.append(row("Set up Ollama…", "setup-ollama"));
+      if (!options.length && discovered) {
+        const note = node("p", "home-ask-model-row", browserOnly
+          ? "This browser can’t use the AI tools on your server. Connect Groq with your own key for this tab."
+          : "No models connected to this host. Connect Groq or set up a local model.");
+        setup.append(note);
+      }
+      if (!["host-groq", "session-groq", "browser-groq"].some((id) => available.has(id))) setup.append(row("Connect Groq…", "setup-groq"));
+      if (!browserOnly && !options.some((choice) => choice.program === "Ollama")) setup.append(row("Set up Ollama…", "setup-ollama"));
       if (catalog.superuser === true) setup.append(row("Installed AI tools…", "setup-runners"));
       setup.append(row("Refresh models", "setup-refresh"));
     }
@@ -506,7 +515,9 @@ export function mountHomeAsk({
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       help.append(node("p", "", "Groq’s free tier requires a key. A key entered here stays in this tab."), link);
-      if (document.documentElement.dataset.runtime !== "browser") {
+      if (browserOnly) {
+        help.append(node("p", "", "A key saved on your computer stays on that host and isn’t copied to this browser."));
+      } else {
         const permanent = node("p", "", "To save a key on this host, paste it at startup in ");
         permanent.append(
           node("code", "", "npm run dev"),

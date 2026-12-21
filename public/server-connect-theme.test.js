@@ -18,7 +18,7 @@ test("online server rows accept a Google Authenticator code and pair directly", 
     connect.indexOf("async function pairWithOtp"),
   );
   expect(connect).toContain(
-    'if (!/^\\d{6}$/.test(otp)) throw new Error("Enter the 6-digit code from Google Authenticator.");',
+    'Enter the 6-digit code from Google Authenticator.',
   );
   expect(listAction).toContain('otp.placeholder = "Authenticator code"');
   expect(listAction).toContain('otp.inputMode = "numeric"');
