@@ -13,6 +13,8 @@ const home = (await readFile(new URL("home.html", publicRoot), "utf8"))
 const fixture = `
 import "/server-connect.js";
 import { mountHomeForecastHistory } from "/home-forecast-history.js";
+import { setWeatherPreviewEventHandler } from "/home-weather-preview.js";
+setWeatherPreviewEventHandler(() => { window.testCalendarOpened = true; });
 document.getElementById("home-week").hidden = false;
 const label = document.getElementById("home-sun-moon");
 label.hidden = false;
@@ -111,6 +113,26 @@ async function run() {
     assert.match(metrics.timed,/2026-12-21:snow/);
     assert.match(metrics.timed,/2026-12-22:rain/);
   }
+  await window.webContents.executeJavaScript(`(() => {
+    document.querySelector('[data-history-cell="2026-12-21:1"]').click();
+    const panel = document.querySelector("#weather-cell-preview");
+    // Reproduce the shared corner when a tall forecast chart reaches the top of the viewport.
+    Object.assign(panel.style, { top: "9px", left: "9px", width: "calc(100vw - 18px)" });
+  })()`);
+  const hit = await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector("#weather-cell-preview .weather-preview-calendar");
+    const help = document.querySelector("#forecast-coach-open").getBoundingClientRect();
+    const r = button.getBoundingClientRect();
+    const x = (Math.max(r.left, help.left) + Math.min(r.right, help.right)) / 2;
+    const y = (Math.max(r.top, help.top) + Math.min(r.bottom, help.bottom)) / 2;
+    if (!(x > help.left && x < help.right && y > help.top && y < help.bottom &&
+          x > r.left && x < r.right && y > r.top && y < r.bottom)) throw Error("No overlap in corner fixture");
+    return { x: Math.round(x), y: Math.round(y), calendar: button.contains(document.elementFromPoint(x, y)) };
+  })()`);
+  assert.ok(hit.calendar, "The fixed help icon covers the forecast panel's calendar button");
+  window.webContents.sendInputEvent({ type: "mouseDown", x: hit.x, y: hit.y, button: "left", clickCount: 1 });
+  window.webContents.sendInputEvent({ type: "mouseUp", x: hit.x, y: hit.y, button: "left", clickCount: 1 });
+  await sees("window.testCalendarOpened && document.querySelector('#weather-cell-preview').hidden", "The forecast panel did not receive the click");
   await window.webContents.executeJavaScript('document.querySelector("#home-forecast-menu").hidden=false;document.querySelector(".server-fab").click()');
   await sees('document.querySelector("#server-connection-panel")?.open',"Pairing is not reachable from forecast options");
   console.log("Four phone widths: sky and controls do not overlap; weather symbols and their forecast cells stay aligned; archive pairing never covers Ask.");

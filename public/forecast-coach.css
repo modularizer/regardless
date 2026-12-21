@@ -1,6 +1,7 @@
 .weather-home #forecast-coach-open {
   position: fixed;
-  z-index: 91;
+  /* Page chrome sits beneath the weather detail (12) and modal overlays. */
+  z-index: 9;
   inset: max(7px, env(safe-area-inset-top)) max(7px, env(safe-area-inset-right)) auto auto;
   display: grid;
   place-items: center;
@@ -12,6 +13,7 @@
   color: #d7eafb;
   background: #1b2e42;
 }
+.weather-home.forecast-coaching #forecast-coach-open { z-index: 91; }
 #forecast-coach-open svg {
   width: 23px;
   height: 23px;
