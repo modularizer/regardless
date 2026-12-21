@@ -32,14 +32,16 @@ test("weather sync page loads the stored appearance theme", () => {
   expect(sync).not.toContain("background: #101b29");
 });
 
-// Both merge branches must survive: menu placement and immediate invitation pairing.
-test("archive connection keeps menu placement and direct invitation pairing", () => {
+test("archive setup stays in page flow and opens only from settings or an invitation", () => {
   const connect = read("server-connect.js");
-  expect(connect).toContain('"#home-forecast-menu .home-weather-options"');
-  expect(connect).toContain('row.className = "forecast-menu-options server-connect-row"');
-  expect(connect).toContain("forecastMenu.append(row)");
-  expect(connect).toContain('entry.className = "server-connect-inline"');
-  expect(connect).toContain("document.body.append(entry)");
-  expect(connect).toContain("buildPanel(fab, direct)");
-  expect(connect).toContain("list.replaceChildren(pairForm(direct, status, panel))");
+  const css = read("server-connect.css");
+  expect(connect).toContain('document.getElementById("home-forecast-menu")');
+  expect(connect).toContain("options.append(row)");
+  expect(connect).toContain('document.createElement("section")');
+  expect(connect).not.toContain("showModal(");
+  expect(connect).not.toContain('document.createElement("dialog")');
+  expect(connect).not.toContain("server-fab");
+  expect(css).not.toContain("position: fixed");
+  expect(connect).toContain("if (direct) open(direct)");
+  expect(connect).toContain("list.append(pairForm(invitation, status))");
 });

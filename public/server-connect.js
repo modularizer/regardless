@@ -2,47 +2,39 @@
 import { scanQr } from "./server-qr-scan.js";
 import { readServers, saveServer, linkParts, tunnelServer, online, tunnelNameOrigin, connectInPlace } from "./server-connection.js";
 const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
-let connectionStatus;
 let connectedServer;
-function announce(message) {
-  connectionStatus ??= document.body.appendChild(Object.assign(document.createElement("p"), { className: "server-connection-status" }));
-  connectionStatus.setAttribute("role", "status");
-  connectionStatus.textContent = message;
-}
-async function connectHere(input, status, panel) {
+async function connectHere(input, status) {
   let authenticated = false;
   try {
     const result = await connectInPlace(input, {
       connected: ({ server }) => {
         authenticated = true;
         connectedServer = server;
-        if (panel.open) panel.close();
-        const fab = document.querySelector(".server-fab");
-        if (fab) {
-          fab.dataset.connected = "true";
-          fab.title = "Connected to " + new URL(server).hostname;
-          fab.setAttribute("aria-label", fab.title);
-          fab.setAttribute("aria-expanded", "false");
+        const trigger = document.querySelector(".server-connect-trigger");
+        if (trigger) {
+          trigger.dataset.connected = "true";
+          trigger.title = "Archive connected to " + new URL(server).hostname;
         }
-        announce("Connected · syncing saved weather…");
+        status.textContent = "Connected · syncing saved weather…";
       },
     });
-    announce("Connected · " + result.summary);
+    status.textContent = "Connected · " + result.summary;
   } catch (error) {
     const message = error instanceof Error ? error.message : "Could not connect.";
-    if (authenticated) announce("Connected · " + message);
-    else status.textContent = message;
+    status.textContent = authenticated ? "Connected · " + message : message;
   }
 }
-function buildPanel(fab, invitation = null) {
-  const panel = document.createElement("dialog");
+function buildPanel(close, invitation = null) {
+  const panel = document.createElement("section");
   panel.className = "server-panel";
   panel.id = "server-connection-panel";
-  panel.setAttribute("aria-label", "Connect to a Regardless server");
+  panel.setAttribute("aria-labelledby", "server-connection-title");
   const head = document.createElement("div");
   head.className = "server-panel-head";
   const title = document.createElement("h2");
-  title.textContent = "Connect to a server";
+  title.id = "server-connection-title";
+  title.tabIndex = -1;
+  title.textContent = invitation ? "Archive invitation" : "Connect to an archive";
   const minimize = document.createElement("button");
   minimize.type = "button";
   minimize.setAttribute("aria-label", "Close server connection");
@@ -83,10 +75,11 @@ function buildPanel(fab, invitation = null) {
   dismiss.type = "button";
   dismiss.className = "secondary";
   dismiss.textContent = "Use without a server";
-  minimize.onclick = dismiss.onclick = () => panel.close();
-  panel.addEventListener("close", () => {
-    fab.setAttribute("aria-expanded", "false");
-    fab.focus();
+  minimize.onclick = dismiss.onclick = close;
+  panel.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented) return;
+    event.preventDefault();
+    close();
   });
   function showInvitation(parts) {
     if (parts.access && parts.access !== "access") {
@@ -94,7 +87,7 @@ function buildPanel(fab, invitation = null) {
       return;
     }
     status.textContent = "Enter your authenticator code to connect.";
-    list.replaceChildren(pairForm(parts, status, panel));
+    list.replaceChildren(pairForm(parts, status));
     list.querySelector("input")?.focus();
   }
   connect.onclick = () => {
@@ -148,12 +141,18 @@ function buildPanel(fab, invitation = null) {
   summary.textContent = "Other connection methods";
   more.append(summary, input, connectRow, tunnelLabel, tunnelInput, nameActions);
   panel.append(head, status, list, more, actions);
-  document.body.append(panel);
-  if (!invitation) void discoverServers(list, status, panel);
+  if (invitation?.access && invitation.access !== "access") {
+    status.textContent = "Use an archive access link to connect this browser.";
+  } else if (invitation) {
+    status.textContent = "Enter your authenticator code to connect.";
+    list.append(pairForm(invitation, status));
+  } else {
+    void discoverServers(list, status);
+  }
   return panel;
 }
 
-async function discoverServers(list, status, panel) {
+async function discoverServers(list, status) {
   const candidates = new Set(readServers());
   if (loopback) candidates.add("http://127.0.0.1:3000");
   const known = await tunnelServer();
@@ -176,12 +175,12 @@ async function discoverServers(list, status, panel) {
     const item = document.createElement("li");
     const label = document.createElement("span");
     label.textContent = origin;
-    const form = pairForm({ server: origin }, status, panel);
+    const form = pairForm({ server: origin }, status);
     item.append(label, form);
     list.append(item);
   }
 }
-function pairForm(parts, status, panel) {
+function pairForm(parts, status) {
   const form = document.createElement("form");
   form.className = "server-pair";
   const otp = document.createElement("input");
@@ -202,7 +201,7 @@ function pairForm(parts, status, panel) {
     status.textContent = "Connecting…";
     void (async () => {
       try {
-        await connectHere({ ...parts, otp: otp.value }, status, panel);
+        await connectHere({ ...parts, otp: otp.value }, status);
       } finally {
         otp.disabled = false;
         use.disabled = false;
@@ -217,61 +216,64 @@ function pairForm(parts, status, panel) {
   return form;
 }
 function mount() {
-  // Explicit invitation links are handled even if the page is server-hosted.
+  // Only a deliberate options action, or an explicit invitation URL, can
+  // display archive setup. No discovery or connection runs on an ordinary load.
   const direct = linkParts(location.href);
-  if (direct) {
-    saveServer(direct.server);
-    history.replaceState(history.state, "", location.pathname + location.search);
-  }
-  // Server-rendered pages already talk to their host. Only the static browser
-  // runtime needs a way to optionally attach a separate archive server.
-  if ((!direct && document.documentElement.dataset.runtime !== "browser") || document.querySelector(".server-fab")) return;
+  if ((!direct && document.documentElement.dataset.runtime !== "browser") || document.querySelector("[data-archive-settings]")) return;
+  if (direct) history.replaceState(history.state, "", location.pathname + location.search);
+  const options = document.getElementById("home-forecast-menu");
+  const optionsToggle = document.getElementById("home-forecast-menu-toggle");
   const css = document.createElement("link");
   css.rel = "stylesheet";
   css.href = new URL("./server-connect.css", import.meta.url).href;
-  css.addEventListener(
-    "load",
-    () => {
-      const fab = document.createElement("button");
-      fab.type = "button";
-      fab.className = "server-fab";
-      fab.title = "Connect to a server";
-      fab.setAttribute("aria-label", "Connect to a server");
-      fab.setAttribute("aria-controls", "server-connection-panel");
-      fab.setAttribute("aria-expanded", "false");
-      fab.textContent = "Connect to an archive";
-      let panel;
-      fab.onclick = () => {
-        panel ??= buildPanel(fab);
-        if (!panel.open) panel.showModal();
-        fab.setAttribute("aria-expanded", "true");
-      };
-      const forecastMenu = document.querySelector("#home-forecast-menu .home-weather-options");
-      if (forecastMenu) {
-        const row = document.createElement("div");
-        row.className = "forecast-menu-options server-connect-row";
-        row.append(fab);
-        forecastMenu.append(row);
-      } else {
-        const entry = document.createElement("div");
-        entry.className = "server-connect-inline";
-        entry.append(fab);
-        document.body.append(entry);
-      }
-      if (direct) {
-        panel = buildPanel(fab, direct);
-        panel.showModal();
-        fab.setAttribute("aria-expanded", "true");
-        const list = panel.querySelector("ul"),
-          status = panel.querySelector('[role="status"]');
-        list.replaceChildren(pairForm(direct, status, panel));
-        status.textContent = "Enter your authenticator code to connect.";
-        list.querySelector("input")?.focus();
-      }
-    },
-    { once: true },
-  );
   document.head.append(css);
+
+  const entry = document.createElement("div");
+  entry.dataset.archiveSettings = "";
+  entry.className = "server-connect-inline";
+  if (direct && document.querySelector("main")) document.querySelector("main").before(entry);
+  else document.body.append(entry);
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "server-connect-trigger";
+  trigger.textContent = "Archive connection";
+  trigger.setAttribute("aria-controls", "server-connection-panel");
+  trigger.setAttribute("aria-expanded", "false");
+  if (options) {
+    const row = document.createElement("div");
+    row.className = "forecast-menu-group server-connect-row";
+    row.append(trigger);
+    options.append(row);
+  } else {
+    entry.append(trigger);
+  }
+
+  let panel;
+  function close() {
+    if (!panel) return;
+    panel.hidden = true;
+    trigger.setAttribute("aria-expanded", "false");
+    (trigger.getClientRects().length ? trigger : optionsToggle)?.focus();
+  }
+  function open(invitation = null, focused = false) {
+    if (!panel) {
+      panel = buildPanel(close, invitation);
+      entry.append(panel);
+    }
+    panel.hidden = false;
+    trigger.setAttribute("aria-expanded", "true");
+    if (focused) {
+      if (options && !options.hidden) optionsToggle?.click();
+      panel.scrollIntoView({ block: "nearest" });
+      panel.querySelector("h2")?.focus({ preventScroll: true });
+    }
+  }
+  trigger.onclick = () => {
+    if (panel && !panel.hidden) close();
+    else open(null, true);
+  };
+  if (direct) open(direct);
 }
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
 else mount();

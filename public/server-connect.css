@@ -1,27 +1,18 @@
 .server-panel {
-  position: fixed;
-  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
-  z-index: 10000;
   box-sizing: border-box;
-  width: min(28rem, calc(100vw - 2rem));
-  max-height: calc(100dvh - 2rem);
-  overflow: auto;
-  margin: 0;
+  width: min(100%, 38rem);
+  margin: 0.75rem auto;
   background: var(--theme-paper, var(--home-surface, #f9fcf7));
   color: var(--theme-dark, var(--home-text, #193e37));
   border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
   border-radius: 1rem;
   padding: 1rem 1.1rem;
-  box-shadow: 0 12px 38px rgba(4, 12, 22, 0.45);
   font-family: inherit;
   font-size: 15px;
   line-height: 1.45;
 }
-.server-panel:not([open]) {
+.server-panel[hidden] {
   display: none;
-}
-.server-panel::backdrop {
-  background: rgb(4 12 22 / 0.34);
 }
 .server-panel h2 {
   margin: 0 0 0.35rem;
@@ -92,11 +83,11 @@
   border-color: var(--theme-line, var(--home-border, #abc7b2));
 }
 .server-panel button:hover,
-.server-fab:hover {
+.server-connect-trigger:hover {
   filter: brightness(1.08);
 }
 .server-panel button:focus-visible,
-.server-fab:focus-visible {
+.server-connect-trigger:focus-visible {
   outline: 2px solid var(--theme-accent, #b8e8ff);
   outline-offset: 2px;
 }
@@ -115,7 +106,7 @@
   color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent));
   border-color: transparent;
 }
-.server-fab {
+.server-connect-trigger {
   padding: 0.5rem 0.7rem;
   border-radius: 8px;
   border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
@@ -125,13 +116,18 @@
   cursor: pointer;
 }
 .server-connect-inline {
-  width: fit-content;
-  margin: 0.75rem auto;
+  width: min(100% - 1.5rem, 72rem);
+  margin-inline: auto;
+  text-align: start;
+}
+.server-connect-inline > .server-connect-trigger {
+  display: block;
+  margin: 1rem auto;
 }
 .server-connect-row {
   margin-block-start: 0.45rem;
 }
-.server-fab[hidden] {
+.server-connect-trigger[hidden] {
   display: none;
 }
 .server-tunnel-label {
@@ -191,27 +187,12 @@
   outline-offset: 2px;
 }
 
-.server-connection-status {
-  position: fixed;
-  right: 4.25rem;
-  bottom: max(0.75rem, env(safe-area-inset-bottom));
-  z-index: 9998;
-  max-width: min(24rem, calc(100vw - 6rem));
-  margin: 0;
-  padding: 0.7rem 0.9rem;
-  border-radius: 0.8rem;
-  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
-  background: var(--theme-paper, var(--home-surface, #f9fcf7));
-  color: var(--theme-dark, var(--home-text, #193e37));
-  font: inherit;
-  font-size: 0.85rem;
-}
 .server-panel details {
   margin-top: 0.75rem;
 }
 .server-panel summary {
   cursor: pointer;
 }
-.server-fab[data-connected="true"] {
+.server-connect-trigger[data-connected="true"] {
   border-color: var(--theme-dark, #193e37);
 }

@@ -8,6 +8,8 @@ The normalized SQL tables are rebuilt as needed from the existing IndexedDB prov
 Visit and use a daily statistic once online to cache the SQL engine. Query coverage remains explicit: an uncached day is not a zero measurement or proof that the observed maximum covered the entire period.
 This does not replace unrelated backend-only services or make browser-blocked providers available.
 
+On HTTPS, the static app registers its service worker independently of archive setup. The browser decides whether and when it offers its native install prompt; the app does not open or suppress that prompt.
+
 ```sh
 npm ci
 npm run build:browser
@@ -82,7 +84,7 @@ Sync is off by default. To connect your own browser build to your own host:
 
 1. Generate a dedicated token using `npm run sync:token`. Keep the token private. In the host’s ignored `.env`, set the printed `REGARDLESS_SYNC_TOKEN_SHA256`, the static app’s exact `REGARDLESS_SYNC_ORIGIN` (for example `https://app.example.com`), and `REGARDLESS_SYNC_MODE` (`upload`, `download`, or `both`). Restart or rebuild the host; normal database setup adds the table without deleting existing data.
 2. If your host is remote, expose only `/api/weather-archive-sync` over HTTPS for the browser. The data service itself can stay on loopback. This does not expose other Regardless endpoints.
-3. On the weather page, open **Connect to a server** and enter the online server’s 6-digit Google Authenticator code. The sixth digit submits automatically. Successful pairing closes the dialog immediately and starts weather sync in place, using the current appearance theme. No settings page, token field, direction choice or second confirmation is needed. The browser remembers the server origin, not the token. Links from the CLI also open this same experience.
+3. In **Forecast options**, open **Archive connection** and enter the online server’s 6-digit Google Authenticator code. Setup opens inline below the forecast and never opens by itself on an ordinary visit. The sixth digit submits automatically and weather sync starts in place. The browser remembers the server origin, not the token. An explicit invitation link shows the same inline setup, with the inviter already selected.
 
 This first sync transfers saved Open-Meteo and Iowa Mesonet captures, not profile data, wardrobe, webcams, or personal notes. Location coordinates in weather requests can be transferred. Downloaded captures are usable by the browser forecast and history at the matching location. Uploads stay identifiable as client captures in a separate PostgreSQL table and do not replace the host’s directly captured forecasts. Repeating a transfer is safe: receipt IDs are immutable and payloads are deduplicated. No sync mode deletes data. Transfers are user-initiated; there is no background scheduler yet. Set the host mode to `off` and restart to disable the endpoint.
 
