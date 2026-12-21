@@ -54,13 +54,13 @@ export async function requestGroqJSON(input, key, signal, transport = fetch) {
   if(response.status===400){
     const detail=await readJson(response,8_192,true).catch(()=>null);
     const repairable=["json_validate_failed","tool_use_failed"].includes(object(object(detail).error).code);
-    throw Object.assign(new Error(repairable ? "Groq didn’t return a valid decision." : "Groq rejected the request."),{askStatusCode:repairable ? 422 : 400});
+    throw Object.assign(new Error(repairable ? "Groq didn’t return a valid decision." : "Groq rejected the request."),{askStatusCode:repairable ? 422 : 400, ...(repairable ? {issue:"provider-decision"} : {})});
   }
   const result = object(await readJson(response, 32_768));
   const choice = Array.isArray(result.choices) ? object(result.choices[0]) : {};
   const output=groqDecisionOutput(choice,Boolean(wire.tools));
-  if (output===null || output.length>8_192)
-    throw Object.assign(new Error("Groq didn’t return a valid decision."),{askStatusCode:422});
+  if (output===null || output.length>(wire.tools ? 8_192 : 4_096))
+    throw Object.assign(new Error("Groq didn’t return a valid decision."),{askStatusCode:422,issue:"function-envelope"});
   try { return JSON.parse(output); }
   catch { throw Object.assign(new Error("Groq didn’t return valid JSON."),{askStatusCode:422}); }
 }

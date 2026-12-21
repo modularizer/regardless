@@ -48,7 +48,7 @@ test("cannot resurrect a disconnected tab after an in-flight authentication", as
   assert.equal(tab.model(),null);
 });
 
-const toolReply=(decision,name="submit_weather_decision")=>Response.json({choices:[{finish_reason:"tool_calls",message:{
+const toolReply=(decision,name="finish_weather_answer")=>Response.json({choices:[{finish_reason:"tool_calls",message:{
   role:"assistant",tool_calls:[{type:"function",function:{name,arguments:JSON.stringify(decision)}}],
 }}]});
 
@@ -60,13 +60,12 @@ test("keeps session workflow credentials in the tab and checks typed decisions",
     const body=JSON.parse(req.body);
     assert.ok(!req.body.includes(key));
     assert.equal(body.response_format,undefined);
-    assert.equal(body.tool_choice.function.name,"submit_weather_decision");
-    assert.equal(body.tools[0].function.name,"submit_weather_decision");
+    assert.equal(body.tools.at(-1).function.name,"finish_weather_answer");
     const context=JSON.parse(body.messages[1].content);
     if(context.question==="Invalid fixture")
-      return toolReply({action:"tool",tool:"weather-summary",args:{path:"https://unsanctioned.invalid/"}});
+      return toolReply({path:"https://unsanctioned.invalid/"},"weather_summary");
     assert.deepEqual(context.evidence,evidence);
-    return toolReply({action:"finish",message:"July 10 was the hottest available day.",citations:["s1"]});
+    return toolReply({message:"July 10 was the hottest available day.",citations:["s1"]});
   });
   await tab.connect(key);
   assert.deepEqual(await tab.workflow({question:"What was the hottest day?",today:payload.today,selected:payload.today,

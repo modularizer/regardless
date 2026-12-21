@@ -40,17 +40,17 @@ it("forces the local Groq decision tool for workflow turns but preserves strict 
   const transport = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
     const body = JSON.parse(String(init?.body));
     if (body.tools) {
-      expect(body.tool_choice.function.name).toBe("submit_weather_decision");
+      expect(body.tool_choice).toBe("required");
       expect(body.response_format).toBeUndefined();
       return Response.json({ choices: [{ finish_reason: "tool_calls", message: { role: "assistant",
-        tool_calls: [{ type: "function", function:{ name:"submit_weather_decision", arguments:'{"action":"finish"}' } }],
+        tool_calls: [{ type: "function", function:{ name:"finish_weather_answer", arguments:'{"message":"Fixture","citations":[]}' } }],
       } }] });
     }
     expect(body.response_format.type).toBe("json_schema");
     return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: '{"ok":true}' } }] });
   });
   const workflow = { ...input, name: "weather_workflow_decision" as const };
-  await expect(interpretBrowserQuestion(workflow, transport, "browser-groq")).resolves.toEqual({ action: "finish" });
+  await expect(interpretBrowserQuestion(workflow, transport, "browser-groq")).resolves.toEqual({ action: "finish",message:"Fixture",citations:[] });
   await expect(interpretBrowserQuestion(input, transport, "browser-groq")).resolves.toEqual({ ok: true });
   configureBrowserModel({ provider: "off" });
 });

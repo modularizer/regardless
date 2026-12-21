@@ -290,13 +290,13 @@ it("runs Groq decisions through real typed archive step handling and sends the r
   const calls=[];
   const groq=createAskGroqConnection(async (_url,init)=>{
     const body=JSON.parse(init.body), context=JSON.parse(body.messages[1].content);
-    expect(body.tool_choice.function.name).toBe("submit_weather_decision");
+    expect(body.tool_choice).toBe("required");
     calls.push(context);
-    const decision=context.evidence.length ? {
-      action:"finish",message:"Jan 16 reached 37.4°F. Jan 15 reached 32°F.",citations:["s1","s2"],presentation:["s1","s2"],
-    } : {action:"tools",calls:["2024-01-15","2024-01-16"].map(date=>({tool:"weather-day",args:{date,source:"observed"}}))};
+    const measured=context.evidence.length;
+    const decision=measured===2 ? {message:"Jan 16 reached 37.4°F. Jan 15 reached 32°F.",citations:["s1","s2"],presentation:["s1","s2"]}
+      : {date:measured ? "2024-01-16" : "2024-01-15",source:"observed"};
     return Response.json({choices:[{finish_reason:"tool_calls",message:{role:"assistant",tool_calls:[
-      {type:"function",function:{name:"submit_weather_decision",arguments:JSON.stringify(decision)}},
+      {type:"function",function:{name:measured===2 ? "finish_weather_answer" : "weather_day",arguments:JSON.stringify(decision)}},
     ]}}]});
   },"fixture-test-key");
   const read=vi.fn(async (endpoint,args)=>{
@@ -305,9 +305,25 @@ it("runs Groq decisions through real typed archive step handling and sends the r
     return {days:[{date:args.end,kind:"station",high:args.end.endsWith("15") ? 0 : 3,source:"Fixture station"}]};
   });
   const result=await executeAskWorkflow({...base,question:"Compare the measured highs on 2024-01-15 and 2024-01-16 here.",read,decide:groq.workflow});
-  expect(calls).toHaveLength(2);
-  expect(calls[1].evidence.map(row=>[row.id,row.result.high])).toEqual([["s1",0],["s2",3]]);
+  expect(calls).toHaveLength(3);
+  expect(calls[2].evidence.map(row=>[row.id,row.result.high])).toEqual([["s1",0],["s2",3]]);
   expect(result.message).toMatch(/37.4°F/);
   expect(result.tiles.map(tile=>tile.rawValue)).toEqual([32,37.4]);
   expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("compares upcoming days using the real forecast reader contract and clearly labeled evidence",async()=>{
+  const dates=["2026-12-19","2026-12-20"];
+  const request={action:"tools",calls:dates.map(date=>({tool:"weather-day",args:{date,source:"forecast"}}))};
+  expect(validateWorkflowDecision(request,base.today)).toEqual(request);
+  expect(validateWorkflowDecision({action:"tool",tool:"weather-day",args:{date:"2025-12-19",source:"forecast"}},base.today)).toBeNull();
+  const read=vi.fn(async()=>({source:"Forecast fixture",days:dates.map((date,i)=>({date,high:3+i,condition:"snow",
+    hourly:[{time:date+"T16:00",temperature:0,rainMm:0,snowfallCm:i,windKmh:14}]}))}));
+  const result=await executeAskWorkflow({...base,question:"Compare the forecasts for these two days.",read,decide:async({evidence})=>{
+    if(!evidence.length)return decide(request);
+    expect(evidence.map(row=>[row.result.kind,row.result.hours[0][4]])).toEqual([["forecast",0],["forecast",1]]);
+    return decide({action:"finish",message:"The second date is forecast to be warmer.",citations:["s1","s2"]});
+  }});
+  expect(read).toHaveBeenCalledExactlyOnceWith("homeForecast",{},base.signal);
+  expect(result.tiles.map(tile=>tile.source)).toEqual(["Forecast","Forecast"]);
 });

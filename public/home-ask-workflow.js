@@ -108,11 +108,12 @@ function toolRequest(raw, today) {
     return { tool:call.tool, label:query.title + qualified, key:args.path + qualified, path:args.path, query, place };
   }
   if (call.tool==="weather-day") {
-    if (!date(args.date) || args.date<"1940-01-01" || args.date>=today ||
-        !["observed","estimate"].includes(args.source)) return null;
-    return { tool:call.tool, label:args.date + (args.source==="estimate" ? " · Estimates" : " · Station readings") + qualified,
+    if (!date(args.date) || args.date<"1940-01-01" ||
+        !(args.source==="forecast" && args.date>=today && Date.parse(args.date)-Date.parse(today)<=15*86_400_000 ||
+          args.source==="observed" && args.date<=today || args.source==="estimate" && args.date<today)) return null;
+    return { tool:call.tool, label:args.date + (args.source==="forecast" ? " · Forecast" : args.source==="estimate" ? " · Estimates" : " · Station readings") + qualified,
       key:args.source + "/" + args.date + qualified, date:args.date, source:args.source, place,
-      ...(args.source==="observed" ? {path:"/"+args.date+"/day-overview/actual"} : {}),
+      ...(args.source==="observed" ? {path:"/"+args.date+"/day-overview/actual"} : args.source==="forecast" ? {path:"/"+args.date+"/day-overview/latest"} : {}),
     };
   }
   if (call.tool==="web-search") {
@@ -125,7 +126,7 @@ function toolRequest(raw, today) {
   return null;
 }
 
-async function executeTool(call,{read,publicSearch,resolvePlace,ui,evidence=[],signal}) {
+async function executeTool(call,{read,publicSearch,resolvePlace,ui,evidence=[],signal,forecastReads=new Map(),today}) {
   if(call.tool==="dom-script"){
     if(!ui?.script)return {result:{status:"unavailable"}};
     const result=await ui.script(call.code,signal);
@@ -196,13 +197,29 @@ async function executeTool(call,{read,publicSearch,resolvePlace,ui,evidence=[],s
     }};
   }
   if (call.tool==="weather-day") {
-    const raw=await read("homePastWeather",{end:call.date,count:1,searchDetails:"1",
-      observationSource:call.source==="estimate" ? "era5" : "station"},signal);
+    const forecast=call.source==="forecast";
+    let raw;
+    if(forecast){
+      if(!forecastReads.has(read))forecastReads.set(read,Promise.resolve().then(()=>read("homeForecast",{},signal)).catch(error=>{
+        forecastReads.delete(read);
+        throw error;
+      }));
+      raw=await forecastReads.get(read);
+    } else raw=await read("homePastWeather",{end:call.date,count:1,searchDetails:"1",
+      observationSource:call.source==="estimate" ? "era5" : "station",...(call.date===today ? {todayObserved:"1"} : {})},signal);
     const hit=(Array.isArray(raw?.days) ? raw.days : []).find(row=>row?.date===call.date &&
-      row.kind===(call.source==="estimate" ? "estimate" : "station"));
+      (forecast ? !["estimate","station","missing","loading"].includes(row.kind) : row.kind===(call.source==="estimate" ? "estimate" : "station")));
     const values=Object.fromEntries(measuredFields.flatMap(field=>Number.isFinite(hit?.[field]) ? [[field,hit[field]]] : []));
-    return { prefix,result:{...region,status:hit && (Object.keys(values).length || hit.condition) ? "found" : "missing",
-      date:call.date,source:tidy(hit?.source,120),kind:call.source,condition:tidy(hit?.condition,32), ...values,
+    const hours=forecast && Array.isArray(hit?.hourly) ? hit.hourly.slice(0,25).flatMap(hour=>{
+      if(typeof hour?.time!=="string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)?$/.test(hour.time)) return [];
+      const nums=["temperature","rainMm","snowfallCm","windKmh"].map(field=>Number.isFinite(hour[field]) ? Number(hour[field].toFixed(2)) : null);
+      const condition=tidy(hour.condition,22);
+      return condition || nums.some(value=>value!==null) ? [[hour.time,condition,...nums]] : [];
+    }) : [];
+    return { prefix,result:{...region,status:hit && (Object.keys(values).length || hit.condition || hours.length) ? "found" : "missing",
+      date:call.date,source:tidy(hit?.source ?? (forecast ? raw?.source : ""),120),kind:call.source,condition:tidy(hit?.condition,32), ...values,
+      ...(forecast ? {stale:raw?.stale===true} : {}),
+      ...(hours.length ? {hourColumns:["time","condition","temperatureC","rainMm","snowfallCm","windKmh"],hours} : {}),
     }};
   }
   const raw=await publicSearch(call.query,signal);
@@ -238,7 +255,7 @@ function resultTile(call,result,temperatureUnit) {
     label:result.year ? result.year + " · " + query.title : query?.title ?? (result.place || call.label),
     value:figures,rawValue:available ? value : null,unit:available ? unit : "",date:result.date,from:result.start ?? result.from,until:result.end ?? result.until,
     note:available && result.days && result.comparable<result.days ? result.comparable+"/"+result.days+" days covered" : available ? "" : "No comparable reading",
-    source: query?.estimate || result.source==="historical estimates" || call.source==="estimate" ? "Historical estimate" : "Station records",
+    source: call.source==="forecast" ? (result.stale ? "Saved forecast" : "Forecast") : query?.estimate || result.source==="historical estimates" || call.source==="estimate" ? "Historical estimate" : "Station records",
     effect:field==="snow" ? "snow" : field==="rain" ? "rain" : field==="wind" || field==="gust" ? "wind" : field==="clear" ? "clear" : "",
     ...(call.path ? {path:call.path} : {}),...(result.place ? {location:result.place} : {}),
   };
@@ -290,6 +307,8 @@ function compactEvidence(evidence) {
 const initialIssues = new Map([
   ["workflow-input","Couldn’t prepare the date or weather context for Groq."],
   ["plan-object","Groq didn’t return a weather plan object."],
+  ["provider-decision","Groq couldn’t generate a valid call to a weather tool."],
+  ["function-envelope","Groq did not send a complete weather tool call."],
   ["action","Groq’s plan didn’t specify a supported action."],
   ["calls","Groq’s plan didn’t contain a valid list of weather checks."],
   ["tool-name","Groq chose an unavailable tool."],
@@ -301,7 +320,7 @@ const initialIssues = new Map([
 export async function executeAskWorkflow({
   question,today,selected,recent,temperatureUnit="f",clarified=false,model,decide,read,publicSearch,locate,ui,signal,onProgress,maxRounds=25,maxTools=36,
 }) {
-  const steps=[], evidence=[], visited=new Set(), places=new Map();
+  const steps=[], evidence=[], visited=new Set(), places=new Map(), forecastReads=new Map();
   // A user-requested temperature unit applies to this turn without changing their settings.
   if (/\b(?:celsius|centigrade|in\s+°?c)\b|°c\b/i.test(question)) temperatureUnit="c";
   if (/\b(?:fahrenheit|in\s+°?f)\b|°f\b/i.test(question)) temperatureUnit="f";
@@ -334,7 +353,11 @@ export async function executeAskWorkflow({
       feedback="repair-tool-decision";
       continue;
     }
-    if(fault)throw fault;
+    if(fault){
+      const reason=initialIssues.get(fault.issue);
+      if(reason) return {message:reason,steps,sources:[]};
+      throw fault;
+    }
     if(envelope?.status!=="ready") return {message:steps.length
       ? "The model stopped before it could finish. The completed steps are still available."
       : initialIssues.get(envelope?.issue) ?? "This model couldn’t start a research workflow.",steps,sources:[]};
@@ -388,7 +411,7 @@ export async function executeAskWorkflow({
       }))});
       const output=await Promise.all(pending.map(async job=>{
         if(job.status!=="pending") return {result:{status:job.status}};
-        try { return await executeTool(job.call,{read,publicSearch,resolvePlace,ui,evidence,signal}); }
+        try { return await executeTool(job.call,{read,publicSearch,resolvePlace,ui,evidence,signal,forecastReads,today}); }
         catch { signal.throwIfAborted();return {result:{status:"unavailable"}}; }
       }));
       signal.throwIfAborted();
@@ -401,7 +424,7 @@ export async function executeAskWorkflow({
           ? (item?.rawValue!=null ? item.value+" "+item.unit : result.value+" "+result.unit) + " · " + result.comparable + "/" + result.days + " days"
           : tool === "weather-day" && result.status === "found"
             ? [Number.isFinite(result.high) ? reportedTemperature(result.high,temperatureUnit) + " high" : "", Number.isFinite(result.low) ? reportedTemperature(result.low,temperatureUnit) + " low" : "",
-                result.kind==="estimate" ? "Estimate" : result.source].filter(Boolean).join(" · ")
+                result.kind==="estimate" ? "Estimate" : result.kind==="forecast" ? (result.stale ? "Saved forecast" : "Forecast") : result.source].filter(Boolean).join(" · ")
             : tool==="inspect-ui" && result.snapshot?.visibleCount ? result.snapshot.cells.length + "/" +
                 result.snapshot.visibleCount + " visible cells" : sources?.length ? sources.length +
                 (sources.length===1 ? " public source" : " public sources") : "";
