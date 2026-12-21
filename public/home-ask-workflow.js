@@ -47,9 +47,15 @@ export function measuredHighComparison(question,today) {
   return readings.length===2 && readings.every(day=>day && (!today || day<today)) && readings[0]!==readings[1] ? readings : null;
 }
 
+export function wantsForecastAdvice(question) {
+  return typeof question==="string" && /\b(?:good|better|best|bad|too cold|too hot|should|would|when|what time|safe)\b/i.test(question) &&
+    /\b(?:picnic|hike|hiking|outdoor|outside|umbrella|barbecue|bike ride|walk the dog)\b/i.test(question) &&
+    /\b(?:today|tomorrow|tonight|weekend|forecast|rain|snow|wind|weather|this (?:morning|afternoon|evening))\b/i.test(question);
+}
+
 export function wantsAskWorkflow(question) {
   if (typeof question !== "string" || question.trimStart().startsWith("/")) return false;
-  if(asksToAnnotateWeather(question) || wantsDomEdit(question) || measuredHighComparison(question)) return true;
+  if(asksToAnnotateWeather(question) || wantsDomEdit(question) || measuredHighComparison(question) || wantsForecastAdvice(question)) return true;
   if(/^\s*(?:please )?(?:read|inspect|open|edit|write|create|draft|modify|update|list)\b/i.test(question) &&
      /\b(?:source code|source files?|project files?|script file|draft file|code file|checkout)\b/i.test(question)) return true;
   if(requestsPlot(question) && /\b(?:plus|alongside|as well as)\b/i.test(question)) return true;
@@ -294,6 +300,41 @@ function verifiedTemperatureComparison(days,evidence,steps,unit) {
   return {message:fact(values[0],0)+"; "+fact(values[1],1)+". "+comparison,checked:true,steps,sources:[],tiles};
 }
 
+function checkedWeatherFallback(question,evidence,steps,unit) {
+  const found=evidence.filter(row=>["weather-day","weather-summary"].includes(row.tool) && row.result?.status==="found");
+  if(!found.length) return null;
+  const requestedTime=/\b(?:at|around)\s+(\d{1,2})(?::([0-5]\d))?\s*([ap])\.?m\.?/i.exec(question);
+  const requestedHour=requestedTime && Number(requestedTime[1])>=1 && Number(requestedTime[1])<=12
+    ? (Number(requestedTime[1])%12 + (requestedTime[3].toLowerCase()==="p" ? 12 : 0)) : null;
+  const requestedMinute=Number(requestedTime?.[2] ?? 0);
+  const number=value=>new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(value);
+  const tiles=found.slice(0,6).map(row=>steps.find(step=>step.id===row.id)?.tile).filter(Boolean);
+  const lines=found.slice(0,6).map(row=>{
+    const value=row.result;
+    if(row.tool==="weather-summary"){
+      const tile=steps.find(step=>step.id===row.id)?.tile;
+      return tile ? tile.label+": "+tile.value+" "+tile.unit+" ("+value.comparable+"/"+value.days+" days covered)." : "";
+    }
+    const stamp=requestedHour===null ? null : "T"+String(requestedHour).padStart(2,"0")+":"+String(requestedMinute).padStart(2,"0");
+    // UTC values need a location-specific conversion. Don't present them as local clock times.
+    const hour=stamp && value.hours?.find(row=>row[0].startsWith(value.date+stamp) && !row[0].endsWith("Z"));
+    const label=value.kind==="forecast" ? (value.stale ? "Saved forecast" : "Forecast") : value.kind==="estimate" ? "Historical estimate" : "Station readings";
+    if(hour){
+      const [,condition,temperature,rain,snow,wind]=hour;
+      const readings=[reportedTemperature(temperature,unit),condition,
+        Number.isFinite(wind) ? (unit==="f" ? number(wind/1.609344)+" mph wind" : number(wind)+" km/h wind") : "",
+        Number.isFinite(rain) ? (unit==="f" ? number(rain/25.4)+" in rain" : number(rain)+" mm rain") : "",
+        Number.isFinite(snow) ? (unit==="f" ? number(snow/2.54)+" in snow" : number(snow)+" cm snow") : ""].filter(Boolean);
+      if(readings.length) return value.date+" at "+(requestedHour%12||12)+":"+String(requestedMinute).padStart(2,"0")+
+        (requestedHour<12 ? " a.m." : " p.m.")+" ("+label+"): "+readings.join(", ")+".";
+    }
+    const readings=[Number.isFinite(value.high) ? reportedTemperature(value.high,unit)+" high" : "",
+      Number.isFinite(value.low) ? reportedTemperature(value.low,unit)+" low" : "",value.condition].filter(Boolean);
+    return value.date+" ("+label+(stamp ? ", daily values only" : "")+"): "+(readings.join(", ") || "see the weather card")+".";
+  }).filter(Boolean);
+  return lines.length ? {message:lines[0]+" Groq couldn’t finish its summary.",detail:lines.slice(1).join("\n"),steps,sources:[],tiles} : null;
+}
+
 const firstFinish = (decision,steps) => {
   let message=cleanAskLanguage(decision.message).trim().slice(0,3600);
   if(!message) return null;
@@ -368,13 +409,13 @@ export async function executeAskWorkflow({
     (viewportEdit ? step.viewportChanges>0 : step.changes>0));
   const marked=()=>steps.some(step=>step.status==="found" && step.annotation &&
     (!annotationRequest?.effect || step.annotation.effect===annotationRequest.effect));
-  let toolCalls=0, feedback, evidenceRepairs=0, planRepairs=0, annotationRepairs=0;
+  let toolCalls=0, feedback, forceFinish=false, evidenceRepairs=0, planRepairs=0, annotationRepairs=0;
   for(let round=0;round<maxRounds;round++) {
     signal.throwIfAborted();
     let envelope, fault;
     try {
       envelope=await decide({question,today,selected,model,temperatureUnit,...(recent?.length ? {recent:recent.slice(-3)} : {}),
-        allowCloud:true,evidence:compactEvidence(evidence),...(feedback ? {feedback} : {})},signal);
+        allowCloud:true,evidence:compactEvidence(evidence),...(forceFinish ? {finishOnly:true} : {}),...(feedback ? {feedback} : {})},signal);
     } catch(error) {
       signal.throwIfAborted();
       fault=error;
@@ -389,6 +430,10 @@ export async function executeAskWorkflow({
     }
     if(fault){
       if(comparison && steps.length) return verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
+      if(fault.askStatusCode===429 && !annotationRequest && !domRequest){
+        const checked=checkedWeatherFallback(question,evidence,steps,temperatureUnit);
+        if(checked) return checked;
+      }
       const reason=initialIssues.get(fault.issue);
       if(reason) return {message:reason,steps,sources:[]};
       throw fault;
@@ -479,13 +524,27 @@ export async function executeAskWorkflow({
         if (job.call?.tool==="annotate-ui" && result.status!=="found") visited.delete(job.call.tool+"\n"+job.call.key);
       }
       onProgress?.({steps,active:[]});
+      if(comparison){
+        const result=verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
+        if(result.checked) return result;
+      }
+      if(!annotationRequest && !domRequest && pending.every(job=>job.status==="already-checked") && steps.some(step=>step.status==="found"))
+        forceFinish=true;
       if (pending.every(job=>!job.call))
         return {message:"The model asked for tools this workflow can’t use. See the completed steps.",steps,sources:[]};
     }
     // Once the budget is spent, the model gets a final turn to summarize the evidence.
     if (toolCalls>=maxTools && round+1<maxRounds) {
       signal.throwIfAborted();
-      const final=await decide({question,today,selected,model,temperatureUnit,...(recent?.length ? {recent:recent.slice(-3)} : {}),allowCloud:true,evidence:compactEvidence(evidence),finishOnly:true},signal);
+      const final=await decide({question,today,selected,model,temperatureUnit,...(recent?.length ? {recent:recent.slice(-3)} : {}),allowCloud:true,evidence:compactEvidence(evidence),finishOnly:true},signal).catch(error=>{
+        signal.throwIfAborted();
+        if(error?.askStatusCode===429 && !annotationRequest && !domRequest) return {status:"rate-limited"};
+        throw error;
+      });
+      if(final?.status==="rate-limited"){
+        const checked=checkedWeatherFallback(question,evidence,steps,temperatureUnit);
+        if(checked) return checked;
+      }
       signal.throwIfAborted();
       if(comparison) return verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
       if(final?.status==="ready" && final.decision?.action==="finish" && (!annotationRequest || marked()) && (!domRequest || modifiedDom())) return firstFinish(final.decision,steps) ??

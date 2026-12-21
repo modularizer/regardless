@@ -286,7 +286,7 @@ it("describes a rejected plan without exposing model text and does not call tool
 });
 
 
-it("runs Groq decisions through real typed archive step handling and sends the results back",async()=>{
+it("runs Groq decisions through typed archive handling and calculates the result without a third call",async()=>{
   const calls=[];
   const groq=createAskGroqConnection(async (_url,init)=>{
     const body=JSON.parse(init.body), context=JSON.parse(body.messages[1].content);
@@ -305,8 +305,8 @@ it("runs Groq decisions through real typed archive step handling and sends the r
     return {days:[{date:args.end,kind:"station",high:args.end.endsWith("15") ? 0 : 3,source:"Fixture station"}]};
   });
   const result=await executeAskWorkflow({...base,question:"Compare the measured highs on 2024-01-15 and 2024-01-16 here.",read,decide:groq.workflow});
-  expect(calls).toHaveLength(3);
-  expect(calls[2].evidence.map(row=>[row.id,row.result.high])).toEqual([["s1",0],["s2",3]]);
+  expect(calls).toHaveLength(2);
+  expect(calls[1].evidence.map(row=>[row.id,row.result.high])).toEqual([["s1",0]]);
   expect(result.message).toMatch(/37.4°F/);
   expect(result.tiles.map(tile=>tile.rawValue)).toEqual([32,37.4]);
   expect(read).toHaveBeenCalledTimes(2);
@@ -332,11 +332,46 @@ it("calculates both measured highs and the difference even when Groq cites one a
   const days=["2024-01-01","2024-01-02"];
   const question="Compare the measured highs on January 1, 2024 and January 2, 2024.";
   const read=async (_endpoint,args)=>({days:[{date:args.end,kind:"station",high:args.end===days[0] ? 5 : 10}]});
-  const planner=async ({evidence})=>evidence.length ? decide({action:"finish",message:"January 2 was warmer by 40°F",citations:["s1"]})
-    : decide({action:"tools",calls:days.map(date=>({tool:"weather-day",args:{date,source:"observed"}}))});
+  const day=index=>decide({action:"tool",tool:"weather-day",args:{date:days[index],source:"observed"}});
+  const planner=async ({evidence,feedback})=>!evidence.length ? day(0)
+    : feedback==="check-compared-dates" ? day(1)
+      : decide({action:"finish",message:"January 2 was warmer by 40°F",citations:["s1"]});
   const result=await executeAskWorkflow({...base,question,read,decide:planner});
   expect(result.message).toBe("Jan 1, 2024: 41°F; Jan 2, 2024: 50°F. Jan 2, 2024 was warmer by 9°F.");
   const missing=await executeAskWorkflow({...base,question,decide:planner,read:(endpoint,args)=>args.end===days[1] ? {days:[]} : read(endpoint,args)});
   expect(missing.message).toMatch(/41°F.*couldn’t verify.*Jan 2.*can’t compare/);
   expect(missing.message).not.toMatch(/warmer|40°F/);
+});
+
+
+it("preserves verified hourly weather when Groq is throttled after the data lookup",async()=>{
+  const query={action:"tool",tool:"weather-day",args:{date:"2026-12-19",source:"forecast"}};
+  const decideNext=vi.fn().mockResolvedValueOnce(decide(query))
+    .mockRejectedValueOnce(Object.assign(new Error("fixture throttle"),{askStatusCode:429}));
+  const result=await executeAskWorkflow({...base,question:"Would a picnic tomorrow around 2 p.m. be a good idea?",
+    decide:decideNext,read:async()=>({days:[{date:"2026-12-19",high:2,low:-2}],
+      hours:[{time:"2026-12-19T14:00",temperature:-1,condition:"snow",windKmh:16,rainMm:0,snowfallCm:2.54}]}),
+  });
+  expect(result.message).toBe("2026-12-19 at 2:00 p.m. (Forecast): 30.2°F, snow, 9.94 mph wind, 0 in rain, 1 in snow. Groq couldn’t finish its summary.");
+  expect(result.steps[0]).toMatchObject({tool:"weather-day",status:"found"});
+});
+
+it("restricts the next turn to an answer after Groq repeats an already completed lookup",async()=>{
+  const decision=decide({action:"tool",tool:"weather-day",args:{date:"2026-12-19",source:"forecast"}});
+  let total=0;
+  const read=vi.fn(async()=>({days:[{date:"2026-12-19",high:2}]}));
+  const found=await executeAskWorkflow({...base,question:"Research tomorrow's forecast.",read,decide:async ctx=>{
+    total++;
+    if(total<=2) return decision;
+    expect(ctx.finishOnly).toBe(true);
+    return decide({action:"finish",message:"Tomorrow’s forecast high is about 36°F.",citations:["s1"]});
+  }});
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(found.message).toBe("Tomorrow’s forecast high is about 36°F.");
+});
+
+
+it("sends ordinary future advice requests to evidence tools rather than merely opening a forecast grid",()=>{
+  expect(wantsAskWorkflow("Is tomorrow around 2 p.m. a good time for a picnic?")).toBe(true);
+  expect(wantsAskWorkflow("Show tomorrow's forecast.")).toBe(false);
 });

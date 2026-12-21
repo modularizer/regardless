@@ -13,6 +13,7 @@ import {
   measuredHighComparison,
   paintResearchReply,
   wantsAskWorkflow,
+  wantsForecastAdvice,
   wantsDomEdit,
   wantsViewportEdit,
 } from "./home-ask-workflow.js";
@@ -1595,7 +1596,7 @@ export function mountHomeAsk({
       // Keep native tools available for Claude's follow-ups and ordinary conversation.
       // Exact local views still take the fast path; a short follow-up is not proof tools are unnecessary.
       const nativeReady = Boolean(nativePlan && chosenModel?.startsWith("host-claude-code:"));
-      if (!shortcut && !waiting && chosenModel && measuredHighComparison(question,here.today)) card=null;
+      if (!shortcut && !waiting && chosenModel && (measuredHighComparison(question,here.today) || wantsForecastAdvice(question))) card=null;
       const directResearch = !card && (nativeReady || (!countFollowup && !waiting && (viewportEdit || wantsAskWorkflow(question))));
       if (!card && countFollowup && !chosenModel) card = countFollowup.card;
       if (!card && chosenModel && !directResearch) {
