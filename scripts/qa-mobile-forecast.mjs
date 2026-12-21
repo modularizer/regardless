@@ -1,0 +1,121 @@
+/** Chromium entry check: electron --ozone-platform=headless scripts/qa-mobile-forecast.mjs */
+import { app, BrowserWindow } from "electron";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { setTimeout as pause } from "node:timers/promises";
+
+const publicRoot = new URL("../public/", import.meta.url);
+const home = (await readFile(new URL("home.html", publicRoot), "utf8"))
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
+  .replace("<html lang=\"en\">", '<html lang="en" data-runtime="browser">')
+  .replace("</body>", '<script type="module" src="/fixture.js"></script></body>');
+const fixture = `
+import "/server-connect.js";
+import { mountHomeForecastHistory } from "/home-forecast-history.js";
+document.getElementById("home-week").hidden = false;
+const label = document.getElementById("home-sun-moon");
+label.hidden = false;
+for (const value of ["☀ 7:37a","☀ 4:30p","☾ 2:02p","☾ 5:06a","◐"]) {
+  const span = document.createElement("span");
+  span.className = "home-sun-moon-item";
+  span.textContent = value;
+  label.append(span);
+}
+document.querySelector("#home-today").hidden = false;
+document.querySelector("#home-now").innerHTML = '<div class="home-current-summary"><div class="home-selected-values">30°</div><p class="home-condition">Heavy snow</p></div>';
+const today = "2026-12-20";
+const stack = Array.from({length:9}, (_,i) => {
+  const date = new Date(Date.parse(today) + i * 86400000).toISOString().slice(0,10);
+  return {date,condition:i===1?"snow":i===2?"rain":"clear",high:3,low:-4,
+    rainMm:i===2?5:0,snowfallCm:i===1?8:0,forecastLead:i,daylight:[{from:.25,to:.75}]};
+});
+const hours = new Map(stack.map(day => [day.date, Array.from({length:24},(_,h)=>({
+  time:day.date+"T"+String(h).padStart(2,"0")+":00",
+  condition:h>7&&h<18?day.condition:"clear",snowfallCm:h>7&&h<18?day.snowfallCm/8:0,
+  rainMm:h>7&&h<18?day.rainMm/8:0,temperature:-1,
+}))]));
+const history = mountHomeForecastHistory({
+  load:async()=>({days:[]}), timezone:()=> "America/Los_Angeles", selectDate(){},
+});
+let tick;
+function show(){
+  const track=document.querySelector("#home-day-track");
+  const width=track.getBoundingClientRect().width/(innerWidth>=390?8:7);
+  history.show("fixture",{ stack,width,offset:0,visible:stack.map(day=>day.date),today,selected:today,end:stack.at(-1).date,
+    current:{date:today,condition:"clear",temperature:4,high:4,low:0}, outlookHours:hours, includeLatest:false });
+}
+window.addEventListener("resize",()=>{clearTimeout(tick);tick=setTimeout(show,20)});
+show();window.testReady=true;
+`;
+const mimes = { html: "text/html", js: "text/javascript", css: "text/css", svg: "image/svg+xml", webp: "image/webp", png: "image/png" };
+const originServer = createServer(async (req, res) => {
+  const path = new URL(req.url, "http://127.0.0.1").pathname;
+  if (path === "/here") {
+    res.setHeader("Content-Type", "text/html");
+    res.end(home);
+  } else if (path === "/fixture.js") {
+    res.setHeader("Content-Type", "text/javascript");
+    res.end(fixture);
+  } else if (/^\/[\w./-]+\.(?:js|css|svg|webp|png)$/.test(path) && !path.includes("..")) {
+    try {
+      const data = await readFile(new URL(path.slice(1), publicRoot));
+      res.setHeader("Content-Type", mimes[path.split(".").at(-1)]);
+      res.end(data);
+    } catch {
+      res.writeHead(404).end();
+    }
+  } else {
+    res.writeHead(404).end();
+  }
+});
+let window;
+async function sees(expression, label) {
+  for (let i = 0; i < 100; i++) {
+    if (await window.webContents.executeJavaScript(expression)) return;
+    await pause(25);
+  }
+  console.error(await window.webContents.executeJavaScript("JSON.stringify({ready:window.testReady,script:[...document.scripts].map(x=>x.src),w:document.querySelector('#home-forecast-history')?.clientWidth,h:document.querySelector('#home-forecast-history')?.hidden,place:location.href,cues:document.querySelector('.home-outlook-cues')?.children.length,strip:!!document.querySelector('.home-history-strip'),styles:[...document.styleSheets].length})"));
+  throw new Error(label);
+}
+async function run() {
+  await app.whenReady();
+  await new Promise(resolve => originServer.listen(0,"127.0.0.1",resolve));
+  const localhost = "http://127.0.0.1:" + originServer.address().port;
+  window = new BrowserWindow({show:false,width:390,height:850,webPreferences:{sandbox:true,contextIsolation:true,nodeIntegration:false}});
+  const issues=[];
+  window.webContents.on("console-message",event=>{if(event.level==="error"){issues.push(event.message);console.error(event.message,event.sourceId)}});
+  window.webContents.session.webRequest.onBeforeRequest((details,callback)=>callback({cancel:!details.url.startsWith(localhost+"/")}));
+  await window.loadURL(localhost+"/here");
+  window.setSize(390,850);
+  await sees("window.testReady && !!document.querySelector('.latest-outlook-scene')","The actual forecast renderer did not mount: "+issues.join("; "));
+  for (const width of [320, 360, 390, 430]) {
+    window.setSize(width,850);
+    await pause(100);
+    const metrics=await window.webContents.executeJavaScript(`(()=>{
+      const rect=sel=>document.querySelector(sel).getBoundingClientRect();
+      const symbol=rect('[data-outlook-date="2026-12-21"]');
+      const cell=rect('[data-history-cell="2026-12-21:1"]');
+      const sky=rect("#home-sun-moon"),tools=rect(".home-date-tools");
+      const canvas=document.querySelector(".latest-outlook-scene");
+      const layout=canvas.getBoundingClientRect();
+      return {width:innerWidth,spaced:tools.bottom<=sky.top+1,
+        aligned:Math.abs((symbol.left+symbol.right-cell.left-cell.right)/2)<2,
+        above:symbol.bottom<=cell.top+1,timed:canvas.dataset.timedWeather,
+        fullWidth:Math.abs(layout.width-canvas.parentElement.getBoundingClientRect().width)<1,
+        phaseClipped:sky.right>innerWidth+1 || document.documentElement.scrollWidth>innerWidth+1,
+        syncNotOverlaid:getComputedStyle(document.querySelector(".server-fab")).position!=="fixed",
+        syncHidden:!document.querySelector(".server-fab").checkVisibility()};
+    })()`);
+    assert.ok(metrics.spaced&&metrics.aligned&&metrics.above&&metrics.fullWidth&&!metrics.phaseClipped&&metrics.syncNotOverlaid&&metrics.syncHidden,JSON.stringify(metrics));
+    assert.match(metrics.timed,/2026-12-21:snow/);
+    assert.match(metrics.timed,/2026-12-22:rain/);
+  }
+  await window.webContents.executeJavaScript('document.querySelector("#home-forecast-menu").hidden=false;document.querySelector(".server-fab").click()');
+  await sees('document.querySelector("#server-connection-panel")?.open',"Pairing is not reachable from forecast options");
+  console.log("Four phone widths: sky and controls do not overlap; weather symbols and their forecast cells stay aligned; archive pairing never covers Ask.");
+}
+const timer=setTimeout(()=>app.exit(1),20000);
+void run().then(()=>finish(0),error=>{console.error(error); finish(1)});
+function finish(code){clearTimeout(timer);window?.destroy();originServer.close();app.exit(code)}
+app.on("window-all-closed",()=>{});

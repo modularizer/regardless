@@ -118,3 +118,24 @@ it("offers local language installation on service failure and waits for a separa
  expect(install).toHaveBeenCalledWith({langs:["en-US"],processLocally:true,quality:"dictation"});
  expect(status.mock.lastCall[0]).toContain("Speech pack ready");
 });
+
+it("starts Android speech on the tap without allocating a competing waveform microphone",()=>{
+ vi.useFakeTimers();
+ const getUserMedia=vi.fn();
+ const {mic,input,passes,status,dictation}=fixture("Weather:",{nav:{userAgent:"Mozilla/5.0 (Linux; Android 16)",mediaDevices:{getUserMedia}}});
+ mic.onclick();
+ expect(getUserMedia).not.toHaveBeenCalled();
+ expect(passes[0]).toMatchObject({track:undefined,continuous:false,interimResults:true});
+ passes[0].onresult({results:[response("snow tomorrow",true)]});
+ passes[0].onend();
+ vi.advanceTimersByTime(160);
+ passes[1].onresult({results:[response("after 6am",true)]});
+ expect(input.value).toBe("Weather: snow tomorrow after 6am");
+ dictation.stop();
+ mic.onclick();
+ passes[2].onsoundstart();
+ mic.onclick();
+ passes[2].onend();
+ expect(status.mock.lastCall[0]).toContain("Try the microphone on your keyboard");
+ expect(input.value).toBe("Weather: snow tomorrow after 6am");
+});

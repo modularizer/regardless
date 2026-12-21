@@ -8,6 +8,8 @@ import { bindPeriodOptions, markPeriodOptions, mountColumnHighlight, periodCellP
 import { attachWeatherFields } from "./home-storm-fields.js";
 import { fieldRoleSuffix, homeForecastBoundaryOptions, weatherFieldTraces } from "./home-storm-traces.js";
 import { leadAtlas, latestWeatherScene } from "./forecast-weather-art.js";
+import { homeForecastIconReading } from "./home-precipitation.js";
+import { weatherIcon, weatherIconLabels } from "./weather-icon.js";
 import {
   applyFieldMarker,
   bindWeatherPreview,
@@ -206,7 +208,25 @@ function paint(host, geometry, byDate, source, mode) {
       (col, row) => impossible(col, row) || (leads[row] === 0 && stack[col].date > today),
       geometry.outlookScene,
     );
-  if (scene) ribbon.append(scene);
+  if (scene) {
+    ribbon.append(scene);
+    // The illustration only uses the empty side of the staircase. Keep one
+    // readable daily forecast cue in that same column on small screens,
+    // even when atmospheric details in the image become too small.
+    const outlook = make("div", "home-outlook-cues");
+    outlook.setAttribute("aria-hidden", "true");
+    stack.forEach((day, col) => {
+      if (day.date <= today || !(impossible(col, 0) || leads[0] === 0)) return;
+      const reading = homeForecastIconReading(day);
+      if (!Object.hasOwn(weatherIconLabels, reading.condition)) return;
+      const marker = make("span", "home-outlook-cue");
+      marker.style.gridColumn = String(col + 1);
+      marker.dataset.outlookDate = day.date;
+      marker.append(weatherIcon(reading, "us", { compact: true }));
+      outlook.append(marker);
+    });
+    if (outlook.childElementCount) ribbon.append(outlook);
+  }
   if (!period) {
     const weekends = make("div", "revision-weekends");
     weekends.setAttribute("aria-hidden", "true");

@@ -239,14 +239,25 @@ function mount() {
       fab.setAttribute("aria-label", "Connect to a server");
       fab.setAttribute("aria-controls", "server-connection-panel");
       fab.setAttribute("aria-expanded", "false");
-      fab.textContent = "⇄";
+      fab.textContent = "Connect to an archive";
       let panel;
       fab.onclick = () => {
         panel ??= buildPanel(fab);
         if (!panel.open) panel.showModal();
         fab.setAttribute("aria-expanded", "true");
       };
-      document.body.append(fab);
+      const forecastMenu = document.querySelector("#home-forecast-menu .home-weather-options");
+      if (forecastMenu) {
+        const row = document.createElement("div");
+        row.className = "forecast-menu-options server-connect-row";
+        row.append(fab);
+        forecastMenu.append(row);
+      } else {
+        const entry = document.createElement("div");
+        entry.className = "server-connect-inline";
+        entry.append(fab);
+        document.body.append(entry);
+      }
       if (direct) {
         panel = buildPanel(fab, direct);
         panel.showModal();

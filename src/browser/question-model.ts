@@ -51,7 +51,8 @@ export function configureBrowserModel(input: {
   const key = input.key?.trim() ?? "";
   if ((input.provider === "groq" && !key) || key.length > 512 || /[^!-~]/.test(key))
     throw new Error("Enter a valid API key for this provider.");
-  config = { kind: "remote", id: "browser-remote:" + crypto.randomUUID(), url: url.href, model, key };
+  const id = input.provider === "groq" ? "browser-groq" : "browser-remote:" + crypto.randomUUID();
+  config = { kind: "remote", id, url: url.href, model, key };
   modelChanged();
   return (input.provider === "groq" ? "Groq" : url.hostname) + " selected for this tab.";
 }

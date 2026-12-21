@@ -17,6 +17,8 @@ test("online server rows connect with an authenticator code in place", () => {
   expect(protocol).toMatch(/if \(!\/\^\\d\{6\}\$\/\.test\(otp\)\)/);
   expect(connect).toContain('otp.autocomplete = "one-time-code"');
   expect(connect).toContain('otp.inputMode = "numeric"');
+  expect(connect).toContain('otp.placeholder = "Authenticator code"');
+  expect(connect).not.toContain('"Open sync"');
   expect(connect).toContain("connectHere({ ...parts, otp: otp.value }");
   expect(connect).not.toContain("location.href =");
   expect(connect).not.toContain("goToSync");
@@ -28,4 +30,16 @@ test("weather sync page loads the stored appearance theme", () => {
   expect(sync).toContain("background: var(--theme-paper)");
   expect(sync).toContain("background: var(--theme-dark)");
   expect(sync).not.toContain("background: #101b29");
+});
+
+// Both merge branches must survive: menu placement and immediate invitation pairing.
+test("archive connection keeps menu placement and direct invitation pairing", () => {
+  const connect = read("server-connect.js");
+  expect(connect).toContain('"#home-forecast-menu .home-weather-options"');
+  expect(connect).toContain('row.className = "forecast-menu-options server-connect-row"');
+  expect(connect).toContain("forecastMenu.append(row)");
+  expect(connect).toContain('entry.className = "server-connect-inline"');
+  expect(connect).toContain("document.body.append(entry)");
+  expect(connect).toContain("buildPanel(fab, direct)");
+  expect(connect).toContain("list.replaceChildren(pairForm(direct, status, panel))");
 });
