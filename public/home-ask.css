@@ -1763,10 +1763,53 @@ button.home-ask-model-row:focus-visible {
   #home-ask-input-area {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: [plan] auto [question] auto [rejection] auto [reply] auto [controls] auto;
     align-items: end;
-    gap: 4px;
+    column-gap: 4px;
   }
-  #home-ask-composer { padding-inline: 3px; }
+  #home-ask-input-area > :is(.home-ask-mobile-action, .home-ask-mobile-clarification,
+      .home-ask-mobile-rejection, .home-ask-mobile-reply) {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  #home-ask-input-area > .home-ask-mobile-action { grid-row: plan; }
+  #home-ask-input-area > .home-ask-mobile-clarification { grid-row: question; }
+  #home-ask-input-area > .home-ask-mobile-rejection { grid-row: rejection; }
+  #home-ask-input-area > .home-ask-mobile-reply {
+    grid-row: reply;
+    margin: 0;
+    padding: .15rem .5rem .3rem;
+    border: 0;
+    background: none;
+  }
+  #home-ask-input-area > .home-ask-model-picker { grid-area: controls / 1; }
+  #home-ask-composer {
+    grid-area: controls / 2;
+    padding-inline: 3px;
+  }
+  /* The retry status replaces duplicate plan text; its details remain one tap away. */
+  #home-ask-input-area:has([data-ask-send][type="button"]) > .home-ask-mobile-reply {
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    line-height: 20px;
+  }
+  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-action:not([hidden])) > .home-ask-mobile-reply {
+    line-height: 40px;
+    padding: 0 48px 0 .5rem;
+  }
+  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-reply:not([hidden])) > .home-ask-mobile-action {
+    grid-row: reply;
+    justify-self: end;
+    align-self: center;
+    position: relative;
+    grid-template-columns: auto;
+    padding: 0;
+  }
+  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-reply:not([hidden]))
+  .home-ask-mobile-action .home-ask-plan-preview { display: none; }
+  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-reply:not([hidden]))
+  .home-ask-mobile-action .home-ask-plan-icon { min-width: 44px; min-height: 44px; }
   #home-ask-composer textarea { padding-inline: 0; }
   #home-ask-composer textarea::placeholder { white-space: nowrap; }
   .home-ask-model-picker {

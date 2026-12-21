@@ -90,3 +90,23 @@ it("uses the Stop signal directly for Claude planning without starting an app st
   const result=await runAskPlan({...request,model:"host-claude-code:claude-sonnet-5-5"},{modelPlan,signal:stop.signal});
   expect(result.result).toEqual(okay);
 });
+
+it("does not retry Groq authentication or quota failures or launch another provider", async () => {
+  for (const status of [401, 429]) {
+    const modelPlan=vi.fn().mockRejectedValue(Object.assign(Error("untrusted provider detail"),{askStatusCode:status}));
+    const out=await runAskPlan({...request,question:"Plot the wind for a sailing launch and explain the safety criteria",
+      model:"browser-groq"},{modelPlan,signal:new AbortController().signal});
+    expect(modelPlan).toHaveBeenCalledTimes(1);
+    expect(out.result).toEqual({status:"invalid"});
+    expect(out.providerFailure).toMatch(status===401?/Groq rejected/:/Groq is rate-limited/);
+    expect(out.attempts[0].reason).not.toContain("untrusted");
+  }
+});
+
+it("repairs a Groq JSON rejection once and still accepts a verified query", async () => {
+  const modelPlan=vi.fn().mockRejectedValueOnce(Object.assign(Error("invalid result"),{askStatusCode:422})).mockResolvedValueOnce(okay);
+  const out=await runAskPlan({...request,model:"browser-groq"},{modelPlan,signal:new AbortController().signal});
+  expect(modelPlan).toHaveBeenCalledTimes(2);
+  expect(out.result).toEqual(okay);
+  expect(out.attempts.map(a=>a.state)).toEqual(["rejected","accepted"]);
+});

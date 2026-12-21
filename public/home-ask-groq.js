@@ -15,10 +15,10 @@ const sessionChoice = Object.freeze({ id: "session-groq", label: groqModelLabel 
 const object = (x) => x && typeof x === "object" && !Array.isArray(x) ? x : {};
 async function readJson(response, maxBytes) {
   if (response.status === 401 || response.status === 403)
-    throw new Error("Groq didn’t accept this API key.");
-  if (response.status === 429) throw new Error("Groq’s rate limit was reached. Try again later.");
+    throw Object.assign(new Error("Groq didn’t accept this API key."), {askStatusCode:response.status});
+  if (response.status === 429) throw Object.assign(new Error("Groq’s rate limit was reached. Try again later."), {askStatusCode:429});
   if (!response.ok || !response.body || Number(response.headers.get("content-length")) > maxBytes)
-    throw new Error("Groq didn’t return a usable response.");
+    throw Object.assign(new Error("Groq didn’t return a usable response."), {askStatusCode:response.ok ? 503 : response.status});
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let bytes = 0, content = "";
@@ -45,7 +45,7 @@ export async function requestGroqJSON(input, key, signal, transport = fetch) {
   const response = await transport(base + "/chat/completions", {
     ...options, method: "POST", headers: { ...options.headers, "Content-Type": "application/json" },
     body: JSON.stringify({
-      model, temperature: 0, max_completion_tokens: 768, stream: false, reasoning_effort: "low",
+      model, temperature: 0, max_completion_tokens: 1536, stream: false, reasoning_effort: "low",
       response_format: { type: "json_schema", json_schema: { name: input.name, strict: true, schema: input.schema } },
       messages: [{ role: "system", content: input.instructions }, { role: "user", content: JSON.stringify(input.input) }],
     }),

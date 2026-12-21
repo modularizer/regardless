@@ -66,9 +66,9 @@ async function draft(input: unknown, owner: string) {
   }
   return planObservation(input);
 }
-const browserPosts = new Map<string, (input: unknown, owner: string) => Promise<unknown>>([
+const browserPosts = new Map<string, (input: unknown, owner: string, signal?: AbortSignal) => Promise<unknown>>([
   ["connectWeatherServer", (input) => syncServerConnection(input)],
-  ["planHomeAsk", (input) => planHomeAsk(input)],
+  ["planHomeAsk", (input, _owner, signal) => planHomeAsk(input, undefined, signal)],
   ["askHistory", (input) => historicalAnswer(input)],
   ["draftObservation", draft],
   ["listCalendarEvents", (_input, owner) => localPersonal.calendarEvents(owner)],
@@ -136,7 +136,7 @@ globalThis.fetch = async (input, options) => {
     if (method === "POST" && (post || additional)) {
       if (request.headers.get("x-regardless-local") !== "1") return json({ error: "Only the local dashboard can use this action." }, 403);
       const body = await readJSON(request);
-      result = post ? await post(body, request.headers.get("x-regardless-profile") ?? primaryProfileId) : await additional?.(body);
+      result = post ? await post(body, request.headers.get("x-regardless-profile") ?? primaryProfileId, signal) : await additional?.(body);
     } else {
       const query = Object.fromEntries(url.searchParams);
       result = handler ? await handler(query) : await additional?.(query);

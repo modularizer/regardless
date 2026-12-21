@@ -15,7 +15,15 @@ const fixture = `
 try { const { mountHomeAsk } = await import("/home-ask.js");
 mountHomeAsk({
   context: () => ({ today: "2026-12-20" }), profile: "fixture",
-  readModels: async () => ({ models: [{ id: "browser-device", label: "Fixture model", ready: true }] }),
+  readModels: async () => ({ models: [
+    { id: "browser-device", label: "Fixture model", ready: true, local: true },
+    { id: "browser-groq", label: "openai/gpt-oss-20b", ready: true },
+  ] }),
+  plan: async ({ model }) => {
+    if (model !== "browser-groq") throw Error("Wrong fixture model");
+    window.groqRequests = (window.groqRequests ?? 0) + 1;
+    throw Object.assign(Error("private fixture provider response"), {askStatusCode:429});
+  },
 });
 window.askDockReady = true; } catch(error) { window.fixtureError = String(error.stack ?? error); }
 `;
@@ -46,6 +54,41 @@ async function until(code, message) {
   console.error(await js('({ready:window.askDockReady,error:window.fixtureError,label:document.querySelector("#home-ask-model span")?.textContent,scripts:[...document.scripts].map(s=>s.src)})'));
   throw new Error(message);
 }
+async function askStatusKeepsOneRow(inputWidth) {
+  for (const state of ["busy", "error"]) {
+    const layout = await js(`((state) => {
+      const query = (selector) => document.querySelector(selector);
+      const action = query(".home-ask-mobile-action");
+      const reply = query(".home-ask-mobile-reply");
+      const send = query("[data-ask-send]");
+      // Inject retry and failure states into the production Ask surfaces, not a test layout.
+      action.innerHTML = '<div class="home-ask-plan-preview"><small>AI attempted · 2 steps</small><span>Checking the model’s plan against your request</span></div><button class="home-ask-plan-icon" aria-label="Plan details">?</button>';
+      action.hidden = state !== "busy";
+      reply.hidden = false;
+      reply.textContent = state === "busy" ? "Checking another plan…" :
+        "Couldn’t check that forecast. Try a different available model, or try an exact weather search.";
+      send.type = state === "busy" ? "button" : "submit";
+      const rect = (selector) => query(selector).getBoundingClientRect().toJSON();
+      return {
+        settings: rect(".home-ask-model-picker"), field: rect("#home-ask-composer textarea"),
+        mic: rect("[data-ask-mic]"), send: rect("[data-ask-send]"), form: rect("#home-ask-composer"),
+        status: reply.getBoundingClientRect().toJSON(), plan: rect(".home-ask-mobile-action .home-ask-plan-icon"),
+        unboxed: getComputedStyle(reply).backgroundColor === "rgba(0, 0, 0, 0)" && getComputedStyle(reply).borderTopWidth === "0px",
+      };
+    })(${JSON.stringify(state)})`);
+    assert.ok(layout.settings.right <= layout.field.left && layout.field.right <= layout.mic.left &&
+      layout.mic.right <= layout.send.left && Math.abs(layout.settings.top - layout.field.top) <= 10 &&
+      Math.abs(layout.mic.top - layout.field.top) <= 3 && Math.abs(layout.send.top - layout.field.top) <= 3 &&
+      Math.abs(layout.field.width - inputWidth) <= 1, JSON.stringify({ state, layout, inputWidth }));
+    assert.ok(layout.unboxed && layout.status.bottom <= layout.settings.top && layout.status.bottom <= layout.form.top &&
+      layout.status.width >= layout.form.width, JSON.stringify({ state, layout }));
+    if (state === "busy")
+      assert.ok(layout.status.height <= 44 && Math.abs(layout.plan.top - layout.status.top) <= 6, JSON.stringify(layout));
+  }
+  await js(`document.querySelector(".home-ask-mobile-action").hidden = true;
+    document.querySelector(".home-ask-mobile-reply").hidden = true;`);
+}
+
 async function run() {
   await app.whenReady();
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -90,6 +133,7 @@ async function run() {
       box.toggle.width >= 44 && box.toggle.height >= 44 && box.field.width >= 115 &&
       box.dock.height <= 67 && box.labelHidden && box.scrollWidth === width, JSON.stringify(box));
     assert.match(box.name, /^Ask model: Fixture model/);
+    await askStatusKeepsOneRow(box.field.width);
     await js("document.querySelector('#home-ask-model').click()");
     const popup = await js(`(() => {
       const el = document.querySelector("#home-ask-model-options"), r = el.getBoundingClientRect();
@@ -118,6 +162,24 @@ async function run() {
 
   await js(`(() => {
     document.querySelector("#home-ask-model").click();
+    document.querySelector('#home-ask-model-options [data-choice="program:Groq API"]').click();
+    document.querySelector('#home-ask-model-options [data-choice="browser-groq"]').click();
+    const composer = document.querySelector("#home-ask-composer");
+    const input = composer.querySelector("textarea");
+    input.value = "Would a picnic be ruined by an ill-tempered wind?";
+    input.dispatchEvent(new Event("input", {bubbles:true}));
+    composer.requestSubmit();
+  })()`);
+  await until(`(() => {
+    const reply = document.querySelector(".home-ask-mobile-reply");
+    return !reply.hidden && reply.textContent.startsWith("Groq is rate-limited") &&
+      document.querySelector("#home-ask-composer textarea").getBoundingClientRect().width >= 115;
+  })()`, "The rejected Groq request did not show a concise mobile error");
+  assert.equal(await js("window.groqRequests"), 1, "Do not retry a rate limit");
+  assert.equal(await js('document.querySelector(".home-ask-mobile-reply").textContent.includes("private fixture")'), false);
+
+  await js(`(() => {
+    document.querySelector("#home-ask-model").click();
     document.querySelector('#home-ask-model-options [data-choice=""]').click();
   })()`);
   assert.equal(await js("document.querySelector('#home-ask-model-options').hidden"), true);
@@ -130,7 +192,7 @@ async function run() {
     return Boolean(toggle.querySelector("span").getClientRects().length &&
       toggle.getBoundingClientRect().bottom <= input.getBoundingClientRect().top);
   })()`), true);
-  console.log("320–430px: compact forecast spacing and a single Ask row; real model picker opens and restores focus; desktop label retained.");
+  console.log("320–430px: Ask stays in one row when idle, retrying, or showing an error. Model selection, focus return, and desktop layout passed.");
 }
 const timer = setTimeout(() => app.exit(1), 15000);
 void run().then(() => finish(0), (error) => { console.error(error); finish(1); });

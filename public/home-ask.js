@@ -1611,7 +1611,7 @@ export function mountHomeAsk({
           modelPlan,
           signal,
           countFollowup,
-          onAttempt: (last, attempts) => {
+          onAttempt: (last, attempts, willRetry) => {
             if (last.state === "accepted" && attempts.length === 1) return;
             planTrail = compact(attempts);
             record.action = {
@@ -1624,8 +1624,8 @@ export function mountHomeAsk({
             showAction(record.action, response);
             paintPlanPreview(mobileAction, record.action);
             mobileAction.hidden = false;
-            if (["rejected", "unavailable"].includes(last.state)) {
-              response.textContent = "Checking another plan…";
+            if (willRetry && ["rejected", "unavailable"].includes(last.state)) {
+              response.textContent = last.state === "unavailable" ? "Retrying the connection…" : "Checking the query…";
               showMobileReply(response.textContent);
               status(response.textContent);
             }
@@ -1636,6 +1636,12 @@ export function mountHomeAsk({
         verifiedFallback = outcome.verifiedFallback === true;
         if (outcome.attempts.length > 1 || verifiedFallback || (!result.card && outcome.attempts.length))
           planTrail = compact(outcome.attempts);
+        if (outcome.providerFailure && !result.card) {
+          response.textContent = outcome.providerFailure;
+          showMobileReply(response.textContent);
+          status(response.textContent);
+          return;
+        }
         if (outcome.issue && !result.card && askPlotScopeIssue(question, null, here.today)) {
           response.textContent = "The model didn’t produce a query that matches the full request. See Plan details for what it tried.";
           showMobileReply(response.textContent);
@@ -1644,7 +1650,8 @@ export function mountHomeAsk({
         }
         if (outcome.lastError && !result.card && !outcome.issue) throw outcome.lastError;
         if (result.status === "unconfigured") {
-          response.textContent = "That model is unavailable. Choose another model above Ask, or try an exact weather search.";
+          response.textContent = "That model is unavailable. Choose another model or try an exact weather search.";
+          showMobileReply(response.textContent);
           void loadModels();
           status(response.textContent);
           return;
@@ -1846,6 +1853,7 @@ export function mountHomeAsk({
       if (directResearch || card?.view === "workflow" || tryResearch) {
         if (!chosenModel || !researchScope) {
           response.textContent = "Choose an AI model to run a multi-step research request.";
+          showMobileReply(response.textContent);
           status(response.textContent);
           return;
         }
@@ -1914,7 +1922,7 @@ export function mountHomeAsk({
           signal.throwIfAborted();
           if (researchSignal.aborted)
             return { message: "Research timed out. See the steps that finished.", steps: workflow.steps, sources: [] };
-          workflowFailure = askFailureReason(error);
+          workflowFailure = askFailureReason(error, chosenModel);
           return { message: workflowFailure, steps: workflow.steps, sources: [] };
         });
         signal.throwIfAborted();
@@ -2105,6 +2113,7 @@ export function mountHomeAsk({
     } catch (error) {
       if (!signal.aborted) {
         response.textContent = error instanceof Error ? cleanAskLanguage(error.message) : "Couldn’t show that view.";
+        showMobileReply(response.textContent);
         status(response.textContent);
         revealRejectedReply(response, error?.rejectedReply);
         const followup = shouldAskClarification(error?.askClarification, question, { answered: Boolean(waiting) });

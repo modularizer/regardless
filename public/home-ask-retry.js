@@ -4,9 +4,19 @@ import {askCapabilityIssue, askPlotScopeIssue, askSnowYearIssue, exactSnowYearQu
 const badShape={message:"The model did not return a usable query.",repair:"Return one supported weather view or an exact typed search path. Preserve every measure, date range, grouping, location, and unit."};
 // Only known application errors are safe to show in a saved plan. Provider
 // bodies can contain account details, credentials, or unrelated diagnostics.
-export function askFailureReason(error) {
+const groqModel = (model) => ["browser-groq", "session-groq", "host-groq"].includes(model);
+
+export function askFailureReason(error, model) {
   const message=typeof error?.message==="string" ? error.message : "";
   if(error?.askStatusCode===422 || error?.rejectedReply)return "The model replied, but the app couldn’t read a valid weather plan.";
+  if(groqModel(model)){
+    if([401,403].includes(error?.askStatusCode))return "Groq rejected this connection. Reconnect in the model menu.";
+    if(error?.askStatusCode===404)return "That Groq model is unavailable. Choose another model or use an exact weather search.";
+    if(error?.askStatusCode===429)return "Groq is rate-limited. Try again later or use an exact weather search.";
+    if(error?.askStatusCode===400)return "Groq rejected the request format. You can still use an exact weather search.";
+    if(error?.askStatusCode===504 || error?.name==="TimeoutError")return "Groq took too long to answer. Try again or use an exact weather search.";
+    if(error?.askStatusCode>=500 || error instanceof TypeError)return "Couldn’t reach Groq. Try again or use an exact weather search.";
+  }
   if(/^Another Regardless request is still using the local Claude Code bridge\./.test(message))
     return "Another Regardless request is still using the local Claude Code bridge.";
   if(/^The Claude service is temporarily throttled or busy\./.test(message))
@@ -27,15 +37,15 @@ export function askFailureReason(error) {
 }
 
 /** Keep the original question intact, retry only model planning, and never run a rejected query. */
-export async function runAskPlan(request,{modelPlan,signal,onAttempt,countFollowup,maxAttempts,budgetMs=request.model?.startsWith("host-claude-code:") ? null : 135_000}) {
+export async function runAskPlan(request,{modelPlan,signal,onAttempt,countFollowup,maxAttempts,budgetMs=request.model?.startsWith("host-claude-code:") ? null : groqModel(request.model) ? 40_000 : 135_000}) {
   const budget=budgetMs===null ? signal : AbortSignal.any([signal,AbortSignal.timeout(budgetMs)]);
   const attempts=[];
-  let issue=undefined, lastError;
+  let issue=undefined, lastError, providerFailure;
   const annual=countFollowup ? null : exactSnowYearQuery(request.question,request.today);
-  const attemptsAllowed=maxAttempts ?? (countFollowup || annual ? 2 : 4);
+  const attemptsAllowed=maxAttempts ?? (countFollowup || annual || groqModel(request.model) ? 2 : 4);
   const scopedIssue=candidate=>countFollowup ? countFollowupIssue(countFollowup,candidate,request.today) :
     askSnowYearIssue(annual,candidate,request.today);
-  const add=attempt=>{attempts.push(attempt);onAttempt?.(attempt,[...attempts]);};
+  const add=(attempt,willRetry=false)=>{attempts.push(attempt);onAttempt?.(attempt,[...attempts],willRetry);};
   for(let i=0;i<attemptsAllowed && !budget.aborted;i++){
     signal.throwIfAborted();
     let result;
@@ -47,12 +57,17 @@ export async function runAskPlan(request,{modelPlan,signal,onAttempt,countFollow
       if(error?.name==="AbortError" && !budget.aborted)throw error;
       issue=scopedIssue(null) ?? askPlotScopeIssue(request.question,null,request.today) ?? badShape;
       const rejected=error?.askStatusCode===422 || Boolean(error?.rejectedReply);
-      add({number:i+1,state:rejected ? "rejected" : "unavailable",reason:askFailureReason(error)});
-      if(!rejected && (/^The host Claude Code connection isn’t ready\./.test(error?.message ?? "") ||
-        [400,403,429].includes(error?.askStatusCode)))break;
+      const reason=askFailureReason(error,request.model);
+      providerFailure=rejected ? undefined : reason;
+      const terminal=!rejected && (/^The host Claude Code connection isn’t ready\./.test(error?.message ?? "") ||
+        [400,401,403,404,429].includes(error?.askStatusCode));
+      add({number:i+1,state:rejected ? "rejected" : "unavailable",reason},
+        !terminal && i+1<attemptsAllowed && !budget.aborted);
+      if(terminal)break;
       continue;
     }
     signal.throwIfAborted();
+    providerFailure=undefined;
     if(result?.status==="unconfigured" && !countFollowup && !annual)return {result,attempts};
     if(result?.status==="unconfigured") {
       add({number:i+1,state:"unavailable",reason:"The selected model is unavailable."});
@@ -70,7 +85,7 @@ export async function runAskPlan(request,{modelPlan,signal,onAttempt,countFollow
       return {result:countFollowup ? {...result,card:countFollowup.card} : result,attempts};
     }
     issue??=badShape;
-    add({number:i+1,state:"rejected",card:candidate,reason:issue.message});
+    add({number:i+1,state:"rejected",card:candidate,reason:issue.message},i+1<attemptsAllowed && !budget.aborted);
   }
   signal.throwIfAborted();
   const exact=attempts.length ? countFollowup?.card ?? annual?.card ?? exactWinterRecovery(request.question,request.today) : null;
@@ -78,6 +93,7 @@ export async function runAskPlan(request,{modelPlan,signal,onAttempt,countFollow
     add({state:"verified",card:exact,reason:"Regardless matched every term to a supported query after trying the selected model."});
     return {result:{status:"ready",card:exact},attempts,verifiedFallback:true};
   }
+  if(providerFailure)return {result:{status:"invalid"},attempts,issue,lastError,providerFailure};
   if(requestsPlot(request.question) && attempts.length && !askPlotScopeIssue(request.question,null,request.today))
     return {result:{status:"ready",card:{view:"workflow"}},attempts,issue,lastError};
   return {result:{status:"invalid"},attempts,issue,lastError};

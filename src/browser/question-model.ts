@@ -19,6 +19,27 @@ let busy = false;
 let calls: number[] = [];
 const record = (x: unknown): Record<string, unknown> => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x)) : {};
 
+class BrowserModelError extends Error {
+  readonly code = "ask_browser_model";
+  constructor(readonly status: number, message: string) { super(message); }
+}
+
+async function responseFailure(response: Response) {
+  // Read only a bounded error code; never surface provider diagnostics or credentials.
+  if (response.status === 400 && response.body) {
+    const data = await boundedBytes(response.body, 8_192).then(
+      (bytes) => { try { return record(JSON.parse(new TextDecoder().decode(bytes))); } catch { return {}; } },
+      () => ({}),
+    );
+    if (record(record(data).error).code === "json_validate_failed")
+      return new BrowserModelError(422, "The provider returned an invalid structured answer.");
+  } else {
+    await response.body?.cancel().catch(() => undefined);
+  }
+  return new BrowserModelError(response.status >= 400 && response.status < 600 ? response.status : 503,
+    "The selected model could not complete the request.");
+}
+
 function modelChanged() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event("regardless-browser-model-change"));
 }
@@ -66,19 +87,21 @@ export async function prepareDeviceModel() {
   session.destroy();
 }
 
-export async function interpretBrowserQuestion(input: ParserRequest, transport: typeof fetch = fetch, requested?: string): Promise<unknown> {
+export async function interpretBrowserQuestion(input: ParserRequest, transport: typeof fetch = fetch, requested?: string, cancellation?: AbortSignal): Promise<unknown> {
   const selected: Config | undefined = requested === undefined ? config
     : requested === "browser-device" ? { kind: "device" }
     : config?.kind === "remote" && requested === config.id ? config : undefined;
-  if (!selected) throw new Error("No browser model selected.");
+  if (!selected) throw new BrowserModelError(404, "No browser model selected.");
   const now = Date.now();
   calls = calls.filter(time => time + 60_000 > now);
-  if (busy || calls.length >= 8) throw new Error("The question interpreter is busy.");
+  if (busy || calls.length >= 8) throw new BrowserModelError(429, "The question interpreter is busy.");
   calls.push(now);
   busy = true;
-  const signal = AbortSignal.timeout(18_000);
+  const timeout = AbortSignal.timeout(18_000);
+  const signal = cancellation ? AbortSignal.any([timeout, cancellation]) : timeout;
   let output: unknown;
   try {
+    signal.throwIfAborted();
     if (selected.kind === "device") {
       const api = nativeModel();
       if (!api || await api.availability() !== "available")
@@ -98,7 +121,7 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
         method: "POST", credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer", signal,
         headers: { "Content-Type": "application/json", ...(selected.key ? { Authorization: "Bearer " + selected.key } : {}) },
         body: JSON.stringify({
-          model: selected.model, temperature: 0, max_completion_tokens: 768, stream: false,
+          model: selected.model, temperature: 0, max_completion_tokens: selected.url === groqURL ? 1536 : 768, stream: false,
           ...(selected.url === groqURL && /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model) ? { reasoning_effort: "low" } : {}),
           response_format: (selected.url !== groqURL || /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model))
             ? { type: "json_schema", json_schema: { name: input.name, strict: true, schema: input.schema } }
@@ -107,16 +130,26 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
             { role: "user", content: JSON.stringify(input.input) }],
         }),
       });
-      if (!response.ok || !response.body) throw new Error("The selected model did not return a response.");
+      if (!response.ok) throw await responseFailure(response);
+      if (!response.body) throw new BrowserModelError(503, "The selected model returned no response.");
       const parsed = record(JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, 32_768))));
       const choice = Array.isArray(parsed.choices) ? record(parsed.choices[0]) : {};
       const message = record(choice.message);
       if (choice.finish_reason !== "stop" || message.role !== "assistant" || (message.tool_calls != null && (!Array.isArray(message.tool_calls) || message.tool_calls.length > 0)))
-        throw new Error("The selected model did not finish a plain JSON response.");
+        throw new BrowserModelError(422, "The selected model did not finish a plain JSON response.");
       output = message.content;
     }
-    if (typeof output !== "string" || output.length > 4_096) throw new Error("The interpreter output was not valid bounded JSON.");
+    signal.throwIfAborted();
+    if (typeof output !== "string" || output.length > 4_096)
+      throw new BrowserModelError(422, "The interpreter output was not valid bounded JSON.");
     return JSON.parse(output);
+  } catch (error) {
+    cancellation?.throwIfAborted();
+    if (timeout.aborted) throw new BrowserModelError(504, "The selected model took too long to answer.");
+    if (error instanceof SyntaxError) throw new BrowserModelError(422, "The selected model returned invalid JSON.");
+    if (error instanceof TypeError && selected.kind === "remote")
+      throw new BrowserModelError(503, "The browser could not reach the selected model.");
+    throw error;
   } finally { busy = false; }
 }
 
