@@ -219,7 +219,7 @@ export function parseWeatherSearch(path, localToday) {
     return fail(dailyArchive ? "Choose a date range of up to five years." : "Choose a date range of up to 64 days.");
   const estimate = extras.get("source") === "estimates";
   return {
-    filters, groups, steps, availableThrough, scope, lead, from, until, count, estimate, rolling, dailyArchive, batch, model: extras.get("model")?.slice(6),
+    filters, groups, steps, availableThrough, scope, lead, from, until, count, estimate, measurementsOnly: extras.get("source") === "measurements", rolling, dailyArchive, batch, model: extras.get("model")?.slice(6),
     title: scope === "archive" ? "Forecasts made " + lead + (lead === 1 ? " day ahead" : " days ahead") :
       estimate ? "Historical estimates" : windowLabel[scope],
   };

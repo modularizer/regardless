@@ -634,7 +634,7 @@ export function mountHomeWeatherSearch({ panel, path: initialPath, fetchData, to
               rows.push({ ...day, source: day.source ?? data.source });
             if (data.archiveUnavailable) issue = true;
           } else {
-            rows.push(...await pastRows(part, search.filters, search.estimate, true, search.groups));
+            rows.push(...await pastRows(part, search.filters, search.estimate, !search.measurementsOnly, search.groups));
           }
         })));
         if (signal.aborted) return;

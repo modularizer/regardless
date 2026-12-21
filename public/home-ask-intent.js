@@ -334,6 +334,20 @@ export function askCapabilityIssue(question, card) {
   return null;
 }
 
+/** Exact, self-contained snowfall streaks use linked completed days, not a forecast or a model guess. */
+export function exactSnowStreak(question, today) {
+  if (typeof question !== "string") return null;
+  const text = question.trim().replace(/[?!.]+$/, "");
+  const match = /^(?:when (?:was|is) the last (?:time|day)(?: (?:we|it) (?:got|had|saw|received))?|when did (?:we|it) last (?:get|have|see|receive)) (two|three|four|five|six|seven|[2-7]) (?:consecutive snow(?:fall)? days|snow(?:fall)? days (?:in a row|straight)|days (?:of|with) snow(?:fall)? (?:in a row|straight))(?: (here|near me)| (in|near|around|at|for) ([\p{L}][\p{L}\p{M} .'\-]{1,60}(?:,\s*[\p{L} .'\-]{2,30})?))?(?:[ ,]+(?:measurements only|no estimates))?$/iu.exec(text);
+  if (!match) return null;
+  const named = match[4] ? namedAskLocation("Snow " + match[3] + " " + match[4]) : null;
+  if (match[4] && (!named || named.locationDate || /\b(?:today|yesterday|tomorrow|last|next|this)\s+(?:\w+\s*)*$/i.test(match[4]))) return null;
+  const n = ["two", "three", "four", "five", "six", "seven"].indexOf(match[1].toLowerCase()) + 2;
+  const condition = "snow/gt/0/in";
+  const path = "/" + Array(Number(match[1]) || n).fill(condition).join("/followed-by/") + "/past/measurements";
+  return validateAskCard({ view: "search", path, ...(named ? { location: named.location } : {}) }, today);
+}
+
 /** The Ask fast path is opt-in per grammar, never "whatever the local parser returned." */
 export function automaticAskCard(question, context, { firstQuestion, explicitReferenceOnly = false, exact = false } = {}) {
   if(typeof question!=="string" || !question.trim())return null;

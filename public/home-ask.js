@@ -22,6 +22,7 @@ import { createAskGroqConnection } from "./home-ask-groq.js";
 import { checksum } from "./home-ask-checksum.js";
 import {
   anchorAskToReference,
+  exactSnowStreak,
   askCapabilityGap,
   askCapabilityIssue,
   askPlotScopeIssue,
@@ -1561,7 +1562,9 @@ export function mountHomeAsk({
           return command && !command.error;
         }),
       );
+      const streak = !waiting && !shortcut ? exactSnowStreak(question, here.today) : null;
       const direct =
+        (streak && (streak.location || homeContext?.()?.place) && streak) ||
         (!dictated && !waiting && validateAskCard(weatherUi?.comparisonCard?.(question), here.today)) ||
         ((!dictated || shortcut?.path || question.startsWith("/")) &&
           automaticAskCard(

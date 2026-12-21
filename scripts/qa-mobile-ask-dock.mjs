@@ -22,7 +22,32 @@ window.SpeechRecognition = class {
 window.fixtureWords = (text, isFinal = false) =>
   window.fixtureSpeech.onresult({ results: [Object.assign([{ transcript: text }], { isFinal })] });
 try { const { mountHomeAsk } = await import("/home-ask.js");
+const { mountHomeWeatherSearch } = await import("/home-weather-search.js");
+const place = { name: "Near me", latitude: 44.0582, longitude: -121.3153, timezone: "America/Los_Angeles" };
+const today = () => "2026-12-20";
+window.weatherCalls = [];
+const measured = [17, 18, 19].map(n => ({
+  date: "2026-12-" + n, kind: "station", snowfallCm: n - 16, source: "Fixture weather station", distanceKm: 3,
+}));
+const search = mountHomeWeatherSearch({
+  panel: document.querySelector("#home-weather-search"), today, place: () => place,
+  query: () => ({}),
+  fetchData: async (endpoint) => {
+    const [name, query] = endpoint.split("?");
+    const params = Object.fromEntries(new URLSearchParams(query));
+    window.weatherCalls.push({ name, params });
+    if (name !== "homePastWeather" || params.observationSource !== "station") throw Error("Unexpected lookup");
+    const first = new Date(Date.parse(params.end) - (Number(params.count) - 1) * 86400000).toISOString().slice(0, 10);
+    return { days: measured.filter(({ date }) => date >= first && date <= params.end) };
+  },
+});
 mountHomeAsk({
+  homeContext: () => ({ place, prefix: "/here" }),
+  open: async (card, signal) => {
+    const answer = await search(card.path, signal);
+    window.weatherAnswer = answer;
+    return { card, answer };
+  },
   context: () => ({ today: "2026-12-20" }), profile: "fixture",
   readModels: async () => ({ models: [
     { id: "browser-device", label: "Fixture model", ready: true, local: true },
@@ -239,6 +264,23 @@ async function run() {
   assert.equal(await js('document.querySelector(".home-ask-dictation-notice").hidden'), true, "Clear dictation guidance once the draft is sent");
   assert.equal(await js("window.groqRequests"), 1, "Do not retry a rate limit");
   assert.equal(await js('document.querySelector(".home-ask-mobile-reply").textContent.includes("private fixture")'), false);
+
+  // The exact dictated streak runs through the real Ask and weather search entry points,
+  // including after a previous, unrelated model attempt.
+  await js(`(() => {
+    const form = document.querySelector("#home-ask-composer");
+    form.querySelector("[data-ask-mic]").click();
+    fixtureWords("when was the last time we got three snow days in a row", true);
+    form.querySelector("[data-ask-send]").click();
+  })()`);
+  await until("window.weatherAnswer?.date === '2026-12-17'", "Dictated streak didn't open the measured archive");
+  assert.equal(await js("window.groqRequests"), 1, "An exact weather streak should not need inference");
+  assert.equal(await js('document.querySelector(".home-ask-mobile-clarification").hidden'), true);
+  assert.equal(await js('document.querySelector(".home-ask-dictation-notice").hidden'), true);
+  assert.deepEqual(await js(`[...document.querySelectorAll(".weather-match-sequence [data-ask-day]")]
+    .map(link => link.dataset.askDay)`), ["2026-12-18", "2026-12-19"]);
+  assert.equal(await js(`window.weatherCalls.length > 0 && window.weatherCalls.every(({ params }) =>
+    params.latitude === "44.0582" && params.longitude === "-121.3153" && params.observationSource === "station" && params.dailyArchive === "snow" && !params.stormReports)`), true);
 
   await js(`(() => {
     document.querySelector("#home-ask-model").click();
