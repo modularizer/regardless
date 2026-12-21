@@ -12,6 +12,15 @@ const home = (await readFile(new URL("home.html", publicRoot), "utf8"))
   .replace("</body>", '<script type="module" src="/fixture.js"></script></body>');
 // Mount the real Ask component, but keep the model catalog and speech local to the test.
 const fixture = `
+// Exercise the Android speech lifecycle without recording or using a speech service.
+Object.defineProperty(navigator, "userAgentData", { value: { mobile: true } });
+window.SpeechRecognition = class {
+  start() { window.fixtureSpeech = this; this.onstart(); }
+  stop() { this.onend(); }
+  abort() { this.onend(); }
+};
+window.fixtureWords = (text, isFinal = false) =>
+  window.fixtureSpeech.onresult({ results: [Object.assign([{ transcript: text }], { isFinal })] });
 try { const { mountHomeAsk } = await import("/home-ask.js");
 mountHomeAsk({
   context: () => ({ today: "2026-12-20" }), profile: "fixture",
@@ -89,6 +98,56 @@ async function askStatusKeepsOneRow(inputWidth) {
     document.querySelector(".home-ask-mobile-reply").hidden = true;`);
 }
 
+async function checkDictationDock(width, idleWidth) {
+  const question = "when was the last time we got three snow days in a row";
+  const geometry = () => js(`(() => {
+    const query = (s) => document.querySelector(s);
+    const rect = (el) => el.getBoundingClientRect().toJSON();
+    const form = query("#home-ask-composer");
+    const notice = query(".home-ask-dictation-notice");
+    const field = form.querySelector("textarea");
+    const choices = query(".home-ask-mobile-clarification");
+    return {
+      notice: rect(notice), noticeHidden: notice.hidden,
+      form: rect(form), field: rect(field), value: field.value,
+      send: rect(form.querySelector("[data-ask-send]")), mic: rect(form.querySelector("[data-ask-mic]")),
+      choices: rect(choices), scrollWidth: document.documentElement.scrollWidth,
+    };
+  })()`);
+  const inBounds = (box) => {
+    assert.ok(Math.abs(box.field.width - idleWidth) <= 1 && box.field.right <= box.mic.left &&
+      box.send.right <= box.form.right && box.form.right <= width && box.scrollWidth === width &&
+      box.field.height <= 82, JSON.stringify({ width, idleWidth, box }));
+  };
+  await js(`document.querySelector("[data-ask-mic]").click();
+    fixtureWords(${JSON.stringify(question)});`);
+  let box = await geometry();
+  inBounds(box);
+  assert.equal(box.value, question);
+  assert.ok(!box.noticeHidden && box.notice.bottom <= box.form.top, JSON.stringify(box));
+  await js(`fixtureWords(${JSON.stringify(question)}, true);
+    document.querySelector("[data-ask-mic]").click();`);
+  box = await geometry();
+  inBounds(box);
+  assert.equal(box.value, question);
+  // Match the submitted mobile layout where a clarification and speech status coexist.
+  await js(`(() => {
+    const screen = document.querySelector(".home-ask-mobile-clarification");
+    screen.textContent = "Which location would you like the snow data for?";
+    screen.hidden = false;
+  })()`);
+  box = await geometry();
+  inBounds(box);
+  assert.ok(box.choices.bottom <= box.form.top);
+  await js(`(() => {
+    const screen = document.querySelector(".home-ask-mobile-clarification");
+    screen.hidden = true;
+    const field = document.querySelector("#home-ask-composer textarea");
+    field.value = "";
+    field.dispatchEvent(new Event("input", {bubbles: true}));
+  })()`);
+}
+
 async function run() {
   await app.whenReady();
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
@@ -133,6 +192,7 @@ async function run() {
       box.toggle.width >= 44 && box.toggle.height >= 44 && box.field.width >= 115 &&
       box.dock.height <= 67 && box.labelHidden && box.scrollWidth === width, JSON.stringify(box));
     assert.match(box.name, /^Ask model: Fixture model/);
+    await checkDictationDock(width, box.field.width);
     await askStatusKeepsOneRow(box.field.width);
     await js("document.querySelector('#home-ask-model').click()");
     const popup = await js(`(() => {
@@ -166,8 +226,9 @@ async function run() {
     document.querySelector('#home-ask-model-options [data-choice="browser-groq"]').click();
     const composer = document.querySelector("#home-ask-composer");
     const input = composer.querySelector("textarea");
-    input.value = "Would a picnic be ruined by an ill-tempered wind?";
-    input.dispatchEvent(new Event("input", {bubbles:true}));
+    composer.querySelector("[data-ask-mic]").click();
+    fixtureWords("Would a picnic be ruined by an ill-tempered wind?", true);
+    composer.querySelector("[data-ask-mic]").click();
     composer.requestSubmit();
   })()`);
   await until(`(() => {
@@ -175,6 +236,7 @@ async function run() {
     return !reply.hidden && reply.textContent.startsWith("Groq is rate-limited") &&
       document.querySelector("#home-ask-composer textarea").getBoundingClientRect().width >= 115;
   })()`, "The rejected Groq request did not show a concise mobile error");
+  assert.equal(await js('document.querySelector(".home-ask-dictation-notice").hidden'), true, "Clear dictation guidance once the draft is sent");
   assert.equal(await js("window.groqRequests"), 1, "Do not retry a rate limit");
   assert.equal(await js('document.querySelector(".home-ask-mobile-reply").textContent.includes("private fixture")'), false);
 
@@ -192,7 +254,7 @@ async function run() {
     return Boolean(toggle.querySelector("span").getClientRects().length &&
       toggle.getBoundingClientRect().bottom <= input.getBoundingClientRect().top);
   })()`), true);
-  console.log("320–430px: Ask stays in one row when idle, retrying, or showing an error. Model selection, focus return, and desktop layout passed.");
+  console.log("320–430px: Ask stays in one row when idle, dictating, reviewing, retrying, or showing an error. Model selection, focus return, and desktop layout passed.");
 }
 const timer = setTimeout(() => app.exit(1), 15000);
 void run().then(() => finish(0), (error) => { console.error(error); finish(1); });

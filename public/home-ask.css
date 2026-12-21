@@ -1758,17 +1758,26 @@ button.home-ask-model-row:focus-visible {
   .weather-ask-coast-stations .weather-ask-marine-chart { height:.8rem; }
 }
 
+.home-ask-dictation-notice {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: .25rem .5rem;
+  color: var(--ask-muted, #b6cce0);
+  font: .75rem/1.3 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
 /* The phone dock uses one row. Keep the original button, menu and focus behavior. */
 @media (width < 760px) {
   #home-ask-input-area {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: [plan] auto [question] auto [rejection] auto [reply] auto [controls] auto;
+    grid-template-rows: [plan] auto [question] auto [rejection] auto [reply] auto [dictation] auto [controls] auto;
     align-items: end;
     column-gap: 4px;
   }
   #home-ask-input-area > :is(.home-ask-mobile-action, .home-ask-mobile-clarification,
-      .home-ask-mobile-rejection, .home-ask-mobile-reply) {
+      .home-ask-mobile-rejection, .home-ask-mobile-reply, .home-ask-dictation-notice) {
     grid-column: 1 / -1;
     min-width: 0;
   }
@@ -1782,6 +1791,7 @@ button.home-ask-model-row:focus-visible {
     border: 0;
     background: none;
   }
+  #home-ask-input-area > .home-ask-dictation-notice { grid-row: dictation; }
   #home-ask-input-area > .home-ask-model-picker { grid-area: controls / 1; }
   #home-ask-composer {
     grid-area: controls / 2;
@@ -1810,7 +1820,12 @@ button.home-ask-model-row:focus-visible {
   .home-ask-mobile-action .home-ask-plan-preview { display: none; }
   #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-reply:not([hidden]))
   .home-ask-mobile-action .home-ask-plan-icon { min-width: 44px; min-height: 44px; }
-  #home-ask-composer textarea { padding-inline: 0; }
+  #home-ask-composer textarea {
+    flex: 1 1 0%;
+    width: auto;
+    padding-inline: 0;
+    max-height: min(5rem, max(40px, 22dvh));
+  }
   #home-ask-composer textarea::placeholder { white-space: nowrap; }
   .home-ask-model-picker {
     position: static;

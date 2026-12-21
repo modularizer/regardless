@@ -65,8 +65,8 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
   const notice=win.document?.createElement("div");
   if(notice){
     notice.hidden=true;
-    notice.style.cssText="font-size:.8rem;opacity:.85;padding:.35rem .75rem";
-    mic.closest?.("form")?.after(notice);
+    notice.className="home-ask-dictation-notice";
+    mic.closest?.("form")?.before(notice);
   }
   function report(text){
     status(text);
@@ -318,11 +318,16 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
       if(synthetic)return;
       if(!input.value.trim())dictatedDraft=false;
       if(run)stop(run,{discardLate:true,message:"Dictation paused while you edit."});
+      else if(!input.value.trim() && notice && !notice.hidden)report("");
     });
     win.addEventListener("pagehide",()=>stop(run,{discardLate:true,message:""}));
   }
   return {
     takeDictation(){const wasDictated=dictatedDraft;dictatedDraft=false;return wasDictated;},
-    stop(){dictatedDraft=false;stop(run,{discardLate:true,message:""});},
+    stop(){
+      dictatedDraft=false;
+      if(run)stop(run,{discardLate:true,message:""});
+      else if(notice && !notice.hidden)report("");
+    },
   };
 }
