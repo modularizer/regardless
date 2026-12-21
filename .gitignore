@@ -12,5 +12,5 @@ coverage/
 .cache/
 .tmp/
 data/
-
+.idea/
 .cloudflared/
