@@ -26,7 +26,7 @@ import { readWeatherUnits, setWeatherTemperatureUnit, weatherTemperatureSuffix }
 import { resolveLinkPlace, resolveMarineLinkPlace, resolvedPlaceLabel } from "./home-weather-link-place.js";
 import { mountHomePlaces } from "./home-places.js";
 import { bindWeatherLocation, initialWeatherPlace, rememberWeatherPlace, validWeatherPlace } from "./local-weather-location.js";
-import { setWeatherPreviewEventHandler, setWeatherPreviewLightReader } from "./home-weather-preview.js";
+import { setWeatherPreviewEventHandler, setWeatherPreviewLightReader, todayWeatherTimeline } from "./home-weather-preview.js";
 import { dateText, temp } from "./same-date-weather.js";
 import { mountStormWatch } from "./home-storm-watch.js";
 import { weatherIconLabels } from "./weather-icon.js";
@@ -205,6 +205,7 @@ let groundTerrain, appliedElevation;
 const terrainCache = new Map();
 let outlookHours = new Map();
 let recordedToday;
+let todayObservations;
 let hourlyRequest, hourlyShown;
 let releaseHourly = () => {};
 const pastHours = new Map();
@@ -529,7 +530,7 @@ const carousel = mountHomeDayCarousel({
       : modelNow && { ...modelNow, source: (forecast.source ?? "Open-Meteo") + " · Current estimate" };
     const choice = sources.query();
     // Daily forecasts do not depend on recording provenance. Only the period request includes both.
-    revisionCard.show(forecastPlaceKey(spot) + ":" + spot.timezone + ":" + choice.forecastSource, { ...geometry, current, outlookHours, ...choice });
+    revisionCard.show(forecastPlaceKey(spot) + ":" + spot.timezone + ":" + choice.forecastSource, { ...geometry, current, outlookHours, todayDetail, ...choice });
   },
 });
 
@@ -850,6 +851,32 @@ function renderSunMoon(date) {
   });
 }
 
+function todayDetail(day, detail) {
+  const date = day.date;
+  const timezone = spot.timezone;
+  const now = new Date();
+  const choice = sources.query();
+  const forecastHours = day.hourly;
+  const query = params({ ...choice, periodDate: date, periodHours: 1, observationsOnly: "1" });
+  const signal = forecastRequest?.signal;
+  const key = String(query);
+  const timeline = todayWeatherTimeline(forecastHours, null, date, timezone, now);
+  return {
+    day, date, label: "Today · Readings and forecast",
+    ...detail, source: detail?.source ?? day.source ?? forecast?.source, timeline, hourly: timeline.hourly, showHourly: true, readingsLoading: true,
+    loadTimeline: () => {
+      // A grid cell and hourly tiles share this one read. Don't query the station on hover.
+      if (!todayObservations || todayObservations.key !== key || todayObservations.signal !== signal ||
+          +now - todayObservations.at >= 5 * 60_000) {
+        const request = { key, signal, at: +now, result: fetchData("homeForecastHistory?" + query, signal) };
+        todayObservations = request;
+        void request.result.catch(() => { if (todayObservations === request) todayObservations = undefined; });
+      }
+      return todayObservations.result.then((report) => todayWeatherTimeline(forecastHours, report, date, timezone, now));
+    },
+  };
+}
+
 function renderHourly(day, localToday) {
   const past = day.date < localToday;
   const choice = sources.query().observationSource ?? "auto";
@@ -862,6 +889,7 @@ function renderHourly(day, localToday) {
       current: day.date === localToday ? forecast?.current : null,
       past,
       stormTiming: day.stormTiming,
+      detail: day.date === localToday ? model => todayDetail(day, model) : undefined,
       focusTime: calendarEvent?.date === day.date ? time => calendarForecastTime(calendarEvent, time) : undefined,
     });
     if (!strip) return;

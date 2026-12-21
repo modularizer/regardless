@@ -2027,3 +2027,37 @@
   }
   .home-outlook-cue svg { display: block; width: 100%; max-height: 100%; }
 }
+
+/* Native modal top layer keeps the forecast above every fixed page control. */
+.weather-detail-dialog {
+  inset: 0;
+  width: min(500px, calc(100vw - 18px));
+  max-height: calc(100dvh - 18px);
+  margin: auto;
+}
+.weather-detail-dialog::backdrop { background: #07111bb8; }
+.weather-detail-close { font-size: 1.4rem; line-height: 1; }
+.weather-preview-series-key { color: #bad2e6; font-size: .78rem; margin: .65rem 0 .25rem; }
+.weather-chart-row path[data-chart-now] {
+  fill: none;
+  stroke: #ffda9a;
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+.weather-chart-now-label {
+  top: -.35rem;
+  color: #ffda9a;
+  background: #172a3d;
+}
+.weather-chart-row path[data-hour-series="forecast"] { stroke-dasharray: 4 2; }
+.weather-chart-row rect[data-hour-series="forecast"] { fill-opacity: .45; stroke: #d9eefc; stroke-dasharray: 2 1; }
+button.home-hour {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+button.home-hour:hover { background: #abd9fc1b; }
+button.home-hour:focus-visible { outline: 1px solid #b8dbfa; outline-offset: -1px; }
+button.home-hour[aria-current="time"] { background: #abd9fc1b; }

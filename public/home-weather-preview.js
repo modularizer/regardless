@@ -431,7 +431,34 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
   });
 }
 
-function hourlyChart(hours, observed = false, astronomy, requested) {
+/** Keep station readings and future predictions distinct, with gaps where records are missing. */
+export function todayWeatherTimeline(forecast, report, date, timezone, instant = new Date()) {
+  const clock = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  });
+  const local = clock.format(instant);
+  const nowHour = Number(local.slice(11, 13)) + Number(local.slice(14, 16)) / 60;
+  const actual = new Map();
+  const repeated = new Set();
+  for (const [index, time] of (report?.anchors ?? []).entries()) {
+    const stamp = Date.parse(time);
+    if (!finite(stamp) || stamp + 3_600_000 > +instant) continue;
+    const point = clock.format(stamp);
+    if (!point.startsWith(date)) continue;
+    const hour = Number(point.slice(11, 13));
+    if (actual.has(hour)) repeated.add(hour);
+    actual.set(hour, report.actualHours?.[index]);
+  }
+  const hourly = Array.from({ length: 24 }, (_, hour) =>
+    hour < nowHour ? (repeated.has(hour) ? null : actual.get(hour) ?? null) : forecast?.[hour] ?? null);
+  return {
+    hourly, nowHour,
+    hasReadings: hourly.some((row, hour) => hour < nowHour && row?.some(finite)),
+  };
+}
+
+function hourlyChart(hours, observed = false, astronomy, requested, timeline) {
   if (!chartMetrics.some((_, index) => hasHourlyMetric(hours, index)))
     return node("p", "weather-preview-missing", "No hourly data");
   const visible = chartMetrics.flatMap((metric, index) => {
@@ -442,11 +469,14 @@ function hourlyChart(hours, observed = false, astronomy, requested) {
   });
   if (!visible.length) return null;
   const chart = node("div", "weather-preview-chart");
+  const split = timeline?.nowHour;
+  const live = finite(split);
   chart.setAttribute("role", "group");
-  const description = "Hourly " + (observed ? "station observations" : "forecast") +
+  const description = "Hourly " + (live ? "readings and forecast, separated by Now" : observed ? "station observations" : "forecast") +
     (hours.length === 24 ? " in local time." : " in elapsed hours since local midnight.");
-  chart.setAttribute("aria-label", description + (observed
-    ? " Precipitation is liquid equivalent." : " Snow shows falling snow, not accumulation."));
+  chart.setAttribute("aria-label", description + (live
+    ? " Readings are measured; dashed predictions begin after Now."
+    : observed ? " Precipitation is liquid equivalent." : " Snow shows falling snow, not accumulation."));
   const svg = (tag, attrs) => {
     const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
     for (const [key, value] of Object.entries(attrs)) element.setAttribute(key, value);
@@ -552,24 +582,31 @@ function hourlyChart(hours, observed = false, astronomy, requested) {
       const width = .67 * (plotRight - plotLeft) / hours.length;
       values.forEach((value, index) => {
         if (value === null) return;
-        plot.append(svg("rect", { x: x(index + .5) - width / 2, y: value > 0 ? y(value) : bottom, width, height: Math.max(1, bottom + 1 - y(value)), rx: .85, opacity: value === 0 ? .3 : 1 }));
+        plot.append(svg("rect", { x: x(index + .5) - width / 2, y: value > 0 ? y(value) : bottom, width, height: Math.max(1, bottom + 1 - y(value)), rx: .85, opacity: value === 0 ? .3 : 1, ...(live ? { "data-hour-series": index < split ? "reading" : "forecast" } : {}) }));
       });
     } else {
-      let d = "";
-      values.forEach((value, i) => {
-        if (value === null) return;
-        const start = i === 0 || values[i - 1] === null;
-        d += (start ? "M" : "L") + x(i) + " " + y(value);
-        if (start && values[i + 1] == null) {
-          const dot = svg("circle", { cx: x(i), cy: y(value), r: 1.4 });
-          if (temperature) dot.style.fill = displayTemperatureLineColor(value);
-          plot.append(dot);
-        }
-      });
-      const line = svg("path", { d, class: "weather-chart-line" });
-      if (temperatureStroke) line.style.stroke = temperatureStroke;
-      plot.append(line);
+      const series = live ? ["reading", "forecast"] : [null];
+      for (const kind of series) {
+        const includes = (i) => values[i] != null &&
+          (!kind || (i < split ? "reading" : "forecast") === kind);
+        let d = "";
+        values.forEach((value, i) => {
+          if (!includes(i)) return;
+          const start = !includes(i - 1);
+          d += (start ? "M" : "L") + x(i) + " " + y(value);
+          if (start && !includes(i + 1)) {
+            const dot = svg("circle", { cx: x(i), cy: y(value), r: 1.6, ...(kind ? { "data-hour-series": kind } : {}) });
+            if (temperature) dot.style.fill = displayTemperatureLineColor(value);
+            plot.append(dot);
+          }
+        });
+        if (!d) continue;
+        const line = svg("path", { d, class: "weather-chart-line", ...(kind ? { "data-hour-series": kind } : {}) });
+        if (temperatureStroke) line.style.stroke = temperatureStroke;
+        plot.append(line);
+      }
     }
+    if (live) plot.append(svg("path", { d: `M${x(split)} ${margin}V${bottom}`, "data-chart-now": "" }));
     const raw = minimum ? Math.min(...present) : hi;
     const shown = minimum || precise || bars ? Number(raw.toFixed(2)) : Math.round(raw);
     const value = range ? (Math.round(lo) === shown ? shown : Math.round(lo) + "–" + shown) + unit
@@ -619,11 +656,18 @@ function hourlyChart(hours, observed = false, astronomy, requested) {
   const axis = node("div", "weather-chart-axis");
   axis.setAttribute("aria-hidden", "true");
   for (const h of ticks) {
+    if (live && Math.abs(h - split) < 1.2) continue;
     const label = h === 0 || h === hours.length ? "12a"
       : hours.length === 24 ? (h % 12 || 12) + (h < 12 ? "a" : "p") : "+" + h;
     const tick = node("span", null, label);
     tick.style.left = 100 * x(h) / plotWidth + "%";
     axis.append(tick);
+  }
+  if (live) {
+    const marker = node("span", "weather-chart-now-label", "Now");
+    marker.style.left = 100 * x(split) / plotWidth + "%";
+    marker.style.transform = split < 1 ? "none" : split > hours.length - 1 ? "translateX(-100%)" : "translateX(-50%)";
+    axis.append(marker);
   }
   chart.append(axis);
   if (light?.events.length) {
@@ -696,6 +740,7 @@ export function renderWeatherPreview(model) {
       const time = chart?.dataset.eventTime ?? model.eventTime;
       const endTime = chart?.hasAttribute("data-locked-hour") ? chart.dataset.eventEndTime : model.eventEndTime;
       if (preview?.contains(addEvent)) close();
+      addEvent.closest("dialog")?.close();
       createWeatherEvent({ date, ...(time ? { time } : {}), ...(endTime ? { endTime } : {}), ...(model.eventPlace ? { place: model.eventPlace } : {}) });
     };
   }
@@ -731,7 +776,11 @@ export function renderWeatherPreview(model) {
     output.push(node("p", "weather-preview-condition", (day.denseFog ? key === "fog" ? "Dense fog" : label + " · Dense fog" : label) + (day.estimatedSky || (day.kind === "station" && !day.denseFog) ? " · estimated sky" : "")));
   }
   if (data.childElementCount && !model.chartOnly) output.push(data);
-  chart = model.showHourly ? hourlyChart(model.hourly, day?.kind === "station" || day?.observed, model.astronomy, model.metric) : null;
+  chart = model.showHourly ? hourlyChart(model.hourly, day?.kind === "station" || day?.observed, model.astronomy, model.metric, model.timeline) : null;
+  if (model.timeline) output.push(node("p", "weather-preview-series-key",
+    model.readingsLoading ? "Loading readings · Forecast after Now"
+      : model.timeline.hasReadings ? "Solid: readings · Dashed: forecast"
+      : "Readings unavailable · Forecast after Now"));
   if (chart) output.push(chart);
   else if (model.chartOnly) output.push(node("p", "weather-preview-missing", "No " + (model.metric ?? "weather") + " series to plot."));
   const windows = validStormWindows(day).filter(({ kind }) => !model.showHourly ||
@@ -920,6 +969,51 @@ function show(anchor, retain = false) {
   requestAnimationFrame(() => {
     if (serial === handle && seen) locatePanel();
   });
+}
+
+let detailDialog;
+
+export function openWeatherDetails(model, anchor) {
+  close();
+  detailDialog?.close();
+  const dialog = detailDialog = node("dialog", "weather-cell-preview weather-detail-dialog");
+  dialog.setAttribute("aria-label", model.label + " · " + dateText(model.date));
+  const button = node("button", "weather-preview-calendar weather-detail-close", "×");
+  button.type = "button";
+  button.setAttribute("aria-label", "Close weather details");
+  button.autofocus = true;
+  button.onclick = () => dialog.close();
+  const content = node("div");
+  const paint = (detail) => {
+    const hadChartFocus = content.querySelector(".weather-preview-chart") === document.activeElement;
+    const parts = renderWeatherPreview(detail);
+    parts[0].append(button);
+    content.replaceChildren(...parts);
+    if (hadChartFocus) content.querySelector(".weather-preview-chart")?.focus({ preventScroll: true });
+  };
+  paint(model);
+  dialog.append(content);
+  dialog.addEventListener("close", () => {
+    dialog.remove();
+    if (detailDialog !== dialog) return;
+    detailDialog = undefined;
+    if (anchor?.isConnected) anchor.focus({ preventScroll: true });
+  }, { once: true });
+  dialog.addEventListener("click", (event) => {
+    if (event.target !== dialog || !event.isTrusted) return;
+    const rect = dialog.getBoundingClientRect();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom)
+      dialog.close();
+  });
+  document.body.append(dialog);
+  dialog.showModal();
+  if (model.loadTimeline) {
+    void model.loadTimeline().then((timeline) => {
+      if (dialog.open) paint({ ...model, readingsLoading: false, timeline, hourly: timeline.hourly });
+    }, () => {
+      if (dialog.open) paint({ ...model, readingsLoading: false });
+    });
+  }
 }
 
 export function bindWeatherPreview(anchor, model, { tap = true, enabled = () => true } = {}) {

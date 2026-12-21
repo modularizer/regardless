@@ -13,7 +13,8 @@ const home = (await readFile(new URL("home.html", publicRoot), "utf8"))
 const fixture = `
 import "/server-connect.js";
 import { mountHomeForecastHistory } from "/home-forecast-history.js";
-import { setWeatherPreviewEventHandler } from "/home-weather-preview.js";
+import { setWeatherPreviewEventHandler, todayWeatherTimeline } from "/home-weather-preview.js";
+import { homeHourlyStrip, mountHourlyTrack } from "/home-day-tile.js";
 setWeatherPreviewEventHandler(() => { window.testCalendarOpened = true; });
 document.getElementById("home-week").hidden = false;
 const label = document.getElementById("home-sun-moon");
@@ -37,6 +38,27 @@ const hours = new Map(stack.map(day => [day.date, Array.from({length:24},(_,h)=>
   condition:h>7&&h<18?day.condition:"clear",snowfallCm:h>7&&h<18?day.snowfallCm/8:0,
   rainMm:h>7&&h<18?day.rainMm/8:0,temperature:-1,
 }))]));
+const instant = new Date("2026-12-21T03:30:00Z");
+const timezone = "America/Los_Angeles";
+const forecast = Array.from({ length: 24 }, (_, hour) => [hour / 2, 0, hour > 19 ? .3 : 0, 14]);
+const report = {
+  anchors: ["2026-12-21T01:00:00Z", "2026-12-21T02:00:00Z", "2026-12-21T03:00:00Z"],
+  actualHours: [[7, null, null, 12], [6, null, null, 16], [99, null, null, 90]],
+};
+function todayDetail(day, detail) {
+  const timeline = todayWeatherTimeline(forecast, null, today, timezone, instant);
+  return {
+    day, date: today, label: "Today · Readings and forecast", ...detail, showHourly: true,
+    timeline, hourly: timeline.hourly, readingsLoading: true,
+    loadTimeline: async () => todayWeatherTimeline(forecast, report, today, timezone, instant),
+  };
+}
+const todaySeries = todayWeatherTimeline(forecast, report, today, timezone, instant);
+window.testTodaySeries = todaySeries;
+const strip = homeHourlyStrip(hours.get(today), { date: today, timezone,
+  current: { time: today + "T19:30", temperature: 9, condition: "cloudy" },
+  detail: model => todayDetail(stack[0], model) });
+document.getElementById("home-now").append(mountHourlyTrack(strip).panel);
 const history = mountHomeForecastHistory({
   load:async()=>({days:[]}), timezone:()=> "America/Los_Angeles", selectDate(){},
 });
@@ -45,7 +67,7 @@ function show(){
   const track=document.querySelector("#home-day-track");
   const width=track.getBoundingClientRect().width/(innerWidth>=390?8:7);
   history.show("fixture",{ stack,width,offset:0,visible:stack.map(day=>day.date),today,selected:today,end:stack.at(-1).date,
-    current:{date:today,condition:"clear",temperature:4,high:4,low:0}, outlookHours:hours, includeLatest:false });
+    todayDetail, current:{date:today,condition:"clear",temperature:4,high:4,low:0}, outlookHours:hours, includeLatest:false });
 }
 window.addEventListener("resize",()=>{clearTimeout(tick);tick=setTimeout(show,20)});
 show();window.testReady=true;
@@ -133,6 +155,27 @@ async function run() {
   window.webContents.sendInputEvent({ type: "mouseDown", x: hit.x, y: hit.y, button: "left", clickCount: 1 });
   window.webContents.sendInputEvent({ type: "mouseUp", x: hit.x, y: hit.y, button: "left", clickCount: 1 });
   await sees("window.testCalendarOpened && document.querySelector('#weather-cell-preview').hidden", "The forecast panel did not receive the click");
+  const series = await window.webContents.executeJavaScript("window.testTodaySeries");
+  assert.equal(series.nowHour, 19.5, "Now must be in the weather location's timezone");
+  assert.deepEqual(series.hourly.slice(16,21).map(row => row?.[0] ?? null), [null, 7, 6, null, 10],
+    "Past forecast is not an observation; incomplete and missing observations stay missing");
+  await window.webContents.executeJavaScript(`document.querySelector('[data-history-cell="2026-12-20:0"]').click()`);
+  await sees(`(() => {
+    const dialog = document.querySelector("dialog.weather-detail-dialog");
+    return dialog?.matches(":modal") && dialog.querySelectorAll("[data-chart-now]").length >= 3 &&
+      dialog.querySelector("[data-hour-series=reading]") && dialog.querySelector("[data-hour-series=forecast]") &&
+      dialog.querySelector(".weather-preview-series-key").textContent.includes("Solid: readings");
+  })()`, "Today's actual grid cell did not open a mixed readings-and-forecast modal");
+  await window.webContents.executeJavaScript('document.querySelector(".weather-detail-close").click()');
+  await sees('!document.querySelector("dialog.weather-detail-dialog")', "Close should return to the grid");
+  await window.webContents.executeJavaScript(`document.querySelector('.home-hour:has(time[datetime="2026-12-20T20:00"])').click()`);
+  await sees(`(() => {
+    const dialog = document.querySelector("dialog.weather-detail-dialog");
+    return dialog?.matches(":modal") && dialog.querySelector(".weather-preview-kind").textContent === "8 PM · Forecast" &&
+      dialog.querySelector(".weather-preview-stats") && dialog.querySelector("[data-chart-now]");
+  })()`, "The evening hourly tile did not open full forecast detail");
+  window.webContents.sendInputEvent({ type: "keyDown", keyCode: "Escape" });
+  await sees('!document.querySelector("dialog.weather-detail-dialog")', "Escape should dismiss the forecast modal");
   await window.webContents.executeJavaScript('document.querySelector("#home-forecast-menu").hidden=false;document.querySelector(".server-fab").click()');
   await sees('document.querySelector("#server-connection-panel")?.open',"Pairing is not reachable from forecast options");
   console.log("Four phone widths: sky and controls do not overlap; weather symbols and their forecast cells stay aligned; archive pairing never covers Ask.");

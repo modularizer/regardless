@@ -1,5 +1,5 @@
 import { forecastPrecipitation, homeForecastIconReading } from "./home-precipitation.js";
-import { bindWeatherPreview, fitForecastIcon, forecastCellWind, weatherAmountDetails, weatherAmountMark } from "./home-weather-preview.js";
+import { bindWeatherPreview, fitForecastIcon, forecastCellWind, openWeatherDetails, weatherAmountDetails, weatherAmountMark } from "./home-weather-preview.js";
 import { dateText, temp } from "./same-date-weather.js";
 import { weatherIcon, weatherIconLabels } from "./weather-icon.js";
 
@@ -86,7 +86,7 @@ export function renderHomeDayTile(item, { open, today, yesterday, preview }, his
 }
 
 /** A narrow chronological strip; keep original hourly values, never interpolate observations. */
-export function homeHourlyStrip(samples, { date, timezone, current, past, stormTiming = [], focusTime }) {
+export function homeHourlyStrip(samples, { date, timezone, current, past, stormTiming = [], focusTime, detail }) {
   const rows = samples.flatMap((sample) => {
     const condition = forecastPrecipitation(sample).condition;
     const temperature = sample.temperature ?? sample.high;
@@ -132,7 +132,9 @@ export function homeHourlyStrip(samples, { date, timezone, current, past, stormT
     const reading = here ? { ...sample, ...current } : sample;
     const condition = weatherIconLabels[forecastPrecipitation(reading).condition];
     const temperature = Number.isFinite(reading.temperature) ? temp(reading.temperature) : "";
-    const item = make("div", null, "home-hour");
+    const item = make("button", null, "home-hour");
+    item.type = "button";
+    item.setAttribute("aria-haspopup", "dialog");
     if (i === firstHour && !currentHour) item.dataset.hourStart = "";
     if (focusTime?.(sample.time)) item.dataset.calendarHour = "";
     const time = make("time", here ? "Now" : label.toLowerCase().replace(" ", ""));
@@ -143,6 +145,16 @@ export function homeHourlyStrip(samples, { date, timezone, current, past, stormT
       "aria-label",
       [longTime, temperature, condition, sample.kind === "estimate" ? "Historical estimate" : ""].filter(Boolean).join(", "),
     );
+    item.addEventListener("click", () => {
+      const label = here ? "Now · " + longTime : longTime + (past
+        ? sample.kind === "estimate" ? " · Estimate" : " · Reading" : " · Forecast");
+      const model = {
+        day: { ...reading, kind: "current", high: undefined, low: undefined },
+        date, label, source: reading.source,
+        eventTime: !sample.time.endsWith("Z") ? sample.time.slice(11, 16) : undefined,
+      };
+      openWeatherDetails(detail ? detail(model) : model, item);
+    });
     item.classList.toggle("home-hour-estimate", sample.kind === "estimate");
     item.append(time);
     if (condition) {
@@ -218,7 +230,7 @@ export function mountHourlyTrack(strip) {
   strip.addEventListener("keydown", (event) => {
     const at = first();
     const index = { ArrowLeft: at - 1, ArrowRight: at + 1, PageUp: at - columns, PageDown: at + columns, Home: 0, End: limit() }[event.key];
-    if (index === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.defaultPrevented || index === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
     event.preventDefault();
     move(index, true);
   });

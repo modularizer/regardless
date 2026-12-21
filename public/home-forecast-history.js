@@ -17,6 +17,7 @@ import {
   forecastCellMark,
   dailyCellPreview,
   hasWeatherReading,
+  openWeatherDetails,
   repaintWeatherPreview,
   stormTimingMark,
   weatherPreviewName,
@@ -175,6 +176,8 @@ function paint(host, geometry, byDate, source, mode) {
   );
   const displayed = annual?.chosen ? allLeads.map((lead,row)=>({lead,row})) :
     availableWeatherRows(allLeads, columns, (col) => period || geometry.visible.includes(stack[col].date));
+  if (!annual && !period && geometry.todayDetail && stack.some(({ date }) => date === today && geometry.visible.includes(date)) &&
+      !displayed.some(({ lead }) => lead === 0)) displayed.unshift({ lead: 0, row: 0 });
   const leads = displayed.map(({ lead }) => lead);
   const impossible = (col, row) => impossibleLead(col, leads[row]);
   const matrix = displayed.map(({ row }) => columns.map((column) => ({ day: column[row] })));
@@ -351,7 +354,11 @@ function paint(host, geometry, byDate, source, mode) {
       }
       const timing = !period && !annual && lead > 0 && stormTimingMark(reading);
       if (timing) hit.append(timing);
-      bindWeatherPreview(hit, model);
+      if (!annual && !period && lead === 0 && date === today && geometry.todayDetail) {
+        hit.setAttribute("aria-label", "Today · Readings and forecast");
+        hit.setAttribute("aria-haspopup", "dialog");
+        hit.addEventListener("click", () => openWeatherDetails(geometry.todayDetail(stack[i]), hit));
+      } else bindWeatherPreview(hit, model);
       hits.append(hit);
     }
   }
