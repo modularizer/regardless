@@ -1,0 +1,212 @@
+.server-panel {
+  position: fixed;
+  inset: auto max(1rem, env(safe-area-inset-right))
+    max(1rem, env(safe-area-inset-bottom)) auto;
+  z-index: 10000;
+  box-sizing: border-box;
+  width: min(28rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  margin: 0;
+  background: var(--theme-paper, var(--home-surface, #f9fcf7));
+  color: var(--theme-dark, var(--home-text, #193e37));
+  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+  border-radius: 1rem;
+  padding: 1rem 1.1rem;
+  box-shadow: 0 12px 38px rgba(4, 12, 22, 0.45);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.server-panel:not([open]) {
+  display: none;
+}
+.server-panel::backdrop {
+  background: rgb(4 12 22 / 0.34);
+}
+.server-panel h2 {
+  margin: 0 0 0.35rem;
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.server-panel p {
+  margin: 0.35rem 0;
+  color: var(
+    --home-muted,
+    color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)
+  );
+}
+.server-panel ul {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0;
+  display: grid;
+  gap: 0.35rem;
+}
+.server-panel li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  align-items: center;
+}
+.server-panel li span {
+  overflow-wrap: anywhere;
+}
+.server-pair {
+  display: flex;
+  flex: 1 1 13rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 0.35rem;
+}
+.server-panel .server-pair input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  width: 9.5rem;
+}
+.server-panel input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0.55rem 0.65rem;
+  color: var(--theme-dark, var(--home-text, #193e37));
+  background: color-mix(
+    in srgb,
+    var(--theme-paper, var(--home-surface, #f9fcf7)) 90%,
+    var(--theme-dark, var(--home-text, #193e37))
+  );
+  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+  border-radius: 0.6rem;
+  font: inherit;
+}
+.server-panel input::placeholder {
+  color: var(
+    --home-muted,
+    color-mix(in srgb, var(--theme-dark, #193e37) 60%, transparent)
+  );
+  opacity: 0.9;
+}
+.server-panel button {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid transparent;
+  background: var(--theme-dark, #b8e8ff);
+  color: var(--theme-paper, #102033);
+  border-radius: 0.6rem;
+  cursor: pointer;
+  font: inherit;
+}
+.server-panel button.secondary {
+  background: transparent;
+  color: var(--theme-dark, var(--home-text, #193e37));
+  border-color: var(--theme-line, var(--home-border, #abc7b2));
+}
+.server-panel button:hover,
+.server-fab:hover {
+  filter: brightness(1.08);
+}
+.server-panel button:focus-visible,
+.server-fab:focus-visible {
+  outline: 2px solid var(--theme-accent, #b8e8ff);
+  outline-offset: 2px;
+}
+.server-panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+.server-panel-head h2 {
+  margin: 0;
+}
+.server-panel-head button {
+  padding: 0.2rem 0.5rem;
+  background: transparent;
+  color: var(
+    --home-muted,
+    color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)
+  );
+  border-color: transparent;
+}
+.server-fab {
+  position: fixed;
+  right: max(0.75rem, env(safe-area-inset-right));
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 9999;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+  background: var(--theme-paper, var(--home-surface, #f9fcf7));
+  color: var(--theme-dark, #b8e8ff);
+  box-shadow: 0 6px 20px rgba(4, 12, 22, 0.4);
+  font:
+    18px system-ui,
+    sans-serif;
+  cursor: pointer;
+}
+.server-fab[hidden] {
+  display: none;
+}
+.server-tunnel-label {
+  display: block;
+  margin: 0.85rem 0 0.25rem;
+}
+.server-panel-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+.server-camera-dialog {
+  background: var(--theme-paper, var(--home-surface, #f9fcf7));
+  color: var(--theme-dark, var(--home-text, #193e37));
+  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+  border-radius: 1rem;
+  padding: 1rem;
+  width: min(92vw, 26rem);
+  box-shadow: 0 16px 45px rgba(4, 12, 22, 0.55);
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.server-camera-dialog::backdrop {
+  background: rgba(4, 12, 22, 0.78);
+}
+.server-camera-dialog h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+.server-camera-dialog p {
+  margin: 0.4rem 0;
+  color: var(
+    --home-muted,
+    color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)
+  );
+}
+.server-camera-dialog video {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  border-radius: 0.65rem;
+  background: var(--theme-dark, #0a1520);
+  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+  object-fit: cover;
+}
+.server-camera-dialog button {
+  margin-top: 0.6rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+  background: transparent;
+  color: var(--theme-dark, var(--home-text, #193e37));
+  font: inherit;
+}
+.server-camera-dialog button:focus-visible {
+  outline: 2px solid var(--theme-accent, #b8e8ff);
+  outline-offset: 2px;
+}

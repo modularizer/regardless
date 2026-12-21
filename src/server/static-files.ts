@@ -228,6 +228,7 @@ export const staticFiles: readonly string[] = [
   "pwa.js",
   "browser-weather-sync.html",
   "server-connect.js",
+  "server-connect.css",
   "server-qr-scan.js",
   "qrcode.js",
   "jsqr.js",
