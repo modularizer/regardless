@@ -317,8 +317,8 @@ it("compares upcoming days using the real forecast reader contract and clearly l
   const request={action:"tools",calls:dates.map(date=>({tool:"weather-day",args:{date,source:"forecast"}}))};
   expect(validateWorkflowDecision(request,base.today)).toEqual(request);
   expect(validateWorkflowDecision({action:"tool",tool:"weather-day",args:{date:"2025-12-19",source:"forecast"}},base.today)).toBeNull();
-  const read=vi.fn(async()=>({source:"Forecast fixture",days:dates.map((date,i)=>({date,high:3+i,condition:"snow",
-    hourly:[{time:date+"T16:00",temperature:0,rainMm:0,snowfallCm:i,windKmh:14}]}))}));
+  const read=vi.fn(async()=>({source:"Forecast fixture",days:dates.map((date,i)=>({date,high:3+i,condition:"snow"})),
+    hours:dates.map((date,i)=>({time:date+"T16:00",temperature:0,rainMm:0,snowfallCm:i,windKmh:14}))}));
   const result=await executeAskWorkflow({...base,question:"Compare the forecasts for these two days.",read,decide:async({evidence})=>{
     if(!evidence.length)return decide(request);
     expect(evidence.map(row=>[row.result.kind,row.result.hours[0][4]])).toEqual([["forecast",0],["forecast",1]]);
@@ -326,4 +326,17 @@ it("compares upcoming days using the real forecast reader contract and clearly l
   }});
   expect(read).toHaveBeenCalledExactlyOnceWith("homeForecast",{},base.signal);
   expect(result.tiles.map(tile=>tile.source)).toEqual(["Forecast","Forecast"]);
+});
+
+it("calculates both measured highs and the difference even when Groq cites one and gets the math wrong",async()=>{
+  const days=["2024-01-01","2024-01-02"];
+  const question="Compare the measured highs on January 1, 2024 and January 2, 2024.";
+  const read=async (_endpoint,args)=>({days:[{date:args.end,kind:"station",high:args.end===days[0] ? 5 : 10}]});
+  const planner=async ({evidence})=>evidence.length ? decide({action:"finish",message:"January 2 was warmer by 40°F",citations:["s1"]})
+    : decide({action:"tools",calls:days.map(date=>({tool:"weather-day",args:{date,source:"observed"}}))});
+  const result=await executeAskWorkflow({...base,question,read,decide:planner});
+  expect(result.message).toBe("Jan 1, 2024: 41°F; Jan 2, 2024: 50°F. Jan 2, 2024 was warmer by 9°F.");
+  const missing=await executeAskWorkflow({...base,question,decide:planner,read:(endpoint,args)=>args.end===days[1] ? {days:[]} : read(endpoint,args)});
+  expect(missing.message).toMatch(/41°F.*couldn’t verify.*Jan 2.*can’t compare/);
+  expect(missing.message).not.toMatch(/warmer|40°F/);
 });

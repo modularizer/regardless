@@ -3,7 +3,7 @@ import { normalizeAskAnnotations } from "./home-ask-annotations.js";
 import { cleanAskLanguage } from "./home-ask-language.js";
 import { webCitationLink } from "./home-ask-web.js";
 import { requestsPlot } from "./home-ask-intent.js";
-import { askLocationPrefix } from "./weather-path.js";
+import { askLocationPrefix, resolveWeatherDate } from "./weather-path.js";
 import { localWeatherStatistics, monthlyWeatherEvidence, parseWeatherStatistics, weatherAggregatePeriod } from "./weather-statistics.js";
 
 const tidy = (value, max) => cleanAskLanguage(value).replace(/\s+/g," ").slice(0,max);
@@ -37,9 +37,19 @@ export function wantsViewportEdit(question,recent=[]) {
     } catch { return false; }
   });
 }
+// Only take over arithmetic for a narrow, unambiguous two-date comparison.
+const datedOperand=/\b(?:\d{4}-\d{2}-\d{2}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4})\b/gi;
+export function measuredHighComparison(question,today) {
+  if(typeof question!=="string" || !/\b(?:compare|warmer|hotter|cooler|colder|difference)\b/i.test(question) ||
+    !/\b(?:measured|observed|recorded|actual)\b/i.test(question) || !/\bhighs?\b/i.test(question) ||
+    /\b(?:lows?|rain|snow|wind|humidity|precipitation|forecast|estimate|forecasted|estimated|plot|chart|by\s+hour)\b/i.test(question))return null;
+  const readings=[...question.matchAll(datedOperand)].map(([day])=>resolveWeatherDate(day.replace(",","").replace(/\s+/g,"-"),today));
+  return readings.length===2 && readings.every(day=>day && (!today || day<today)) && readings[0]!==readings[1] ? readings : null;
+}
+
 export function wantsAskWorkflow(question) {
   if (typeof question !== "string" || question.trimStart().startsWith("/")) return false;
-  if(asksToAnnotateWeather(question) || wantsDomEdit(question)) return true;
+  if(asksToAnnotateWeather(question) || wantsDomEdit(question) || measuredHighComparison(question)) return true;
   if(/^\s*(?:please )?(?:read|inspect|open|edit|write|create|draft|modify|update|list)\b/i.test(question) &&
      /\b(?:source code|source files?|project files?|script file|draft file|code file|checkout)\b/i.test(question)) return true;
   if(requestsPlot(question) && /\b(?:plus|alongside|as well as)\b/i.test(question)) return true;
@@ -210,12 +220,14 @@ async function executeTool(call,{read,publicSearch,resolvePlace,ui,evidence=[],s
     const hit=(Array.isArray(raw?.days) ? raw.days : []).find(row=>row?.date===call.date &&
       (forecast ? !["estimate","station","missing","loading"].includes(row.kind) : row.kind===(call.source==="estimate" ? "estimate" : "station")));
     const values=Object.fromEntries(measuredFields.flatMap(field=>Number.isFinite(hit?.[field]) ? [[field,hit[field]]] : []));
-    const hours=forecast && Array.isArray(hit?.hourly) ? hit.hourly.slice(0,25).flatMap(hour=>{
+    const samples=forecast ? (Array.isArray(hit?.hourly) && hit.hourly.length ? hit.hourly
+      : Array.isArray(raw?.hours) ? raw.hours.filter(hour=>typeof hour?.time==="string" && hour.time.startsWith(call.date+"T")) : []) : [];
+    const hours=samples.slice(0,25).flatMap(hour=>{
       if(typeof hour?.time!=="string" || !/^\d{4}-\d\d-\d\dT\d\d:\d\d(?::\d\d)?(?:Z|[+-]\d\d:\d\d)?$/.test(hour.time)) return [];
       const nums=["temperature","rainMm","snowfallCm","windKmh"].map(field=>Number.isFinite(hour[field]) ? Number(hour[field].toFixed(2)) : null);
       const condition=tidy(hour.condition,22);
       return condition || nums.some(value=>value!==null) ? [[hour.time,condition,...nums]] : [];
-    }) : [];
+    });
     return { prefix,result:{...region,status:hit && (Object.keys(values).length || hit.condition || hours.length) ? "found" : "missing",
       date:call.date,source:tidy(hit?.source ?? (forecast ? raw?.source : ""),120),kind:call.source,condition:tidy(hit?.condition,32), ...values,
       ...(forecast ? {stale:raw?.stale===true} : {}),
@@ -259,6 +271,27 @@ function resultTile(call,result,temperatureUnit) {
     effect:field==="snow" ? "snow" : field==="rain" ? "rain" : field==="wind" || field==="gust" ? "wind" : field==="clear" ? "clear" : "",
     ...(call.path ? {path:call.path} : {}),...(result.place ? {location:result.place} : {}),
   };
+}
+
+function verifiedTemperatureComparison(days,evidence,steps,unit) {
+  const picked=days.map(day=>evidence.find(row=>row.tool==="weather-day" && row.result?.date===day &&
+    row.result?.kind==="observed" && !row.result.place));
+  const values=picked.map(row=>row?.result.status==="found" && Number.isFinite(row.result.high) ? row.result.high : null);
+  const titles=days.map(day=>new Intl.DateTimeFormat("en-US",{month:"short",day:"numeric",year:"numeric",timeZone:"UTC"})
+    .format(new Date(day+"T00:00:00Z")));
+  const tiles=picked.filter((row,i)=>row && values[i]!==null).map(row=>steps.find(step=>step.id===row.id)?.tile).filter(Boolean);
+  const fact=(value,index)=>titles[index]+": "+reportedTemperature(value,unit);
+  if(values.includes(null)){
+    const available=values.flatMap((value,index)=>value===null ? [] : [fact(value,index)]).join("; ");
+    const missing=titles.filter((_,index)=>values[index]===null).join(" and ");
+    return {message:(available ? available+". " : "")+"I couldn’t verify a measured high for "+missing+", so I can’t compare the two dates.",
+      checked:picked.every(Boolean),steps,sources:[],tiles};
+  }
+  const delta=(values[1]-values[0])*(unit==="f" ? 1.8 : 1);
+  const amount=new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(Math.abs(delta));
+  const comparison=Number(amount)===0 ? "The measured highs were the same to the displayed precision."
+    : titles[delta>0 ? 1 : 0]+" was warmer by "+amount+(unit==="f" ? "°F." : "°C.");
+  return {message:fact(values[0],0)+"; "+fact(values[1],1)+". "+comparison,checked:true,steps,sources:[],tiles};
 }
 
 const firstFinish = (decision,steps) => {
@@ -328,6 +361,7 @@ export async function executeAskWorkflow({
     if(!places.has(name)) places.set(name,Promise.resolve().then(()=>locate(name,signal)));
     return places.get(name);
   } : null;
+  const comparison=measuredHighComparison(question,today);
   const viewportEdit=wantsViewportEdit(question,recent);
   const annotationRequest=viewportEdit ? null : asksToAnnotateWeather(question), domRequest=viewportEdit || wantsDomEdit(question);
   const modifiedDom=()=>steps.some(step=>step.tool==="dom-script" && step.status==="found" &&
@@ -354,16 +388,24 @@ export async function executeAskWorkflow({
       continue;
     }
     if(fault){
+      if(comparison && steps.length) return verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
       const reason=initialIssues.get(fault.issue);
       if(reason) return {message:reason,steps,sources:[]};
       throw fault;
     }
+    if(envelope?.status!=="ready" && comparison && steps.length)
+      return verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
     if(envelope?.status!=="ready") return {message:steps.length
       ? "The model stopped before it could finish. The completed steps are still available."
       : initialIssues.get(envelope?.issue) ?? "This model couldn’t start a research workflow.",steps,sources:[]};
     planRepairs=0;
     const decision=object(envelope.decision);
     if(decision.action==="finish") {
+      if(comparison && !domRequest && !annotationRequest){
+        const result=verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
+        if(!result.checked && evidenceRepairs++<2 && round+1<maxRounds){feedback="check-compared-dates";continue;}
+        return result;
+      }
       if(domRequest && !modifiedDom()){
         if(annotationRepairs++<2 && round+1<maxRounds){feedback="apply-dom-change";continue;}
         return {message:"I didn’t make a change to the visible tab. The plan shows what was tried.",steps,sources:[]};
@@ -445,11 +487,13 @@ export async function executeAskWorkflow({
       signal.throwIfAborted();
       const final=await decide({question,today,selected,model,temperatureUnit,...(recent?.length ? {recent:recent.slice(-3)} : {}),allowCloud:true,evidence:compactEvidence(evidence),finishOnly:true},signal);
       signal.throwIfAborted();
+      if(comparison) return verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
       if(final?.status==="ready" && final.decision?.action==="finish" && (!annotationRequest || marked()) && (!domRequest || modifiedDom())) return firstFinish(final.decision,steps) ??
         {message:"The workflow reached its limit. See the completed steps.",steps,sources:[]};
       break;
     }
   }
+  if(comparison && steps.length) return verifiedTemperatureComparison(comparison,evidence,steps,temperatureUnit);
   return { message:"The workflow reached its limit before it could finish. See the completed steps.",steps,sources:[] };
 }
 

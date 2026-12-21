@@ -92,3 +92,15 @@ test("rejects other functions and classifies invalid generated arguments without
   const rejected=createAskGroqConnection(async()=>Response.json({error:{code:"tool_use_failed",message:"do-not-expose"}},{status:400}),key);
   await assert.rejects(rejected.workflow(input),{askStatusCode:422,message:"Groq didn’t return a valid decision."});
 });
+
+test("offers a batched date tool but no unrelated UI or web tools on a weather-only question",async()=>{
+  const groq=createAskGroqConnection(async (_url,init)=>{
+    const req=JSON.parse(init.body);
+    assert.ok(req.tools.some(tool=>tool.function.name==="weather_days"));
+    assert.ok(!req.tools.some(tool=>/edit_|public_/.test(tool.function.name)));
+    return toolReply({dates:["2024-01-15","2024-01-16"],source:"observed"},"weather_days");
+  },key);
+  assert.deepEqual(await groq.workflow({question:"Compare measured highs",today:payload.today,selected:payload.today,
+    allowCloud:true,evidence:[]}),{status:"ready",decision:{action:"tools",calls:["2024-01-15","2024-01-16"]
+      .map(date=>({tool:"weather-day",args:{date,source:"observed"}}))}});
+});

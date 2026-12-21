@@ -58,7 +58,7 @@ export async function requestGroqJSON(input, key, signal, transport = fetch) {
   }
   const result = object(await readJson(response, 32_768));
   const choice = Array.isArray(result.choices) ? object(result.choices[0]) : {};
-  const output=groqDecisionOutput(choice,Boolean(wire.tools));
+  const output=groqDecisionOutput(choice,wire.tools);
   if (output===null || output.length>(wire.tools ? 8_192 : 4_096))
     throw Object.assign(new Error("Groq didn’t return a valid decision."),{askStatusCode:422,issue:"function-envelope"});
   try { return JSON.parse(output); }

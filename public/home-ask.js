@@ -10,6 +10,7 @@ import { parseWeatherStatistics } from "./weather-statistics.js";
 import {
   asksToAnnotateWeather,
   executeAskWorkflow,
+  measuredHighComparison,
   paintResearchReply,
   wantsAskWorkflow,
   wantsDomEdit,
@@ -1594,6 +1595,7 @@ export function mountHomeAsk({
       // Keep native tools available for Claude's follow-ups and ordinary conversation.
       // Exact local views still take the fast path; a short follow-up is not proof tools are unnecessary.
       const nativeReady = Boolean(nativePlan && chosenModel?.startsWith("host-claude-code:"));
+      if (!shortcut && !waiting && chosenModel && measuredHighComparison(question,here.today)) card=null;
       const directResearch = !card && (nativeReady || (!countFollowup && !waiting && (viewportEdit || wantsAskWorkflow(question))));
       if (!card && countFollowup && !chosenModel) card = countFollowup.card;
       if (!card && chosenModel && !directResearch) {

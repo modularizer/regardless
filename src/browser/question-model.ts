@@ -139,7 +139,7 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
       if (!response.body) throw new BrowserModelError(503, "The selected model returned no response.");
       const parsed = record(JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, 32_768))));
       const choice = Array.isArray(parsed.choices) ? record(parsed.choices[0]) : {};
-      output=groqDecisionOutput(choice,gptOss && workflow);
+      output=groqDecisionOutput(choice,"tools" in wire ? wire.tools : undefined);
     }
     signal.throwIfAborted();
     if (typeof output !== "string" || output.length > (input.name==="weather_workflow_decision" ? 8_192 : 4_096))

@@ -6,8 +6,8 @@ export function groqPlannerWire(input: {
 }, supportsTools?:boolean): {
   messages:{role:string;content:string}[];
   response_format?:ReturnType<typeof groqPlannerFormat>;
-  tools?:unknown[];
+  tools?:{function:{name:string}}[];
   tool_choice?:object;
   parallel_tool_calls?:boolean;
 };
-export function groqDecisionOutput(choice:unknown,toolEnvelope?:boolean):string|null;
+export function groqDecisionOutput(choice:unknown,allowedTools?:{function:{name:string}}[]|null):string|null;
