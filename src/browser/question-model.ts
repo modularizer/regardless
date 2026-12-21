@@ -1,6 +1,7 @@
 /** A browser-only question interpreter. Secrets and prompts are never stored in browser data. */
 import type { ParserRequest } from "../answer-tools/history-plan-platform.js";
 import { boundedBytes } from "../weather/provider-archive-port.js";
+import { groqPlannerFormat } from "../../public/groq-planner-format.js";
 
 const groqURL = "https://api.groq.com/openai/v1/chat/completions";
 export const groqModel = "openai/gpt-oss-20b";
@@ -123,9 +124,9 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
         body: JSON.stringify({
           model: selected.model, temperature: 0, max_completion_tokens: selected.url === groqURL ? 1536 : 768, stream: false,
           ...(selected.url === groqURL && /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model) ? { reasoning_effort: "low" } : {}),
-          response_format: (selected.url !== groqURL || /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model))
-            ? { type: "json_schema", json_schema: { name: input.name, strict: true, schema: input.schema } }
-            : { type: "json_object" },
+          response_format: selected.url === groqURL
+            ? groqPlannerFormat(input.name, input.schema, /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model))
+            : { type: "json_schema", json_schema: { name: input.name, strict: true, schema: input.schema } },
           messages: [{ role: "system", content: input.instructions + "\nReturn only a JSON object matching this schema: " + JSON.stringify(input.schema) + "\n" + examples },
             { role: "user", content: JSON.stringify(input.input) }],
         }),

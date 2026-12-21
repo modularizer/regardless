@@ -55,7 +55,12 @@ test("keeps session workflow credentials in the tab and checks typed decisions",
     assert.equal(req.headers.Authorization,"Bearer "+key);
     const body=JSON.parse(req.body);
     assert.ok(!req.body.includes(key));
-    assert.equal(body.response_format.json_schema.name,"weather_workflow_decision");
+    assert.deepEqual(body.response_format,{type:"json_object"});
+    assert.match(body.messages[0].content,/Return exactly one JSON object matching this schema: /);
+    if(JSON.parse(JSON.parse(body.messages[1].content).question).question==="Invalid fixture")
+      return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:JSON.stringify({
+        action:"tool",tool:"weather-summary",args:{path:"https://unsanctioned.invalid/"},
+      })}}]});
     assert.deepEqual(JSON.parse(JSON.parse(body.messages[1].content).question).evidence,evidence);
     return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:JSON.stringify({
       action:"finish",message:"July 10 was the hottest available day.",citations:["s1"],
@@ -66,4 +71,6 @@ test("keeps session workflow credentials in the tab and checks typed decisions",
     allowCloud:true,evidence,finishOnly:true}),{status:"ready",decision:{
       action:"finish",message:"July 10 was the hottest available day.",citations:["s1"],
     }});
+  assert.deepEqual(await tab.workflow({question:"Invalid fixture",today:payload.today,selected:payload.today,
+    allowCloud:true,evidence}),{status:"invalid"});
 });

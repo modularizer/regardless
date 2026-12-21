@@ -33,3 +33,20 @@ it("cancels an in-flight browser search and accepts a valid reply afterward", as
   await expect(interpretBrowserQuestion(input, async () => Response.json(reply), "browser-groq")).resolves.toEqual({ view: "forecast" });
   configureBrowserModel({ provider: "off" });
 });
+
+
+it("sends Groq workflows in JSON mode but preserves strict decoding for ordinary cards", async () => {
+  configureBrowserModel({ provider: "groq", key: "fixture-only-not-a-provider-key" });
+  const transport = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+    const body = JSON.parse(String(init?.body));
+    if (body.response_format.type === "json_schema" && body.response_format.json_schema.name === "weather_workflow_decision")
+      return Response.json({ error: { code: "invalid_request_error" } }, { status: 400 });
+    return Response.json({ choices: [{ finish_reason: "stop", message: { role: "assistant", content: '{"ok":true}' } }] });
+  });
+  const workflow = { ...input, name: "weather_workflow_decision" as const };
+  await expect(interpretBrowserQuestion(workflow, transport, "browser-groq")).resolves.toEqual({ ok: true });
+  await expect(interpretBrowserQuestion(input, transport, "browser-groq")).resolves.toEqual({ ok: true });
+  expect(transport.mock.calls.map(([, init]) => JSON.parse(String(init?.body)).response_format.type))
+    .toEqual(["json_object", "json_schema"]);
+  configureBrowserModel({ provider: "off" });
+});
