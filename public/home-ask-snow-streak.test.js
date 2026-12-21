@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { exactSnowStreak } from "./home-ask-intent.js";
+import { describeAskAction } from "./home-ask-views.js";
 import { parseWeatherSearch } from "./weather-search.js";
 import { appPagePath, formatAskCardPath, weatherSearchPagePath } from "./weather-path.js";
 
@@ -22,6 +23,8 @@ describe("Exact historical snowfall streaks", () => {
       filters: [{ name: "snow", op: "gt", amount: 0, unit: "in" }],
       steps: [{ offset: 1 }, { offset: 2 }],
     });
+    expect(describeAskAction(card, today).summary).toContain("Station measurements · Newest first");
+    expect(describeAskAction(card, today).summary).not.toContain("storm reports");
     expect(card).not.toHaveProperty("location");
     expect(exactSnowStreak(question + " near me?", today)).toEqual(card);
   });

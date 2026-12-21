@@ -148,7 +148,7 @@ export function describeAskAction(card, today, forecastModel, viaModel) {
     search.rolling ? "Newest first" : askDayLabel(search.from) + " to " + askDayLabel(search.until),
   ].join(" · ") };
   const source = search.scope === "past" && !search.estimate && search.dailyArchive
-    ? search.filters.length === 1 && search.filters[0].name === "snow" && ["gt", "gte"].includes(search.filters[0].op)
+    ? !search.measurementsOnly && search.filters.length === 1 && search.filters[0].name === "snow" && ["gt", "gte"].includes(search.filters[0].op)
       ? "Station measurements & storm reports" : "Station measurements"
     : search.title;
   const criteria = [filterSummary(search.groups), ...search.steps.map(searchStepSummary)].join(" → ");
