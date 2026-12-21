@@ -1,7 +1,7 @@
 /** A browser-only question interpreter. Secrets and prompts are never stored in browser data. */
 import type { ParserRequest } from "../answer-tools/history-plan-platform.js";
 import { boundedBytes } from "../weather/provider-archive-port.js";
-import { groqPlannerFormat } from "../../public/groq-planner-format.js";
+import { groqPlannerWire, groqDecisionOutput } from "../../public/groq-planner-format.js";
 
 const groqURL = "https://api.groq.com/openai/v1/chat/completions";
 export const groqModel = "openai/gpt-oss-20b";
@@ -32,7 +32,7 @@ async function responseFailure(response: Response) {
       (bytes) => { try { return record(JSON.parse(new TextDecoder().decode(bytes))); } catch { return {}; } },
       () => ({}),
     );
-    if (record(record(data).error).code === "json_validate_failed")
+    if (["json_validate_failed","tool_use_failed"].includes(String(record(record(data).error).code)))
       return new BrowserModelError(422, "The provider returned an invalid structured answer.");
   } else {
     await response.body?.cancel().catch(() => undefined);
@@ -118,32 +118,31 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
         'Example output: {"kind":"date","date":null,"metric":null,"sourceKind":null,"startHour":null,"endHour":null,"valueChecks":[]}',
         'The first example has enough information. Only choose kind date when the day is missing.',
       ].join("\n") : "";
+      const onGroq=selected.url===groqURL;
+      const gptOss=onGroq && /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model);
+      const workflow=input.name==="weather_workflow_decision";
+      const instructions=onGroq && workflow ? input.instructions
+        : input.instructions + "\nReturn only a JSON object matching this schema: " + JSON.stringify(input.schema) + "\n" + examples;
+      const wire=onGroq ? groqPlannerWire({...input,instructions},gptOss) : {
+        response_format:{type:"json_schema",json_schema:{name:input.name,strict:true,schema:input.schema}},
+        messages:[{role:"system",content:instructions},{role:"user",content:JSON.stringify(input.input)}],
+      };
       const response = await transport(selected.url, {
         method: "POST", credentials: "omit", redirect: "error", cache: "no-store", referrerPolicy: "no-referrer", signal,
         headers: { "Content-Type": "application/json", ...(selected.key ? { Authorization: "Bearer " + selected.key } : {}) },
         body: JSON.stringify({
           model: selected.model, temperature: 0, max_completion_tokens: selected.url === groqURL ? 1536 : 768, stream: false,
-          ...(selected.url === groqURL && /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model) ? { reasoning_effort: "low" } : {}),
-          response_format: selected.url === groqURL
-            ? groqPlannerFormat(input.name, input.schema, /^openai\/gpt-oss-(?:20b|120b)$/.test(selected.model))
-            : { type: "json_schema", json_schema: { name: input.name, strict: true, schema: input.schema } },
-          messages: [{ role: "system", content: selected.url === groqURL && input.name === "weather_workflow_decision"
-            ? input.instructions
-            : input.instructions + "\nReturn only a JSON object matching this schema: " + JSON.stringify(input.schema) + "\n" + examples },
-            { role: "user", content: JSON.stringify(input.input) }],
+          ...(gptOss ? {reasoning_effort:"low",include_reasoning:false} : {}),...wire,
         }),
       });
       if (!response.ok) throw await responseFailure(response);
       if (!response.body) throw new BrowserModelError(503, "The selected model returned no response.");
       const parsed = record(JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, 32_768))));
       const choice = Array.isArray(parsed.choices) ? record(parsed.choices[0]) : {};
-      const message = record(choice.message);
-      if (choice.finish_reason !== "stop" || message.role !== "assistant" || (message.tool_calls != null && (!Array.isArray(message.tool_calls) || message.tool_calls.length > 0)))
-        throw new BrowserModelError(422, "The selected model did not finish a plain JSON response.");
-      output = message.content;
+      output=groqDecisionOutput(choice,gptOss && workflow);
     }
     signal.throwIfAborted();
-    if (typeof output !== "string" || output.length > 4_096)
+    if (typeof output !== "string" || output.length > (input.name==="weather_workflow_decision" ? 8_192 : 4_096))
       throw new BrowserModelError(422, "The interpreter output was not valid bounded JSON.");
     return JSON.parse(output);
   } catch (error) {

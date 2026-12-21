@@ -48,6 +48,10 @@ test("cannot resurrect a disconnected tab after an in-flight authentication", as
   assert.equal(tab.model(),null);
 });
 
+const toolReply=(decision,name="submit_weather_decision")=>Response.json({choices:[{finish_reason:"tool_calls",message:{
+  role:"assistant",tool_calls:[{type:"function",function:{name,arguments:JSON.stringify(decision)}}],
+}}]});
+
 test("keeps session workflow credentials in the tab and checks typed decisions", async () => {
   const evidence=[{id:"s1",tool:"weather-summary",result:{date:"2025-07-10",highC:39}}];
   const tab=createAskGroqConnection(async (url,req)=>{
@@ -55,16 +59,14 @@ test("keeps session workflow credentials in the tab and checks typed decisions",
     assert.equal(req.headers.Authorization,"Bearer "+key);
     const body=JSON.parse(req.body);
     assert.ok(!req.body.includes(key));
-    assert.deepEqual(body.response_format,{type:"json_object"});
-    assert.match(body.messages[0].content,/Return exactly one JSON object, never a markdown block/);
-    if(JSON.parse(JSON.parse(body.messages[1].content).question).question==="Invalid fixture")
-      return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:JSON.stringify({
-        action:"tool",tool:"weather-summary",args:{path:"https://unsanctioned.invalid/"},
-      })}}]});
-    assert.deepEqual(JSON.parse(JSON.parse(body.messages[1].content).question).evidence,evidence);
-    return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:JSON.stringify({
-      action:"finish",message:"July 10 was the hottest available day.",citations:["s1"],
-    })}}]});
+    assert.equal(body.response_format,undefined);
+    assert.equal(body.tool_choice.function.name,"submit_weather_decision");
+    assert.equal(body.tools[0].function.name,"submit_weather_decision");
+    const context=JSON.parse(body.messages[1].content);
+    if(context.question==="Invalid fixture")
+      return toolReply({action:"tool",tool:"weather-summary",args:{path:"https://unsanctioned.invalid/"}});
+    assert.deepEqual(context.evidence,evidence);
+    return toolReply({action:"finish",message:"July 10 was the hottest available day.",citations:["s1"]});
   });
   await tab.connect(key);
   assert.deepEqual(await tab.workflow({question:"What was the hottest day?",today:payload.today,selected:payload.today,
@@ -81,4 +83,13 @@ test("labels invalid workflow inputs without contacting Groq", async () => {
   const groq = createAskGroqConnection(transport, "fixture-test-key");
   assert.deepEqual(await groq.workflow({ today:"no date" }),{status:"invalid",issue:"workflow-input"});
   assert.equal(calls,0);
+});
+
+
+test("rejects other functions and classifies invalid generated arguments without echoing their contents", async()=>{
+  const input={question:"Fixture question",today:payload.today,selected:payload.today,allowCloud:true,evidence:[]};
+  const unexpected=createAskGroqConnection(async()=>toolReply({action:"finish"},"wrong_function"),key);
+  await assert.rejects(unexpected.workflow(input),{askStatusCode:422});
+  const rejected=createAskGroqConnection(async()=>Response.json({error:{code:"tool_use_failed",message:"do-not-expose"}},{status:400}),key);
+  await assert.rejects(rejected.workflow(input),{askStatusCode:422,message:"Groq didn’t return a valid decision."});
 });

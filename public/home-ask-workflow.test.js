@@ -1,3 +1,4 @@
+import {createAskGroqConnection} from "./home-ask-groq.js";
 import { validateWorkflowDecision } from "./home-ask-workflow-plan.js";
 import { expect,it,vi } from "vitest";
 import { executeAskWorkflow,executeAggregateBatch,localAggregateBatch,wantsAskWorkflow,wantsViewportEdit } from "./home-ask-workflow.js";
@@ -282,4 +283,31 @@ it("describes a rejected plan without exposing model text and does not call tool
   expect(result.message).not.toMatch(/provider output/);
   expect(decide).toHaveBeenCalledTimes(3);
   expect(read).not.toHaveBeenCalled();
+});
+
+
+it("runs Groq decisions through real typed archive step handling and sends the results back",async()=>{
+  const calls=[];
+  const groq=createAskGroqConnection(async (_url,init)=>{
+    const body=JSON.parse(init.body), context=JSON.parse(body.messages[1].content);
+    expect(body.tool_choice.function.name).toBe("submit_weather_decision");
+    calls.push(context);
+    const decision=context.evidence.length ? {
+      action:"finish",message:"Jan 16 reached 37.4°F. Jan 15 reached 32°F.",citations:["s1","s2"],presentation:["s1","s2"],
+    } : {action:"tools",calls:["2024-01-15","2024-01-16"].map(date=>({tool:"weather-day",args:{date,source:"observed"}}))};
+    return Response.json({choices:[{finish_reason:"tool_calls",message:{role:"assistant",tool_calls:[
+      {type:"function",function:{name:"submit_weather_decision",arguments:JSON.stringify(decision)}},
+    ]}}]});
+  },"fixture-test-key");
+  const read=vi.fn(async (endpoint,args)=>{
+    expect(endpoint).toBe("homePastWeather");
+    expect(args.observationSource).toBe("station");
+    return {days:[{date:args.end,kind:"station",high:args.end.endsWith("15") ? 0 : 3,source:"Fixture station"}]};
+  });
+  const result=await executeAskWorkflow({...base,question:"Compare the measured highs on 2024-01-15 and 2024-01-16 here.",read,decide:groq.workflow});
+  expect(calls).toHaveLength(2);
+  expect(calls[1].evidence.map(row=>[row.id,row.result.high])).toEqual([["s1",0],["s2",3]]);
+  expect(result.message).toMatch(/37.4°F/);
+  expect(result.tiles.map(tile=>tile.rawValue)).toEqual([32,37.4]);
+  expect(read).toHaveBeenCalledTimes(2);
 });

@@ -1,4 +1,4 @@
-import { groqPlannerFormat } from "./groq-planner-format.js";
+import { groqPlannerWire, groqDecisionOutput } from "./groq-planner-format.js";
 import { validAskPrompt } from "./home-ask-language.js";
 /** Shared Groq transport. A browser connection stores its key in tab memory only. */
 import { homeAskWorkflowInput, validateWorkflowDecision, workflowDecisionIssue } from "./home-ask-workflow-plan.js";
@@ -14,11 +14,11 @@ export const groqKey = (raw) => {
 };
 const sessionChoice = Object.freeze({ id: "session-groq", label: groqModelLabel });
 const object = (x) => x && typeof x === "object" && !Array.isArray(x) ? x : {};
-async function readJson(response, maxBytes) {
+async function readJson(response, maxBytes, readError = false) {
   if (response.status === 401 || response.status === 403)
     throw Object.assign(new Error("Groq didn’t accept this API key."), {askStatusCode:response.status});
   if (response.status === 429) throw Object.assign(new Error("Groq’s rate limit was reached. Try again later."), {askStatusCode:429});
-  if (!response.ok || !response.body || Number(response.headers.get("content-length")) > maxBytes)
+  if ((!response.ok && !readError) || !response.body || Number(response.headers.get("content-length")) > maxBytes)
     throw Object.assign(new Error("Groq didn’t return a usable response."), {askStatusCode:response.ok ? 503 : response.status});
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -43,23 +43,26 @@ function requestOptions(key, signal, timeout) {
 }
 export async function requestGroqJSON(input, key, signal, transport = fetch) {
   const options = requestOptions(key, signal, 12_000);
-  const responseFormat = groqPlannerFormat(input.name, input.schema);
+  const wire = groqPlannerWire(input);
   const response = await transport(base + "/chat/completions", {
     ...options, method: "POST", headers: { ...options.headers, "Content-Type": "application/json" },
     body: JSON.stringify({
       model, temperature: 0, max_completion_tokens: 1536, stream: false, reasoning_effort: "low",
-      response_format: responseFormat,
-      messages: [{ role: "system", content: input.instructions }, { role: "user", content: JSON.stringify(input.input) }],
+      include_reasoning:false, ...wire,
     }),
   });
+  if(response.status===400){
+    const detail=await readJson(response,8_192,true).catch(()=>null);
+    const repairable=["json_validate_failed","tool_use_failed"].includes(object(object(detail).error).code);
+    throw Object.assign(new Error(repairable ? "Groq didn’t return a valid decision." : "Groq rejected the request."),{askStatusCode:repairable ? 422 : 400});
+  }
   const result = object(await readJson(response, 32_768));
   const choice = Array.isArray(result.choices) ? object(result.choices[0]) : {};
-  const message = object(choice.message);
-  if (choice.finish_reason !== "stop" || message.role !== "assistant"
-    || (message.tool_calls != null && (!Array.isArray(message.tool_calls) || message.tool_calls.length !== 0))
-    || typeof message.content !== "string" || message.content.length > 4_096)
-    throw new Error("Groq didn’t return a weather view.");
-  return JSON.parse(message.content);
+  const output=groqDecisionOutput(choice,Boolean(wire.tools));
+  if (output===null || output.length>8_192)
+    throw Object.assign(new Error("Groq didn’t return a valid decision."),{askStatusCode:422});
+  try { return JSON.parse(output); }
+  catch { throw Object.assign(new Error("Groq didn’t return valid JSON."),{askStatusCode:422}); }
 }
 function validDay(day) {
   if (typeof day !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
