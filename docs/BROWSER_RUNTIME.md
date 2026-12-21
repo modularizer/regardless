@@ -76,7 +76,7 @@ Sync is off by default. To connect your own browser build to your own host:
 
 1. Generate a dedicated token using `npm run sync:token`. Keep the token private. In the host’s ignored `.env`, set the printed `REGARDLESS_SYNC_TOKEN_SHA256`, the static app’s exact `REGARDLESS_SYNC_ORIGIN` (for example `https://app.example.com`), and `REGARDLESS_SYNC_MODE` (`upload`, `download`, or `both`). Restart or rebuild the host; normal database setup adds the table without deleting existing data.
 2. If your host is remote, expose only `/api/weather-archive-sync` over HTTPS for the browser. The data service itself can stay on loopback. This does not expose other Regardless endpoints.
-3. Open `browser-weather-sync` on the static app. The connection panel and sync page use the browser profile’s saved appearance theme. For an online server, type the Google Authenticator code in the panel to pair and sync directly. Choose Upload, Download, or Both ways, enter your host’s origin and the token, then choose **Sync now**. The browser remembers the host and direction but does not save the token.
+3. On the weather page, open **Connect to a server** and enter the online server’s 6-digit Google Authenticator code. The sixth digit submits automatically. Successful pairing closes the dialog immediately and starts weather sync in place, using the current appearance theme. No settings page, token field, direction choice or second confirmation is needed. The browser remembers the server origin, not the token. Links from the CLI also open this same experience.
 
 This first sync transfers saved Open-Meteo and Iowa Mesonet captures, not profile data, wardrobe, webcams, or personal notes. Location coordinates in weather requests can be transferred. Downloaded captures are usable by the browser forecast and history at the matching location. Uploads stay identifiable as client captures in a separate PostgreSQL table and do not replace the host’s directly captured forecasts. Repeating a transfer is safe: receipt IDs are immutable and payloads are deduplicated. No sync mode deletes data. Transfers are user-initiated; there is no background scheduler yet. Set the host mode to `off` and restart to disable the endpoint.
 
@@ -85,14 +85,14 @@ This first sync transfers saved Open-Meteo and Iowa Mesonet captures, not profil
 This is separate from weather-archive sync. The weather token cannot read or upload personal data. Private log sync is off by default and does not change the database schema.
 
 1. Run `npm run sync:token -- --personal`. In the optional host’s ignored `.env`, set the printed `REGARDLESS_PERSONAL_SYNC_TOKEN_SHA256`, the exact static `REGARDLESS_PERSONAL_SYNC_ORIGIN`, and `REGARDLESS_PERSONAL_SYNC_MODE` to `upload`, `download`, or `both`.
-2. Explicitly pair one browser profile with one hosted profile. Set `REGARDLESS_PERSONAL_SYNC_BROWSER_PROFILE` and `REGARDLESS_PERSONAL_SYNC_HOST_PROFILE` to their IDs (`self-hosted` for the primary profile). The browser’s **My logs** screen shows its ID when selected. If your host is remote, expose only the required sync endpoint `/api/personal-log-sync` over HTTPS. Restart or rebuild the host.
-3. Open `browser-weather-sync`, select **My logs**, choose the paired profile and direction, enter the private token, and choose **Sync now**.
+2. Explicitly pair one browser profile with one hosted profile. Set `REGARDLESS_PERSONAL_SYNC_BROWSER_PROFILE` and `REGARDLESS_PERSONAL_SYNC_HOST_PROFILE` to their IDs (`self-hosted` for the primary profile). Use the ID of the browser profile being paired. If your host is remote, expose only the required sync endpoint `/api/personal-log-sync` over HTTPS. Restart or rebuild the host.
+3. Create a scoped connection link with `npm run connect:link -- --kind personal`, including the paired browser/host profiles and direction. Open it on the weather page and enter the authenticator code. The scope and profile come from the link; the browser does not ask you to configure them again.
 
 Transferred observations and personal forecasts are usable in the receiving app. They retain original timestamps, locations, saved outfit snapshots, and custom measurement labels and units. Repeating sync is safe. Conflicting entries with the same ID are reported and neither version is overwritten. A token grants access to the single configured profile only. Profile definitions and deletions do not transfer. Editable wardrobe items and photos sync separately. No token is persisted, and nothing runs in the background.
 
 ## Optional wardrobe sync
 
-Use **Weather sync → Wardrobe** and the same explicit profile pairing and private token as **My logs**. Allow the separate HTTPS `/api/wardrobe-sync` endpoint if your host is remote. Items and attached images transfer when explicitly requested; image files may contain original metadata. If both copies were edited after their last agreement, sync leaves both alone and reports a conflict. Removing an item or photo does not remove it on the other device.
+Use a connection link with `--kind wardrobe` and the same explicit profile pairing as personal-log sync. Allow the separate HTTPS `/api/wardrobe-sync` endpoint if your host is remote. Items and attached images transfer when explicitly requested; image files may contain original metadata. If both copies were edited after their last agreement, sync leaves both alone and reports a conflict. Removing an item or photo does not remove it on the other device.
 
 ## Browser parity checklist
 
@@ -108,7 +108,7 @@ Use **Weather sync → Wardrobe** and the same explicit profile pairing and priv
 
 ## Optional trail-report sync
 
-Use **Weather sync → Trail reports** with the same private token and explicit profile pairing as **My logs**. A remote host needs the separate HTTPS endpoint `/api/trail-sync`. The transfer includes GPS tracks with their full coordinates and times, notes, and attached photos with metadata removed. Existing archived reports stay immutable. A missing photo can be copied to its matching report; conflicting contents are left untouched. Nothing syncs unless you choose **Sync now**.
+Use a connection link with `--kind trails` and the same explicit profile pairing as personal-log sync. A remote host needs the separate HTTPS endpoint `/api/trail-sync`. The transfer includes GPS tracks with their full coordinates and times, notes, and attached photos with metadata removed. Existing archived reports stay immutable. A missing photo can be copied to its matching report; conflicting contents are left untouched. Nothing syncs until you authenticate the connection.
 
 ## Browser webcam capture and instrument readings
 
@@ -120,7 +120,7 @@ The original frame is saved in IndexedDB before analysis; saved frames and class
 
 ## Optional webcam archive, template report, and check-in sync
 
-These use the same private token and explicit profile pairing as **My logs**, not the weather archive token. They only run when you select **Sync now**.
+These use the same private token and explicit profile pairing as **My logs**, not the weather archive token. They only run when you authenticate their scoped connection link.
 
 - **Webcam archive:** Enable `REGARDLESS_WEBCAM_SYNC=1` on the host and configure both paired profile IDs as `self-hosted`. Expose `/api/webcam-sync` over HTTPS if needed. This transfers original image bytes (which can contain embedded metadata), capture location and time, and stored deterministic classifications/OCR evidence tied to the image hash. The source URL and agent reviews are not copied. Existing captures are not moved or overwritten; conflicting camera slots and evidence remain on their original device.
 - **Custom reports:** Expose `/api/sync/v1/custom-reports` over HTTPS if needed. Saved report templates and their answers transfer for the paired profile. If the same ID has different answers, neither copy is replaced.
@@ -128,7 +128,7 @@ These use the same private token and explicit profile pairing as **My logs**, no
 
 ## Optional home layout sync
 
-On your own host, configure the same private token, exact browser origin, profile pairing and allowed directions as **My logs**. Also set `REGARDLESS_HOME_LAYOUT_SYNC=1` in the ignored `.env`, restart the host, and allow the separate HTTPS route `/api/sync/v1/home-layout` if needed. In **Weather sync → Home layout**, select the profile, direction and **Sync now**. It is off by default.
+On your own host, configure the same private token, exact browser origin, profile pairing and allowed directions as **My logs**. Also set `REGARDLESS_HOME_LAYOUT_SYNC=1` in the ignored `.env`, restart the host, and allow the separate HTTPS route `/api/sync/v1/home-layout` if needed. Use a connection link with `--kind layout` and its paired profile and direction, then enter the authenticator code in place. It is off by default.
 
 This copies the order of widgets, shortcuts and bookmarks, including bookmark names and saved Ask questions. An untouched device can adopt the other copy. After the two copies agree, a one-sided edit can sync. If both copies changed independently or the host layout uses unsupported links, actions or uploaded artwork, nothing is overwritten or stripped. If two different layouts already exist on the first sync, make the settings match manually before trying again. Theme preferences, uploaded artwork, profile definitions and other personal data are not included.
 
@@ -192,3 +192,13 @@ schedules. A copy can be reopened in **Explore → Records → Imagery** without
 the host. Matching frames are deduplicated; conflicting IDs are left alone.
 Only sync to a host you control and only transfer imagery you have permission
 to copy. If interrupted, already committed frames remain; retrying is safe.
+
+### Normal reload fails while hard reload works
+
+Older static builds could cache Cloudflare Pages' redirects from `.html` assets
+and return those redirected responses during navigation. Chromium rejects them
+with `ERR_FAILED`, even when the server returns HTTP 200. Rebuild and publish the
+static client with the repaired service worker. Hard reload once to retrieve the
+update; it activates after the static shell is cached without reloading active
+drafts. Saved weather records remain in IndexedDB. Named pages such as
+`browser-weather-sync` also take precedence over the weather-route fallback.

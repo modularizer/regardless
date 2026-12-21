@@ -2,7 +2,7 @@
 import {
   ProviderArchive, ProviderArchiveError, providerIdentity, verifyProviderRow, type IncomingProviderResponse, type ProviderReceipt, type ProviderDateRange,
 } from "../weather/provider-archive-port.js";
-import { dateInZone } from "../weather/model.js";
+import { dateInZone, record } from "../weather/model.js";
 import { downloadedArchiveName, downloadedArchivePreference, IndexedDbProviderStore } from "./indexeddb-weather.js";
 
 export { ProviderArchiveError, providerIdentity } from "../weather/provider-archive-port.js";
@@ -14,6 +14,13 @@ try {
   const source = localStorage.getItem(downloadedArchivePreference);
   if (source) mirror = new IndexedDbProviderStore(downloadedArchiveName(source));
 } catch { /* Local provider captures still work without sync preferences. */ }
+// Newly downloaded receipts become available to this page without a reload.
+globalThis.addEventListener("regardless:weather-synced", (event) => {
+  if (!(event instanceof CustomEvent)) return;
+  const origin = record(event.detail).origin;
+  if (typeof origin !== "string" || !/^https?:\/\//.test(origin)) return;
+  mirror = new IndexedDbProviderStore(downloadedArchiveName(origin));
+});
 const archive = new ProviderArchive({
   append: row => local.append(row),
   async latest(key, minimumExpiry) {

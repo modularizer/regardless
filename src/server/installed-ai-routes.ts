@@ -274,7 +274,7 @@ export function mountInstalledAiRoutes(app: HttpApp): void {
       const { token, expiresAt } = createTunnelInvite(access);
       const base = new URL(process.env.REGARDLESS_STATIC_SITE_URL?.trim() || "https://modularizer.github.io/regardless/");
       if (!base.pathname.endsWith("/")) base.pathname += "/";
-      const link = new URL("browser-weather-sync", base);
+      const link = new URL("./", base);
       link.hash = new URLSearchParams({ server, token, access, mode: "both", kind: "weather" }).toString();
       res.json({ link: link.href, access, expiresAt, otpauth: tunnelOtpauth(server) });
     } catch {

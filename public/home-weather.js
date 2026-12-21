@@ -1854,3 +1854,6 @@ if (incomingPin) void startLinkedPlace();
 else if (spot) startWeather(spot);
 else if (linkedCoast) openLinkedAskCard();
 else if (startingKnot) void setKnotFace(true, startingKnot);
+
+// Refresh the archive view after an explicit connection finishes transferring data.
+window.addEventListener("regardless:weather-synced", () => carousel.reloadPast());

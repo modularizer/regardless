@@ -1,4 +1,5 @@
 /** The client executes shared weather handlers for same-origin app requests. */
+import { syncServerConnection } from "./server-connection.js";
 import { rasterSyncRoute } from "../sync/raster.js";
 import { homeLayoutSyncRoute } from "../sync/home-layout.js";
 import { webcamSyncRoute } from "../sync/webcam.js";
@@ -64,6 +65,7 @@ async function draft(input: unknown, owner: string) {
   return planObservation(input);
 }
 const browserPosts = new Map<string, (input: unknown, owner: string) => Promise<unknown>>([
+  ["connectWeatherServer", (input) => syncServerConnection(input)],
   ["planHomeAsk", (input) => planHomeAsk(input)],
   ["askHistory", (input) => historicalAnswer(input)],
   ["draftObservation", draft],

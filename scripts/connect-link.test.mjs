@@ -12,7 +12,7 @@ test("creates a unique fragment link and stores only the token hash", () => {
   const second = createConnectionLink({ site: "https://site.example/", host: "https://hub.example", mode: "both" });
   assert.notEqual(first.token, second.token);
   const url = new URL(first.link);
-  assert.equal(url.origin + url.pathname, "https://site.example/browser-weather-sync");
+  assert.equal(url.origin + url.pathname, "https://site.example/");
   assert.equal(url.search, "");
   assert.equal(url.hash.includes(first.token), true);
   const fragment = new URLSearchParams(url.hash.slice(1));

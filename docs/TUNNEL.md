@@ -77,7 +77,9 @@ Optional: commit `public/tunnel.json` and rebuild the static site so clients dis
 
 ## Connecting a client
 
-Users have two ways to connect:
+Enter the 6-digit authenticator code beside an online server in **Connect to a server**. The sixth digit submits automatically. Pairing closes the dialog immediately; archive sync continues on the same weather page without changing its theme.
+
+Other ways to find the server:
 
 - **Tunnel name:** In **Connect to a server**, type the tunnel hostname (for example `weather.example.com`) and choose **Connect by tunnel name**. Enter the 6-digit Google Authenticator code. The server checks the code and issues a new access token for that browser.
 - **Camera scan:** Choose **Scan QR with camera** in **Connect to a server**, allow camera access, and point the camera at the QR code from `connect:link` or the hub. The local decoder works on HTTPS pages and does not send camera images to a server.

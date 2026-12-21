@@ -1,8 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
 
-const read = (name) =>
-  readFileSync(new URL("./" + name, import.meta.url), "utf8");
+const read = (name) => readFileSync(new URL("./" + name, import.meta.url), "utf8");
 
 test("server connection panel follows the active appearance theme", () => {
   const css = read("server-connect.css");
@@ -12,19 +11,15 @@ test("server connection panel follows the active appearance theme", () => {
   expect(css).not.toContain("background: #132334");
 });
 
-test("online server rows accept a Google Authenticator code and pair directly", () => {
-  const connect = read("server-connect.js");
-  const listAction = connect.slice(
-    connect.indexOf("async function pairWithOtp"),
-  );
-  expect(connect).toContain(
-    'if (!/^\\d{6}$/.test(otp)) throw new Error("Enter the 6-digit code from Google Authenticator.");',
-  );
-  expect(listAction).toContain('otp.placeholder = "Authenticator code"');
-  expect(listAction).toContain('otp.inputMode = "numeric"');
-  expect(listAction).toContain('otp.autocomplete = "one-time-code"');
-  expect(listAction).toContain("pairWithOtp(origin, otp.value)");
-  expect(listAction).not.toContain('"Open sync"');
+test("online server rows connect with an authenticator code in place", () => {
+  const connect = read("server-connect.js"),
+    protocol = read("server-connection.js");
+  expect(protocol).toMatch(/if \(!\/\^\\d\{6\}\$\/\.test\(otp\)\)/);
+  expect(connect).toContain('otp.autocomplete = "one-time-code"');
+  expect(connect).toContain('otp.inputMode = "numeric"');
+  expect(connect).toContain("connectHere({ ...parts, otp: otp.value }");
+  expect(connect).not.toContain("location.href =");
+  expect(connect).not.toContain("goToSync");
 });
 
 test("weather sync page loads the stored appearance theme", () => {

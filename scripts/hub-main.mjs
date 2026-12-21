@@ -14,7 +14,7 @@ if (!host) {
   process.env.REGARDLESS_SYNC_TOKEN_SHA256 = hash;
   process.env.REGARDLESS_SYNC_ORIGIN = new URL(site).origin;
   process.env.REGARDLESS_SYNC_MODE = "both";
-  const link = new URL("browser-weather-sync", site.endsWith("/") ? site : site + "/");
+  const link = new URL("./", site.endsWith("/") ? site : site + "/");
   link.hash = new URLSearchParams({ server: host, token, access: "access", mode: "both", kind: "weather" }).toString();
   console.log("Scan this QR code or open the private connection link:\n" + link.href + "\n\n" + renderTerminalQr(link.href));
   openQrPage(link.href);

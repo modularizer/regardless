@@ -1,194 +1,40 @@
 /** Optional server discovery and connection. The site stays fully usable with no server. */
 import { scanQr } from "./server-qr-scan.js";
-const serversKey = "regardless.servers.v1";
-const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(
-  location.hostname,
-);
-
-function readServers() {
-  try {
-    const list = JSON.parse(localStorage.getItem(serversKey) ?? "[]");
-    return Array.isArray(list)
-      ? list.filter((value) => typeof value === "string")
-      : [];
-  } catch {
-    return [];
-  }
+import { readServers, saveServer, linkParts, tunnelServer, online, tunnelNameOrigin, connectInPlace } from "./server-connection.js";
+const loopback = ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname);
+let connectionStatus;
+let connectedServer;
+function announce(message) {
+  connectionStatus ??= document.body.appendChild(Object.assign(document.createElement("p"), { className: "server-connection-status" }));
+  connectionStatus.setAttribute("role", "status");
+  connectionStatus.textContent = message;
 }
-function saveServer(origin) {
+async function connectHere(input, status, panel) {
+  let authenticated = false;
   try {
-    const list = [...new Set([origin, ...readServers()])].slice(0, 12);
-    localStorage.setItem(serversKey, JSON.stringify(list));
-  } catch {
-    // A private browser can deny storage; the current connection still works.
-  }
-}
-function linkParts(value) {
-  let url;
-  try {
-    url = new URL(value.trim());
-  } catch {
-    return null;
-  }
-  const data = new URLSearchParams(
-    url.hash.startsWith("#") ? url.hash.slice(1) : url.search,
-  );
-  const server = data.get("server") ?? data.get("host");
-  const token = data.get("token");
-  if (!server || !token || !/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
-  try {
-    const origin = new URL(server).origin;
-    if (!["http:", "https:"].includes(new URL(origin).protocol)) return null;
-    if (
-      new URL(origin).protocol === "http:" &&
-      !["localhost", "127.0.0.1", "[::1]"].includes(new URL(origin).hostname)
-    )
-      return null;
-    const copy = new URLSearchParams();
-    for (const [key, value] of data) copy.set(key, value);
-    return {
-      server: origin,
-      token,
-      access: data.get("access") ?? "access",
-      hash: "#" + copy.toString(),
-    };
-  } catch {
-    return null;
-  }
-}
-async function tunnelServer() {
-  try {
-    const response = await fetch(new URL("./tunnel.json", document.baseURI), {
-      cache: "no-store",
-      signal: AbortSignal.timeout(1500),
-    });
-    if (!response.ok) return null;
-    const data = await response.json();
-    if (typeof data?.server !== "string" || !data.server) return null;
-    const url = new URL(data.server);
-    if (!["http:", "https:"].includes(url.protocol)) return null;
-    if (
-      url.protocol === "http:" &&
-      !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-    )
-      return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
-async function online(origin) {
-  try {
-    const response = await fetch(
-      origin.replace(/\/$/, "") + "/connectionStatus",
-      {
-        mode: "cors",
-        cache: "no-store",
-        credentials: "omit",
-        signal: AbortSignal.timeout(1500),
+    const result = await connectInPlace(input, {
+      connected: ({ server }) => {
+        authenticated = true;
+        connectedServer = server;
+        if (panel.open) panel.close();
+        const fab = document.querySelector(".server-fab");
+        if (fab) {
+          fab.dataset.connected = "true";
+          fab.title = "Connected to " + new URL(server).hostname;
+          fab.setAttribute("aria-label", fab.title);
+          fab.setAttribute("aria-expanded", "false");
+        }
+        announce("Connected · syncing saved weather…");
       },
-    );
-    if (!response.ok) return false;
-    const data = await response.json();
-    return data?.service === "regardless";
-  } catch {
-    return false;
+    });
+    announce("Connected · " + result.summary);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Could not connect.";
+    if (authenticated) announce("Connected · " + message);
+    else status.textContent = message;
   }
 }
-function goToSync(parts) {
-  const target = new URL("browser-weather-sync", document.baseURI);
-  target.hash = parts.hash;
-  location.href = target.href;
-}
-function pairSyncUrl(server) {
-  const target = new URL("browser-weather-sync", document.baseURI);
-  target.hash = new URLSearchParams({
-    server,
-    pair: "otp",
-    mode: "both",
-    kind: "weather",
-  }).toString();
-  return target.href;
-}
-async function pairingId(server, value) {
-  const bytes = new TextEncoder().encode(server + "\0" + value);
-  const hash = await crypto.subtle.digest("SHA-256", bytes);
-  return [...new Uint8Array(hash)]
-    .map((byte) => byte.toString(16).padStart(2, "0"))
-    .join("");
-}
-async function rememberPairing(server, value) {
-  const id = await pairingId(server, value);
-  try {
-    const list = JSON.parse(
-      localStorage.getItem("regardless.tunnel.paired.v1") ?? "[]",
-    );
-    const next = [
-      ...new Set([
-        ...(Array.isArray(list)
-          ? list.filter((entry) => typeof entry === "string")
-          : []),
-        id,
-      ]),
-    ].slice(-24);
-    localStorage.setItem("regardless.tunnel.paired.v1", JSON.stringify(next));
-  } catch {
-    /* Pairing still works for this page load. */
-  }
-}
-async function pairWithOtp(server, raw) {
-  const otp = raw.replace(/\s+/g, "");
-  if (!/^\d{6}$/.test(otp))
-    throw new Error("Enter the 6-digit code from Google Authenticator.");
-  const response = await fetch(server.replace(/\/$/, "") + "/tunnelPair", {
-    method: "POST",
-    mode: "cors",
-    cache: "no-store",
-    credentials: "omit",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ otp }),
-    signal: AbortSignal.timeout(8000),
-  });
-  const data = await response.json().catch(() => null);
-  const message =
-    data &&
-    typeof data === "object" &&
-    "error" in data &&
-    typeof data.error === "string"
-      ? data.error
-      : "Pairing failed.";
-  if (!response.ok) throw new Error(message);
-  const issued =
-    data &&
-    typeof data === "object" &&
-    "token" in data &&
-    typeof data.token === "string"
-      ? data.token
-      : "";
-  if (!/^[A-Za-z0-9_-]{43}$/.test(issued))
-    throw new Error("The server did not return a valid access token.");
-  await rememberPairing(server, issued);
-  return issued;
-}
-function tunnelNameOrigin(raw) {
-  let text = raw.trim();
-  if (!text || /\s/.test(text) || text.length > 200) return null;
-  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = "https://" + text;
-  try {
-    const url = new URL(text);
-    if (!["http:", "https:"].includes(url.protocol)) return null;
-    if (url.username || url.password || url.search || url.hash) return null;
-    if (
-      url.protocol === "http:" &&
-      !["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)
-    )
-      return null;
-    return url.origin;
-  } catch {
-    return null;
-  }
-}
-function buildPanel(fab) {
+function buildPanel(fab, invitation = null) {
   const panel = document.createElement("dialog");
   panel.className = "server-panel";
   panel.id = "server-connection-panel";
@@ -204,7 +50,7 @@ function buildPanel(fab) {
   head.append(title, minimize);
   const status = document.createElement("p");
   status.setAttribute("role", "status");
-  status.textContent = "Checking for online servers…";
+  status.textContent = connectedServer ? "Connected to " + new URL(connectedServer).hostname : "Checking for online servers…";
   const list = document.createElement("ul");
   const input = document.createElement("input");
   input.type = "text";
@@ -232,10 +78,7 @@ function buildPanel(fab) {
   camera.type = "button";
   camera.className = "secondary";
   camera.textContent = "Scan QR with camera";
-  camera.setAttribute(
-    "aria-label",
-    "Scan a server connection QR code with the camera",
-  );
+  camera.setAttribute("aria-label", "Scan a server connection QR code with the camera");
   const dismiss = document.createElement("button");
   dismiss.type = "button";
   dismiss.className = "secondary";
@@ -245,6 +88,15 @@ function buildPanel(fab) {
     fab.setAttribute("aria-expanded", "false");
     fab.focus();
   });
+  function showInvitation(parts) {
+    if (parts.access && parts.access !== "access") {
+      status.textContent = "Use an access link to connect this browser.";
+      return;
+    }
+    status.textContent = "Enter your authenticator code to connect.";
+    list.replaceChildren(pairForm(parts, status, panel));
+    list.querySelector("input")?.focus();
+  }
   connect.onclick = () => {
     const parts = linkParts(input.value);
     if (!parts) {
@@ -252,26 +104,24 @@ function buildPanel(fab) {
       return;
     }
     saveServer(parts.server);
-    goToSync(parts);
+    showInvitation(parts);
   };
   function useScanned(raw) {
     const parts = linkParts(raw);
     if (parts) {
       saveServer(parts.server);
-      goToSync(parts);
+      showInvitation(parts);
       return null;
     }
     const server = tunnelNameOrigin(raw);
-    if (!server)
-      return "That QR code is not a Regardless connection link or tunnel name.";
+    if (!server) return "That QR code is not a Regardless connection link or tunnel name.";
     saveServer(server);
-    location.href = pairSyncUrl(server);
+    showInvitation({ server });
     return null;
   }
   camera.onclick = () => {
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
-      status.textContent =
-        "Camera scanning needs HTTPS and a browser with camera support. Paste the link instead.";
+      status.textContent = "Camera scanning needs HTTPS and a browser with camera support. Paste the link instead.";
       return;
     }
     void scanQr(useScanned);
@@ -279,12 +129,11 @@ function buildPanel(fab) {
   byName.onclick = () => {
     const server = tunnelNameOrigin(tunnelInput.value);
     if (!server) {
-      status.textContent =
-        "Enter a tunnel hostname like weather.example.com, or its HTTPS URL.";
+      status.textContent = "Enter a tunnel hostname like weather.example.com, or its HTTPS URL.";
       return;
     }
     saveServer(server);
-    location.href = pairSyncUrl(server);
+    showInvitation({ server });
   };
   const connectRow = document.createElement("div");
   connectRow.className = "server-panel-row";
@@ -294,48 +143,32 @@ function buildPanel(fab) {
   const nameActions = document.createElement("div");
   nameActions.className = "server-panel-row";
   nameActions.append(byName);
-  panel.append(
-    head,
-    status,
-    list,
-    input,
-    connectRow,
-    tunnelLabel,
-    tunnelInput,
-    nameActions,
-    actions,
-  );
+  const more = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "Other connection methods";
+  more.append(summary, input, connectRow, tunnelLabel, tunnelInput, nameActions);
+  panel.append(head, status, list, more, actions);
   document.body.append(panel);
-  void discoverServers(list, status);
+  if (!invitation) void discoverServers(list, status, panel);
   return panel;
 }
 
-async function discoverServers(list, status) {
+async function discoverServers(list, status, panel) {
   const candidates = new Set(readServers());
   if (loopback) candidates.add("http://127.0.0.1:3000");
   const known = await tunnelServer();
   if (known) candidates.add(known);
   // The current document origin never needs to pair with itself.
-  const targets = [
-    ...new Set(
-      [...candidates]
-        .map(tunnelNameOrigin)
-        .filter((origin) => origin && origin !== location.origin),
-    ),
-  ];
+  const targets = [...new Set([...candidates].map(tunnelNameOrigin).filter((origin) => origin && origin !== location.origin))];
   if (!targets.length) {
-    status.textContent =
-      "No saved servers. Paste a connection link from your host.";
+    status.textContent = "No saved servers. Paste a connection link from your host.";
     return;
   }
-  const results = await Promise.all(
-    targets.map(async (origin) => ({ origin, ok: await online(origin) })),
-  );
+  const results = await Promise.all(targets.map(async (origin) => ({ origin, ok: await online(origin) })));
   const found = results.filter((item) => item.ok).map((item) => item.origin);
   list.replaceChildren();
   if (!found.length) {
-    status.textContent =
-      "No online servers found. Paste a connection link, or continue without a server.";
+    status.textContent = "No online servers found. Paste a connection link, or continue without a server.";
     return;
   }
   status.textContent = "Online servers:";
@@ -343,69 +176,56 @@ async function discoverServers(list, status) {
     const item = document.createElement("li");
     const label = document.createElement("span");
     label.textContent = origin;
-    const form = document.createElement("form");
-    form.className = "server-pair";
-    const otp = document.createElement("input");
-    otp.type = "text";
-    otp.inputMode = "numeric";
-    otp.autocomplete = "one-time-code";
-    otp.maxLength = 7;
-    otp.required = true;
-    otp.placeholder = "Authenticator code";
-    otp.setAttribute("aria-label", "Google Authenticator code for " + origin);
-    const use = document.createElement("button");
-    use.type = "submit";
-    use.textContent = "Pair and sync";
-    form.onsubmit = (event) => {
-      event.preventDefault();
-      otp.disabled = true;
-      use.disabled = true;
-      status.textContent = "Pairing with " + origin + "…";
-      void (async () => {
-        try {
-          const issued = await pairWithOtp(origin, otp.value);
-          saveServer(origin);
-          const target = new URL("browser-weather-sync", document.baseURI);
-          target.hash = new URLSearchParams({
-            server: origin,
-            token: issued,
-            access: "access",
-            mode: "both",
-            kind: "weather",
-          }).toString();
-          location.href = target.href;
-        } catch (error) {
-          status.textContent =
-            error instanceof Error
-              ? error.message
-              : "Could not reach the server to pair.";
-          otp.disabled = false;
-          use.disabled = false;
-          otp.focus();
-        }
-      })();
-    };
-    form.append(otp, use);
+    const form = pairForm({ server: origin }, status, panel);
     item.append(label, form);
     list.append(item);
   }
 }
+function pairForm(parts, status, panel) {
+  const form = document.createElement("form");
+  form.className = "server-pair";
+  const otp = document.createElement("input");
+  otp.type = "text";
+  otp.inputMode = "numeric";
+  otp.autocomplete = "one-time-code";
+  otp.maxLength = 7;
+  otp.required = true;
+  otp.placeholder = "Authenticator code";
+  otp.setAttribute("aria-label", "Google Authenticator code for " + parts.server);
+  const use = document.createElement("button");
+  use.type = "submit";
+  use.textContent = "Connect";
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    otp.disabled = true;
+    use.disabled = true;
+    status.textContent = "Connecting…";
+    void (async () => {
+      try {
+        await connectHere({ ...parts, otp: otp.value }, status, panel);
+      } finally {
+        otp.disabled = false;
+        use.disabled = false;
+        otp.value = "";
+      }
+    })();
+  };
+  otp.addEventListener("input", () => {
+    if (!use.disabled && /^\d{6}$/.test(otp.value.replace(/\s+/g, ""))) form.requestSubmit();
+  });
+  form.append(otp, use);
+  return form;
+}
 function mount() {
   // Explicit invitation links are handled even if the page is server-hosted.
-  if (/\/browser-weather-sync(?:\.html)?\/?$/i.test(location.pathname)) return;
   const direct = linkParts(location.href);
   if (direct) {
     saveServer(direct.server);
-    goToSync(direct);
-    return;
+    history.replaceState(history.state, "", location.pathname + location.search);
   }
   // Server-rendered pages already talk to their host. Only the static browser
   // runtime needs a way to optionally attach a separate archive server.
-  if (
-    document.documentElement.dataset.runtime !== "browser" ||
-    document.querySelector(".server-fab")
-  )
-    return;
+  if ((!direct && document.documentElement.dataset.runtime !== "browser") || document.querySelector(".server-fab")) return;
   const css = document.createElement("link");
   css.rel = "stylesheet";
   css.href = new URL("./server-connect.css", import.meta.url).href;
@@ -427,11 +247,20 @@ function mount() {
         fab.setAttribute("aria-expanded", "true");
       };
       document.body.append(fab);
+      if (direct) {
+        panel = buildPanel(fab, direct);
+        panel.showModal();
+        fab.setAttribute("aria-expanded", "true");
+        const list = panel.querySelector("ul"),
+          status = panel.querySelector('[role="status"]');
+        list.replaceChildren(pairForm(direct, status, panel));
+        status.textContent = "Enter your authenticator code to connect.";
+        list.querySelector("input")?.focus();
+      }
     },
     { once: true },
   );
   document.head.append(css);
 }
-if (document.readyState === "loading")
-  document.addEventListener("DOMContentLoaded", mount, { once: true });
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount, { once: true });
 else mount();

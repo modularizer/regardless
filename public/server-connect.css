@@ -1,7 +1,6 @@
 .server-panel {
   position: fixed;
-  inset: auto max(1rem, env(safe-area-inset-right))
-    max(1rem, env(safe-area-inset-bottom)) auto;
+  inset: auto max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) auto;
   z-index: 10000;
   box-sizing: border-box;
   width: min(28rem, calc(100vw - 2rem));
@@ -32,10 +31,7 @@
 }
 .server-panel p {
   margin: 0.35rem 0;
-  color: var(
-    --home-muted,
-    color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)
-  );
+  color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent));
 }
 .server-panel ul {
   list-style: none;
@@ -72,20 +68,13 @@
   box-sizing: border-box;
   padding: 0.55rem 0.65rem;
   color: var(--theme-dark, var(--home-text, #193e37));
-  background: color-mix(
-    in srgb,
-    var(--theme-paper, var(--home-surface, #f9fcf7)) 90%,
-    var(--theme-dark, var(--home-text, #193e37))
-  );
+  background: color-mix(in srgb, var(--theme-paper, var(--home-surface, #f9fcf7)) 90%, var(--theme-dark, var(--home-text, #193e37)));
   border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
   border-radius: 0.6rem;
   font: inherit;
 }
 .server-panel input::placeholder {
-  color: var(
-    --home-muted,
-    color-mix(in srgb, var(--theme-dark, #193e37) 60%, transparent)
-  );
+  color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 60%, transparent));
   opacity: 0.9;
 }
 .server-panel button {
@@ -123,10 +112,7 @@
 .server-panel-head button {
   padding: 0.2rem 0.5rem;
   background: transparent;
-  color: var(
-    --home-muted,
-    color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)
-  );
+  color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent));
   border-color: transparent;
 }
 .server-fab {
@@ -182,10 +168,7 @@
 }
 .server-camera-dialog p {
   margin: 0.4rem 0;
-  color: var(
-    --home-muted,
-    color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent)
-  );
+  color: var(--home-muted, color-mix(in srgb, var(--theme-dark, #193e37) 70%, transparent));
 }
 .server-camera-dialog video {
   display: block;
@@ -209,4 +192,29 @@
 .server-camera-dialog button:focus-visible {
   outline: 2px solid var(--theme-accent, #b8e8ff);
   outline-offset: 2px;
+}
+
+.server-connection-status {
+  position: fixed;
+  right: 4.25rem;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  z-index: 9998;
+  max-width: min(24rem, calc(100vw - 6rem));
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--theme-line, var(--home-border, #abc7b2));
+  background: var(--theme-paper, var(--home-surface, #f9fcf7));
+  color: var(--theme-dark, var(--home-text, #193e37));
+  font: inherit;
+  font-size: 0.85rem;
+}
+.server-panel details {
+  margin-top: 0.75rem;
+}
+.server-panel summary {
+  cursor: pointer;
+}
+.server-fab[data-connected="true"] {
+  border-color: var(--theme-dark, #193e37);
 }
