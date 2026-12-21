@@ -30,6 +30,7 @@ export const staticFiles: readonly string[] = [
   "marine-regions.js",
   "home-ask-clarify.js",
   "home-ask-groq.js",
+  "home-ask-checksum.js",
   "home-ask-model-input.js",
   "home-ask-workflow-plan.js",
   "home-ask-workflow.js",

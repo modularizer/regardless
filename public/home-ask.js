@@ -19,6 +19,7 @@ import { webCitationLink } from "./home-ask-web.js";
 import { askPromptText, cleanAskLanguage } from "./home-ask-language.js";
 /** A conversational rail. Result references own snapshots or validated view descriptors, not live DOM. */
 import { createAskGroqConnection } from "./home-ask-groq.js";
+import { checksum } from "./home-ask-checksum.js";
 import {
   anchorAskToReference,
   askCapabilityGap,
@@ -347,7 +348,7 @@ export function mountHomeAsk({
   });
   const modelKey = "regardless.home-ask.selected-model:" + profile;
   const browserOnly = document.documentElement.dataset.runtime === "browser";
-  const groq = createAskGroqConnection();
+  const groq = createAskGroqConnection(undefined, checksum());
   const connect = document.querySelector("#home-ask-connect");
   const groqForm = connect.querySelector("[data-ask-groq-connect]");
   const groqInput = groqForm.querySelector("input");

@@ -64,8 +64,8 @@ function validDay(day) {
   const date = new Date(day + "T00:00:00Z");
   return Number.isFinite(+date) && date.toISOString().slice(0, 10) === day;
 }
-export function createAskGroqConnection(transport = (...args) => fetch(...args)) {
-  let key = null, generation = 0, inFlight = false;
+export function createAskGroqConnection(transport = (...args) => fetch(...args), initialKey = null) {
+  let key = groqKey(initialKey), generation = 0, inFlight = false;
   return {
     model: () => key ? sessionChoice : null,
     async connect(raw, signal) {
