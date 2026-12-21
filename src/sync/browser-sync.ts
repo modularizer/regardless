@@ -1,6 +1,7 @@
+import { record } from "../weather/model.js";
 import { boundedBytes } from "../weather/provider-archive-port.js";
 import { downloadedArchiveName, IndexedDbProviderStore } from "../browser/indexeddb-weather.js";
-import { decodeReceipt, encodeReceipt, syncArchives, weatherSyncRoute, type SyncArchive, type SyncMode } from "./archive-sync.js";
+import { decodeReceipt, encodeReceipt, isReceiptId, receiptPageSize, type ReceiptIndex, syncArchives, weatherSyncRoute, type SyncArchive, type SyncMode } from "./archive-sync.js";
 
 export function syncEndpoint(value: string, route = weatherSyncRoute): URL {
   const url = new URL(value);
@@ -23,8 +24,18 @@ export function syncClient(url: URL, token: string, limit: number, signal?: Abor
     });
     if (!response.ok) throw new Error("The sync server returned " + response.status + ".");
     if (!response.body) throw new Error("The server returned no archive response.");
-    return JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, limit)));
+    return record(JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, limit))));
   };
+}
+
+/** Narrow an untrusted receipt index before passing it to a typed archive port. */
+export function decodeReceiptIndex(input: unknown): ReceiptIndex {
+  const { ids, after } = record(input);
+  if (!Array.isArray(ids) || ids.length > receiptPageSize || !ids.every(isReceiptId) ||
+      ids.some((id, index) => index > 0 && ids[index - 1]! >= id) ||
+      (after !== null && (!isReceiptId(after) || after !== ids.at(-1))))
+    throw new Error("The sync server returned an invalid page.");
+  return { ids, after };
 }
 
 export async function browserWeatherSync(value: string, token: string, mode: SyncMode, signal?: AbortSignal) {
@@ -36,7 +47,7 @@ export async function browserWeatherSync(value: string, token: string, mode: Syn
   const downloaded = new IndexedDbProviderStore(downloadedArchiveName(url.origin));
   const call = syncClient(url, token, 5_610_000, signal);
   const server: SyncArchive = {
-    list: after => call(new URLSearchParams(after ? { after } : {})),
+    list: async after => decodeReceiptIndex(await call(new URLSearchParams(after ? { after } : {}))),
     read: async id => decodeReceipt(await call(new URLSearchParams({ id }))),
     accept: async row => {
       const { result } = await call(new URLSearchParams(), JSON.stringify(encodeReceipt(row)));

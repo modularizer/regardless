@@ -1,7 +1,7 @@
 import { browserTrailPort } from "../browser/sports-routes.js";
 import { localPersonal } from "../browser/personal-store.js";
 import { isReceiptId, receiptPageSize, type Cursor, type ReceiptIndex, type SyncMode } from "./archive-sync.js";
-import { syncClient, syncEndpoint } from "./browser-sync.js";
+import { syncClient, syncEndpoint, decodeReceiptIndex } from "./browser-sync.js";
 import { decodeTrailReplica, trailSyncRoute, trailWireLimit, type TrailReplica, type TrailResult } from "./trails.js";
 
 const statuses = ["inserted", "updated", "exists", "conflict"] as const;
@@ -44,7 +44,7 @@ export async function syncTrails(host: string, token: string, mode: SyncMode, pr
     throw new Error("That profile and direction aren’t enabled on the host.");
   const local: TrailPort = browserTrailPort(profile);
   const remote: TrailPort = {
-    list: after => request(query(after ? { after } : {})),
+    list: async after => decodeReceiptIndex(await request(query(after ? { after } : {}))),
     read: async id => decodeTrailReplica(await request(query({ id }))),
     accept: async copy => {
       const response = await request(query(), JSON.stringify({ ...copy, version: 1 }));

@@ -56,7 +56,7 @@ export async function homeStationObservations(
   const lastDay = Date.parse(shiftDay(end, 2) + "T00:00:00Z");
   const first = Math.max(firstDay, +now - 7 * dayMs + 120_000);
   const last = Math.min(lastDay, +now);
-  if (!Number.isFinite(first + last) || first >= last || end < dateInZone(first, place.timezone)) return null;
+  if (!Number.isFinite(first + last) || first >= last || end < dateInZone(new Date(first), place.timezone)) return null;
   // Discovery validates official redirects, sorts by distance, and discards remote or malformed stations.
   const catalog = await discover(place.latitude, place.longitude, (url, ttl) => read(url, ttl, { timeout: 4500 }));
   const stations = catalog.stations.filter((station) => station.distanceKm <= 35 && /^[A-Z0-9]{3,12}$/.test(station.id)).slice(0, 2);

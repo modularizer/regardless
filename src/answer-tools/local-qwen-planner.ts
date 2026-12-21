@@ -73,7 +73,7 @@ export async function decideLocalWorkflow(
 ) {
   const canFinish=finishOnly || evidence.length>0;
   for(const retry of [false,true]) {
-    const input=retry ? JSON.stringify({...JSON.parse(initial),retry:canFinish ?
+    const input=retry ? JSON.stringify({...object(JSON.parse(initial)),retry:canFinish ?
       "Return a valid next tool action, or finish with citations to the supplied evidence." :
       "The first turn needs a supported tool call with its arguments. Return tool or tools, not a final answer."}) : initial;
     const raw=await interpret(input);
@@ -91,7 +91,7 @@ function trimSchema(value:unknown,keep:readonly string[]):unknown {
   if (!value || typeof value!=="object") return value;
   const source=value as Spec;
   return Object.fromEntries(Object.entries(source).map(([key,child])=>[
-    key,key==="required" && Array.isArray(child) ? child.filter(field=>keep.includes(field)) : trimSchema(child,keep),
+    key,key==="required" && Array.isArray(child) ? child.filter(field=>typeof field === "string" && keep.includes(field)) : trimSchema(child,keep),
   ]));
 }
 

@@ -1,6 +1,6 @@
 import { browserRasterPort } from "../browser/raster-archive.js";
 import { isReceiptId, receiptPageSize, type Cursor, type ReceiptIndex, type SyncMode } from "./archive-sync.js";
-import { syncClient, syncEndpoint } from "./browser-sync.js";
+import { syncClient, syncEndpoint, decodeReceiptIndex } from "./browser-sync.js";
 import { decodeRasterCopy, rasterArchiveOwner, rasterSyncRoute, rasterWireLimit, type RasterSyncResult } from "./raster.js";
 
 async function transfer(
@@ -38,14 +38,14 @@ export async function syncRaster(host: string, token: string, mode: SyncMode, pr
   if (check?.profile !== profile || (up && check?.upload !== true) || (down && check?.download !== true))
     throw new Error("Imagery sync is not enabled for this profile and direction.");
   // Push first so two-way does not immediately send every freshly downloaded frame back to its source.
-  const uploaded = up ? await transfer(browserRasterPort.list, browserRasterPort.read, async wire => {
+  const uploaded = up ? await transfer(after => browserRasterPort.list(after), id => browserRasterPort.read(id), async wire => {
     const reply = await request(query(), JSON.stringify(wire));
     if (reply?.result !== "inserted" && reply?.result !== "exists" && reply?.result !== "conflict")
       throw new Error("The host did not acknowledge the imagery frame.");
     return reply.result;
   }, signal) : null;
   const downloaded = down ? await transfer(
-    after => request(query(after ? { after } : {})),
+    async after => decodeReceiptIndex(await request(query(after ? { after } : {}))),
     id => request(query({ id })),
     async (wire, id) => {
       const { frame, bytes, mime } = await decodeRasterCopy(wire);

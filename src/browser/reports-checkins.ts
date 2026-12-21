@@ -79,7 +79,9 @@ function assetRules() {
     const get = async (path: string, limit: number): Promise<Record<string, unknown>> => {
       const response = await fetch(new URL(path, location.href), { redirect: "error" });
       if (!response.ok || !response.body) throw new Error("Could not open bundled report assets.");
-      return JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, limit)));
+      const value = JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, limit)));
+      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Malformed bundled report assets.");
+      return Object.fromEntries(Object.entries(value));
     };
     const [art, themes] = await Promise.all([get("./report-art/index.json", 2_000_000), get("./report-art/themes.json", 128_000)]);
     const ids = (items: unknown) => {

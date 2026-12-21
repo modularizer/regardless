@@ -75,7 +75,7 @@ function parseRepeat(value: unknown): CalendarRepeat | undefined {
     throw new CalendarEventError("Choose a supported repeat.");
   if (weekdays === undefined) return { frequency };
   if (frequency !== "weekly" || !Array.isArray(weekdays) || !weekdays.length || weekdays.length > 7 ||
-      !weekdays.every(day => typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 6))
+      !weekdays.every((day): day is number => typeof day === "number" && Number.isInteger(day) && day >= 0 && day <= 6))
     throw new CalendarEventError("Choose valid days for a weekly repeat.");
   return { frequency, weekdays: [...new Set<number>(weekdays)].sort((a,b) => a - b) };
 }

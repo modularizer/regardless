@@ -50,7 +50,8 @@ app.use((req: IncomingMessage, res: ServerResponse, next: () => void) => {
 app.get("/connectionStatus", (_req: IncomingMessage, res: ServerResponse) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
   res.setHeader("Cache-Control", "no-store");
-  res.json({ service: "regardless", version: 1 });
+  res.setHeader("Content-Type", "application/json");
+  res.end(JSON.stringify({ service: "regardless", version: 1 }));
 });
 mountTunnelPairing(app);
 app.use(requirePasswordOutsideLoopback);

@@ -14,7 +14,7 @@ export async function homeForecastContext(input: unknown, now = new Date()) {
   const kind = record(input).kind;
   if (kind === "observations") {
     const result = await homePastWeather({ ...place, end: today, observationSource: "station", todayObserved: "1" }, now);
-    return { observation: result.days.find((day) => day.kind === "station") ?? null };
+    return { observation: result.days.find((day) => "kind" in day && day.kind === "station") ?? null };
   }
   const query = { ...place, date: today };
   const bands = new Map<string, ContextHour[]>();

@@ -1,5 +1,5 @@
 /** An incomplete reporting archive, not a lightning detection network. */
-import { dateInZone, shiftDay } from "../weather/model.js";
+import { dateInZone, shiftDay, record } from "../weather/model.js";
 import { getSource, sourceURL } from "../weather/upstream.js";
 
 type Place = { latitude: number; longitude: number; timezone: string };
@@ -9,8 +9,9 @@ export function lightningReportDays(input: unknown, place: Place, from: string, 
   if (!input || typeof input !== "object" || !("features" in input) || !Array.isArray(input.features)) return [];
   const dates = new Set<string>();
   for (const feature of input.features) {
-    const { properties: p, geometry } = feature ?? {};
-    if (String(p?.typetext ?? "").trim().toUpperCase() !== "LIGHTNING" || geometry?.type !== "Point" || !Array.isArray(geometry.coordinates)) continue;
+    const p = record(record(feature).properties);
+    const geometry = record(record(feature).geometry);
+    if ((typeof p.typetext === "string" ? p.typetext : "").trim().toUpperCase() !== "LIGHTNING" || geometry?.type !== "Point" || !Array.isArray(geometry.coordinates)) continue;
     const [lon, lat] = geometry.coordinates;
     if (typeof lon !== "number" || typeof lat !== "number" || !Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lat) > 90 || Math.abs(lon) > 180) continue;
     const hav = Math.sin((lat - place.latitude) * rad / 2) ** 2 + Math.cos(place.latitude * rad) * Math.cos(lat * rad) * Math.sin((lon - place.longitude) * rad / 2) ** 2;
@@ -38,7 +39,7 @@ export async function homeLightningReports(place: Place, from: string, until: st
       sts: shiftDay(year + "-01-01", -1) + "T00:00Z", ets: shiftDay(year + "-12-31", 2) + "T00:00Z",
     }), 12 * 60 * 60_000, { timeout: 12_000, maxBytes: 1_600_000, accept: "application/json",
       settledArchive: shiftDay(year + "-12-31", 2) < new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10) });
-    const raw = JSON.parse(response.body);
+    const raw = record(JSON.parse(response.body));
     if (raw?.type !== "FeatureCollection" || !Array.isArray(raw.features) || raw.features.length >= 10_000)
       throw new Error("Lightning archive response unavailable or incomplete");
     for (const date of lightningReportDays(raw, place, start, until)) dates.add(date);

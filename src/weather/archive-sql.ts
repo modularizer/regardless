@@ -1,3 +1,4 @@
+import { record } from "./model.js";
 import { parse, toSql } from "pgsql-ast-parser";
 import { providerDatabase } from "./provider-archive.js";
 import type { DailyPlace } from "./daily-weather-index.js";
@@ -28,7 +29,8 @@ function compileWeatherSql(input:unknown) {
   if(typeof input!=="string" || !input.trim() || input.length>12000)return bad("Supply one read-only SQL query.");
   let ast:ReturnType<typeof parse>;
   try{ast=parse(input);}catch{return bad("The SQL did not parse as a PostgreSQL query.");}
-  if(ast.length!==1 || !statements.has(ast[0].type))return bad("Use one SELECT or WITH … SELECT statement.");
+  const statement = ast[0];
+  if(ast.length!==1 || !statement || !statements.has(statement.type))return bad("Use one SELECT or WITH … SELECT statement.");
   const sources=new Set<string>();
   const columns=new Set<string>();
   let allColumns=false;
@@ -40,11 +42,12 @@ function compileWeatherSql(input:unknown) {
       if(n[denied]!==undefined)bad("Only unqualified weather relations and read-only expressions are exposed.");
     if(n.type==="with"){
       const scoped=new Set(accessible);
-      for(const binding of Array.isArray(n.bind) ? n.bind : []){
+      for(const value of Array.isArray(n.bind) ? n.bind : []){
+        const binding = record(value);
         const name=nameOf(binding?.alias);
         if(!/^[a-z_][a-z0-9_]{0,62}$/i.test(name) || /^pg_/i.test(name) || scoped.has(name) || tables.has(name.toLowerCase()))
           bad("Choose a distinct weather-query CTE name.");
-        if(!statements.has(binding?.statement?.type))bad("CTEs must be read-only queries.");
+        if(!statements.has(String(record(binding.statement).type)))bad("CTEs must be read-only queries.");
         // A CTE can see earlier bindings, not aliases in another subquery.
         check(binding.statement,scoped);
         scoped.add(name);
@@ -73,8 +76,8 @@ function compileWeatherSql(input:unknown) {
       bad("This SQL operator is not exposed to archive queries.");
     for(const child of Object.values(value))check(child,accessible);
   }
-  check(ast[0],tables);
-  try {return {statement:toSql.statement(ast[0]),sources,columns,allColumns};}
+  check(statement,tables);
+  try {return {statement:toSql.statement(statement),sources,columns,allColumns};}
   catch{return bad("This SQL syntax is not available in the archive query runner.");}
 }
 

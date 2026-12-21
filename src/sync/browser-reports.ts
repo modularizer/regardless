@@ -1,7 +1,7 @@
 import { browserReportCheckinPort } from "../browser/reports-checkins.js";
 import { localPersonal } from "../browser/personal-store.js";
 import { isReceiptId, receiptPageSize, type Cursor, type ReceiptIndex, type SyncMode } from "./archive-sync.js";
-import { syncClient, syncEndpoint } from "./browser-sync.js";
+import { syncClient, syncEndpoint, decodeReceiptIndex } from "./browser-sync.js";
 import { checkinSyncRoute, reportSyncRoute, reportCheckinWireLimit, type ReportKind, type ReportCheckinResult } from "./reports.js";
 
 const results = ["inserted","updated","exists","retained","conflict"] as const;
@@ -19,7 +19,7 @@ export async function syncReportCheckins(host: string, token: string, mode: Sync
     throw new Error("That profile and direction aren’t enabled on the host.");
   const local = browserReportCheckinPort(profile,kind);
   const remote: Port = {
-    list: after => request(query(after ? { after } : {})),
+    list: async after => decodeReceiptIndex(await request(query(after ? { after } : {}))),
     read: id => request(query({ id })),
     accept: async copy => {
       const response = await request(query(), JSON.stringify(copy));

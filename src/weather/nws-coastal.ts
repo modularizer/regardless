@@ -1,3 +1,5 @@
+/** Preserve official coastal forecasts and active hazards for the requested local day. */
+import { record } from "./model.js";
 import { getSource } from "./upstream.js";
 
 const oregonMarine = [
@@ -18,32 +20,32 @@ const oneLine=(value: string)=>value.replace(/\s+/g," ").trim();
 export function coastalPeriods(body: string,date: string) {
   const issue=/^\d{1,4}\s+[AP]M \w{2,5} (?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) (\w{3}) (\d{1,2}) (\d{4})\s*$/im.exec(body);
   if (!issue) return [];
-  const month=months.findIndex(name=>name.toLowerCase()===issue[1].toLowerCase());
+  const month=months.findIndex(name=>name.toLowerCase()===issue[1]?.toLowerCase());
   if (month<0) return [];
   const issued=Date.UTC(Number(issue[3]),month,Number(issue[2]));
-  const text=body.split(/[\r\n](?:\$\$|&&)\s*(?=[\r\n]|$)/,1)[0];
+  const text=(body.split(/[\r\n](?:\$\$|&&)\s*(?=[\r\n]|$)/,1)[0] ?? "");
   const periods=[...text.matchAll(/^\.([A-Z][A-Z ]{1,25})\.{3}\s*([\s\S]*?)(?=^\.[A-Z][A-Z ]{1,25}\.{3}|$(?![\s\S]))/gm)];
   let cursor=issued;
   return periods.flatMap((match)=>{
-    const period=oneLine(match[1]);
-    const weekday=weekdays.indexOf(period.split(" ")[0]);
+    const period=oneLine(match[1] ?? "");
+    const weekday=weekdays.indexOf(period.split(" ")[0] ?? "");
     if (weekday>=0) {
       cursor+=((weekday-new Date(cursor).getUTCDay()+7)%7)*DAY;
     } else if (!/^(?:REST OF )?(?:TODAY|TONIGHT|THIS (?:MORNING|AFTERNOON|EVENING))$/.test(period)) return [];
     if (dayString(cursor)!==date) return [];
-    const forecast=oneLine(match[2]).slice(0,900);
+    const forecast=oneLine(match[2] ?? "").slice(0,900);
     return forecast ? [{period,forecast}] : [];
   });
 }
 export function coastalAlerts(body:string,date:string,checkedAt:Date) {
-  const parsed=JSON.parse(body);
+  const parsed=record(JSON.parse(body));
   if(!Array.isArray(parsed?.features)) throw new Error("Invalid NWS alert feed.");
   const tz=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit"});
   const local=(time: string)=>tz.format(new Date(time));
   const marine=new Set<string>(oregonMarine.map(x=>x[0])), beach=new Set(oregonBeaches);
   const seen=new Set<string>();
-  return parsed.features.flatMap((feature: { properties?: Record<string,unknown> })=>{
-    const p=feature?.properties;
+  return parsed.features.flatMap((feature)=>{
+    const p=record(record(feature).properties);
     if(!p || p.status!=="Actual" || typeof p.id!=="string" || seen.has(p.id) || typeof p.event!=="string") return [];
     const affected=Array.isArray(p.affectedZones)?p.affectedZones.flatMap(x=>typeof x==="string" ? [x.split("/").pop() ?? ""] : []):[];
     const onWater=affected.some(zone=>marine.has(zone)) && /seas|marine|small craft|storm warning|gale|hurricane|freezing spray/i.test(p.event);

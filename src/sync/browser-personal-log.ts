@@ -2,7 +2,7 @@ import { localPersonal } from "../browser/personal-store.js";
 import type { EntryRow } from "../personal-weather/log-domain.js";
 import { isProfileId } from "../storage/household-domain.js";
 import { isReceiptId, receiptPageSize, type Cursor, type ReceiptIndex, type SyncMode } from "./archive-sync.js";
-import { syncClient, syncEndpoint } from "./browser-sync.js";
+import { syncClient, syncEndpoint, decodeReceiptIndex } from "./browser-sync.js";
 import { decodePersonalLog, encodePersonalLog, personalLogSyncRoute, personalLogWireLimit } from "./personal-log.js";
 
 type Result = "inserted" | "exists" | "conflict";
@@ -48,7 +48,7 @@ export async function syncPrivateLog(host: string, token: string, mode: SyncMode
     accept: row => localPersonal.acceptSyncedLog(profile, row),
   };
   const server: LogPort = {
-    list: after => request(query(after ? { after } : {})),
+    list: async after => decodeReceiptIndex(await request(query(after ? { after } : {}))),
     read: async id => decodePersonalLog(await request(query({ id }))),
     accept: async row => {
       const response = await request(query(), JSON.stringify(encodePersonalLog(row)));

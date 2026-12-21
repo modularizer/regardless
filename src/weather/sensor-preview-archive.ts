@@ -13,5 +13,5 @@ export async function archivedSensorPreview(db: Database, source: "thermostat" |
     status: 200,
     contentType: "application/json",
   });
-  return JSON.parse(receipt.body.toString("utf8")) as unknown;
+  return JSON.parse(new TextDecoder().decode(receipt.body));
 }

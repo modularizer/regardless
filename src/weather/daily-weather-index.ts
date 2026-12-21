@@ -1,3 +1,4 @@
+import { record } from "./model.js";
 import { providerDatabase } from "./provider-archive.js";
 
 export type DailyPlace = { latitude: number; longitude: number; timezone: string };
@@ -138,12 +139,13 @@ const validDay = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\
 
 export function parseDailyAggregate(raw: unknown, yesterday: string): AggregatePlan | null {
   if (typeof raw !== "string" || raw.length > 5200) return null;
-  let input;
-  try { input = JSON.parse(raw); } catch { return null; }
-  if (!input || typeof input !== "object" || !operations.includes(input.operation) ||
+  let input: Record<string, unknown>;
+  try { input = record(JSON.parse(raw)); } catch { return null; }
+  const operation = operations.find(value => value === input.operation);
+  if (!operation ||
     !validDay(input.from) || !validDay(input.until) || input.from < "1940-01-01" || input.from > input.until ||
     input.until > yesterday || typeof input.estimate !== "boolean") return null;
-  const { operation, field, from, until, estimate } = input;
+  const { field, from, until, estimate } = input;
   const monthOfYear=input.monthOfYear===true ? {monthOfYear:true as const} : {};
   if(input.monthOfYear!==undefined && (input.monthOfYear!==true || input.rankYears!==undefined ||
     input.rollingDays!==undefined || input.winterSeries!==undefined))return null;
@@ -159,10 +161,10 @@ export function parseDailyAggregate(raw: unknown, yesterday: string): AggregateP
   }
   if (input.rollingDays !== undefined) {
     const days = Math.round((Date.parse(until)-Date.parse(from))/86_400_000)+1;
-    if (input.rankYears !== undefined || !Number.isInteger(input.rollingDays) ||
+    if (input.rankYears !== undefined || typeof input.rollingDays !== "number" || !Number.isInteger(input.rollingDays) ||
       input.rollingDays < 2 || input.rollingDays > 30 || days < input.rollingDays || days > 11_000 ||
-      !["max","min"].includes(operation) || !["high","low","midpoint"].includes(field)) return null;
-    return { operation, field:field === "midpoint" ? undefined : field, ...(field === "midpoint" ? { midpoint:true } : {}),
+      !["max","min"].includes(operation) || (field !== "high" && field !== "low" && field !== "midpoint")) return null;
+    return { operation, ...(field === "midpoint" ? {} : { field }), ...(field === "midpoint" ? { midpoint:true } : {}),
       groups:[], from, until, estimate, rollingDays:input.rollingDays };
   }
   if (input.rankYears !== undefined) {
@@ -182,12 +184,14 @@ export function parseDailyAggregate(raw: unknown, yesterday: string): AggregateP
   for (const group of input.groups) {
     if (!Array.isArray(group) || !group.length || (length += group.length) > 24) return null;
     const checks: Constraint[] = [];
-    for (const test of group) {
-      if (!test || !isAggregateField(test.field) || !operators.includes(test.op) || !Number.isFinite(test.amount) ||
+    for (const value of group) {
+      const test = record(value);
+      const op = operators.find(value => value === test.op);
+      if (!isAggregateField(test.field) || !op || typeof test.amount !== "number" || !Number.isFinite(test.amount) ||
         Math.abs(test.amount) > 1e5 || (!["high","low"].includes(test.field) && test.amount < 0) ||
-        !aggregateUnits[test.field].includes(test.unit)) return null;
+        typeof test.unit !== "string" || !aggregateUnits[test.field].includes(test.unit)) return null;
       if (test.field === "clear" && (!estimate || test.op !== "eq" || test.amount !== 1 || input.groups.length !== 1 || group.length !== 1)) return null;
-      checks.push({ field:test.field, op:test.op, amount:test.amount, unit:test.unit });
+      checks.push({ field:test.field, op, amount:test.amount, unit:test.unit });
     }
     groups.push(checks);
   }

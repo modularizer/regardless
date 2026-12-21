@@ -1,8 +1,8 @@
+import { record } from "../weather/model.js";
 /** Host launcher RPC. Never expose its address or secret to a browser. */
 import type { ParserRequest } from "./history-plan-platform.js";
 
-const programNames = ["claude-code", "codex-cli"] as const;
-type HostProgram = (typeof programNames)[number];
+type HostProgram = "claude-code" | "codex-cli";
 type HostProgramModel = `host-${HostProgram}:${string}`;
 
 export function isHostProgramModel(value: unknown): value is HostProgramModel {
@@ -16,7 +16,7 @@ function bridge(setting = process.env.REGARDLESS_CLAUDE_ASK_BRIDGE) {
 }
 type Bridge = NonNullable<ReturnType<typeof bridge>>;
 
-const hostMessages: Readonly<Record<string, string>> = Object.freeze({
+const hostMessages = Object.freeze({
   "claude-login": "Claude Code’s login needs attention on the host.",
   "claude-limit": "Claude Code hit an account or usage limit. Check the host CLI’s usage.",
   "claude-provider-busy":
@@ -30,6 +30,9 @@ const hostMessages: Readonly<Record<string, string>> = Object.freeze({
   "regardless-active-session": "Another Regardless request is still using the local Claude Code bridge.",
   "claude-failed": "Claude Code couldn’t complete the request. Check that it can answer in your host terminal.",
 });
+function hostMessage(code: string): string {
+  return Object.entries(hostMessages).find(([key]) => key === code)?.[1] ?? hostMessages["claude-failed"];
+}
 export class HostAskError extends Error {
   constructor(
     message: string,
@@ -53,7 +56,7 @@ async function request(
     headers: { authorization: connection.authorization, ...(input ? { "content-type": "application/json" } : {}) },
     ...(input ? { body: JSON.stringify(input) } : {}),
     redirect: "error",
-    signal: cancel && budget ? AbortSignal.any([budget, cancel]) : (cancel ?? budget),
+    signal: cancel && budget ? AbortSignal.any([budget, cancel]) : (cancel ?? budget ?? null),
   });
   if (!response.body) throw new Error("The host AI program could not complete the request.");
   const reader = response.body.getReader();
@@ -67,13 +70,13 @@ async function request(
       if (bytes > 20_000) throw new Error("The host AI program returned an oversized response.");
       chunks.push(value);
     }
-    const data = JSON.parse(Buffer.concat(chunks).toString("utf8")) as Record<string, unknown>;
+    const data = record(JSON.parse(Buffer.concat(chunks).toString("utf8")));
     if (!response.ok) {
       if (response.status === 404 && path === "/weather-conversation") return { status: "native-unavailable" };
       const code = data?.code;
       if (typeof code === "string" && Object.hasOwn(hostMessages, code))
         throw new HostAskError(
-          hostMessages[code],
+          hostMessage(code),
           code === "claude-output" && typeof data.rejectedReply === "string" && data.rejectedReply.length <= 2_000
             ? data.rejectedReply
             : undefined,
@@ -87,9 +90,11 @@ async function request(
 }
 
 function rows(program: HostProgram, raw: unknown) {
-  return (Array.isArray(raw) ? raw.slice(0, 24) : []).flatMap((row) => {
-    const id = "host-" + program + ":" + row?.model;
-    if (!isHostProgramModel(id) || typeof row?.model !== "string" || typeof row?.label !== "string") return [];
+  return (Array.isArray(raw) ? raw.slice(0, 24) : []).flatMap((value) => {
+    const row = record(value);
+    if (typeof row.model !== "string" || typeof row.label !== "string") return [];
+    const id = "host-" + program + ":" + row.model;
+    if (!isHostProgramModel(id)) return [];
     const provider = typeof row.provider === "string" ? row.provider.slice(0, 48) : undefined;
     return [{ id, label: row.label.trim().slice(0, 95), ...(provider ? { provider } : {}), cloud: true }];
   });
@@ -137,7 +142,7 @@ export async function runHostProgram(
 ) {
   if (!connection || !isHostProgramModel(model) || (config.name !== "weather_card_intent" && config.name !== "weather_workflow_decision"))
     throw new Error("The host AI program is not available.");
-  const values = JSON.parse(config.input.question);
+  const values = record(JSON.parse(config.input.question));
   const { question, selected, previous, recent, repair } = values;
   const [program, ...name] = model.slice(5).split(":");
   try {
@@ -193,16 +198,16 @@ export async function runHostConversation(
   const response = await fetcher(connection.url + "/weather-conversation", {
     method: "POST",
     redirect: "error",
-    signal: cancel,
+    signal: cancel ?? null,
     headers: { authorization: connection.authorization, "content-type": "application/json", accept: "application/x-ndjson" },
     body: JSON.stringify(payload),
   });
   if (response.status === 404) return { status: "native-unavailable" };
   if (!response.ok) {
-    const fault = await response.json().catch(() => null);
-    throw new HostAskError(hostMessages[fault?.code] ?? hostMessages["claude-failed"]);
+    const fault = record(await response.json().catch(() => null));
+    throw new HostAskError((typeof fault.code === "string" ? hostMessage(fault.code) : undefined) ?? hostMessages["claude-failed"]);
   }
-  if (!response.headers.get("content-type")?.includes("application/x-ndjson")) return response.json();
+  if (!response.headers.get("content-type")?.includes("application/x-ndjson")) return record(await response.json());
   if (!response.body) return { status: "native-unavailable" };
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -217,13 +222,13 @@ export async function runHostConversation(
       if (rest.length > 65_000 || lines.some((line) => line.length > 65_000))
         throw new HostAskError("Claude Code returned an oversized event.");
       for (const line of lines) {
-        const event = JSON.parse(line);
+        const event = record(JSON.parse(line));
         if (event?.type === "progress" && typeof event.label === "string" && event.label.length <= 100)
           onProgress({
             label: event.label,
             ...(typeof event.detail === "string" && event.detail.length <= 180 ? { detail: event.detail } : {}),
           });
-        else if (event?.type === "error") throw new HostAskError(hostMessages[event.code] ?? hostMessages["claude-failed"]);
+        else if (event?.type === "error") throw new HostAskError((typeof event.code === "string" ? hostMessage(event.code) : undefined) ?? hostMessages["claude-failed"]);
         else if (event?.type === "result") {
           const { type: _type, ...result } = event;
           return result;

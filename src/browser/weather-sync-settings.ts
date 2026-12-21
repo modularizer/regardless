@@ -9,7 +9,6 @@ import { syncPrivateLog } from "../sync/browser-personal-log.js";
 import { browserWeatherSync, syncEndpoint } from "../sync/browser-sync.js";
 import { downloadedArchivePreference } from "./indexeddb-weather.js";
 import type { SyncMode } from "../sync/archive-sync.js";
-
 const origin = document.querySelector<HTMLInputElement>("#host")!;
 const token = document.querySelector<HTMLInputElement>("#token")!;
 const status = document.querySelector<HTMLElement>("#status")!;
@@ -200,10 +199,11 @@ function select(value: SyncMode) {
 }
 try {
   const settings = JSON.parse(localStorage.getItem(pref()) ?? "{}");
-  if (typeof settings.origin === "string") origin.value = settings.origin;
-  if (options.some((button) => button.dataset.mode === settings.mode)) select(settings.mode);
+  if (!settings || typeof settings !== "object") throw new Error("Invalid sync preferences.");
+  if ("origin" in settings && typeof settings.origin === "string") origin.value = settings.origin;
+  if ("mode" in settings && (settings.mode === "off" || settings.mode === "upload" || settings.mode === "download" || settings.mode === "both")) select(settings.mode);
 } catch {
-  /* A private browser may deny local preferences. */
+  /* Private browsers may deny preferences. */
 }
 for (const button of options)
   button.addEventListener("click", () => {

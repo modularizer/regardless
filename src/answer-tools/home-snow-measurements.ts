@@ -1,6 +1,6 @@
 /** NOAA GHCN-D daily new-snow measurements. Date is the station's reporting day. */
 import { getSource, sourceURL } from "../weather/upstream.js";
-import { dateInZone, shiftDay, validDay } from "../weather/model.js";
+import { dateInZone, shiftDay, validDay, record, items } from "../weather/model.js";
 
 interface Point { latitude: number; longitude: number }
 const settledDate = (until: string) => until < new Date(Date.now() - 10 * 86_400_000).toISOString().slice(0, 10);
@@ -19,7 +19,8 @@ export function parseSnowMeasurements(data: unknown, place: Point, from: string,
   if (!Array.isArray(data)) return [];
   const stations = new Map<string, { distance: number; rows: Map<string, SnowRow> }>();
   type SnowRow = { date: string; snowfallCm: number; source: string; kind: "station"; trace: boolean };
-  for (const item of data) {
+  for (const rawItem of data) {
+    const item = record(rawItem);
     if (!item || typeof item !== "object" || typeof item.STATION !== "string" || !/^[A-Z0-9]{6,16}$/.test(item.STATION) ||
       typeof item.DATE !== "string" || !validDay(item.DATE) || item.DATE < from || item.DATE > until) continue;
     const snowfall = finite(item.SNOW), latitude = finite(item.LATITUDE), longitude = finite(item.LONGITUDE);
@@ -48,17 +49,19 @@ export function parseSnowMeasurements(data: unknown, place: Point, from: string,
 export function closestSnowStations(data: unknown, place: Point, element = "SNOW", limit = 10): string[] {
   if (!data || typeof data !== "object" || !("results" in data) || !Array.isArray(data.results)) return [];
   const candidates = new Map<string, number>();
-  for (const result of data.results) {
-    const point = result?.boundingPoints?.[0]?.coordinates;
+  for (const value of data.results) {
+    const result = record(value);
+    const point = record(items(result.boundingPoints)[0]).coordinates;
     if (!Array.isArray(point) || point.length !== 2) continue;
     const longitude = finite(point[0]), latitude = finite(point[1]);
     if (latitude === null || longitude === null || Math.abs(latitude) > 90 || Math.abs(longitude) > 180) continue;
     const distance = km(place, { latitude, longitude });
     if (distance > 24 || !Array.isArray(result.stations)) continue;
-    for (const station of result.stations) {
-      const id = station?.id;
+    for (const value of result.stations) {
+      const station = record(value);
+      const id = station.id;
       if (typeof id === "string" && /^[A-Z0-9]{6,16}$/.test(id) &&
-        Array.isArray(station.dataTypes) && station.dataTypes.some((field: { id?: unknown }) => field?.id === element))
+        Array.isArray(station.dataTypes) && station.dataTypes.some(field => record(field).id === element))
         candidates.set(id, Math.min(distance, candidates.get(id) ?? Infinity));
     }
   }
@@ -106,7 +109,8 @@ function dailyAmount(item: Record<string, unknown>, key: "PRCP" | "SNOW" | "TMAX
 export function parseDailyPrecipitation(data: unknown, place: Point, from: string, until: string, metrics: DailyMetric[], allReports = false, partialMetrics = false) {
   if (!Array.isArray(data)) return [];
   const days = new Map<string, { distance: number; station: string; row: DailyRow }>();
-  for (const item of data) {
+  for (const rawItem of data) {
+    const item = record(rawItem);
     if (!item || typeof item.STATION !== "string" || !/^[A-Z0-9]{6,16}$/.test(item.STATION) ||
       typeof item.DATE !== "string" || !validDay(item.DATE) || item.DATE < from || item.DATE > until) continue;
     const latitude = finite(item.LATITUDE), longitude = finite(item.LONGITUDE);
@@ -151,7 +155,7 @@ export async function homeDailyPrecipitation(place: Point, from: string, until: 
       dataset: "daily-summaries", dataTypes: element, bbox, limit: 80, offset: 0,
       startDate: startDate + "T00:00:00", endDate: endDate + "T23:59:59",
     }), 12 * 60 * 60_000, { timeout: 8_000, maxBytes: 1_000_000, accept: "application/json", settledArchive: settledDate(endDate) });
-    const catalogData = JSON.parse(catalog.body);
+    const catalogData = record(JSON.parse(catalog.body));
     if (!Array.isArray(catalogData?.results)) throw new Error("Daily station catalog unavailable");
     const stations = closestSnowStations(catalogData, place, element, allReports ? 80 : 6);
     const batches = Array.from({ length: Math.ceil(stations.length / 12) }, (_, index) => stations.slice(index * 12, index * 12 + 12));
@@ -183,10 +187,11 @@ export function parseSnowStormReports(data: unknown, place: SnowReportPlace, fro
   if (!data || typeof data !== "object" || !("features" in data) || !Array.isArray(data.features)) return [];
   const rows = new Map<string, DailyRow>();
   for (const feature of data.features) {
-    const item = feature?.properties;
-    const coordinates = feature?.geometry?.coordinates;
-    if (!item || !Array.isArray(coordinates) || feature.geometry.type !== "Point") continue;
-    if (item.qualifier !== "M" || !/^(?:HEAVY )?SNOW$/.test(item.typetext) || item.unit !== "INCH") continue;
+    const item = record(record(feature).properties);
+    const geometry = record(record(feature).geometry);
+    const coordinates = geometry.coordinates;
+    if (!Array.isArray(coordinates) || geometry.type !== "Point") continue;
+    if (typeof item.typetext !== "string" || item.qualifier !== "M" || !/^(?:HEAVY )?SNOW$/.test(item.typetext) || item.unit !== "INCH") continue;
     const amount = finite(item.magf), lon = finite(coordinates[0]), lat = finite(coordinates[1]);
     if (amount === null || amount <= 0 || amount > 196 || lon === null || lat === null || Math.abs(lon) > 180 || Math.abs(lat) > 90) continue;
     if (typeof item.valid !== "string" || !Number.isFinite(Date.parse(item.valid))) continue;
@@ -221,7 +226,7 @@ async function homeSnowStormReports(place: SnowReportPlace, from: string, until:
       north: (place.latitude + 0.23).toFixed(3), south: (place.latitude - 0.23).toFixed(3),
       sts: shiftDay(startDate, -1) + "T00:00Z", ets: shiftDay(endDate, 2) + "T00:00Z",
     }), 12 * 60 * 60_000, { timeout: 12_000, maxBytes: 1_600_000, accept: "application/json", settledArchive: settledDate(shiftDay(endDate, 2)) });
-    const data = JSON.parse(readback.body);
+    const data = record(JSON.parse(readback.body));
     if (!Array.isArray(data?.features)) throw new Error("Snow storm report archive unavailable");
     rows.push(...parseSnowStormReports(data, place, from > startDate ? from : startDate,
       until < endDate ? until : endDate));
@@ -258,7 +263,7 @@ export async function homeDailyTemperature(place: Point, from: string, until: st
       dataset: "daily-summaries", dataTypes: type, bbox, limit: 80, offset: 0,
       startDate: startDate + "T00:00:00", endDate: endDate + "T23:59:59",
     }), 12 * 60 * 60_000, { timeout: 8_000, maxBytes: 1_000_000, accept: "application/json", settledArchive: settledDate(endDate) });
-    const catalogData = JSON.parse(catalog.body);
+    const catalogData = record(JSON.parse(catalog.body));
     if (!Array.isArray(catalogData?.results)) throw new Error("Daily station temperature catalog unavailable");
     const stations = closestSnowStations(catalogData, place, type, 8);
     if (!stations.length) continue;
@@ -268,8 +273,9 @@ export async function homeDailyTemperature(place: Point, from: string, until: st
     }), 12 * 60 * 60_000, { timeout: 12_000, maxBytes: 1_000_000, accept: "application/json", settledArchive: settledDate(endDate) });
     const data = JSON.parse(response.body);
     if (!Array.isArray(data)) throw new Error("Daily station temperature archive unavailable");
-    for (const item of data) {
-      if (!item || !stations.includes(item.STATION) || typeof item.DATE !== "string" || !validDay(item.DATE) || item.DATE < from || item.DATE > until) continue;
+    for (const rawItem of data) {
+    const item = record(rawItem);
+      if (typeof item.STATION !== "string" || !stations.includes(item.STATION) || typeof item.DATE !== "string" || !validDay(item.DATE) || item.DATE < from || item.DATE > until) continue;
       const lat = finite(item.LATITUDE), lon = finite(item.LONGITUDE), value = dailyAmount(item, type);
       if (lat === null || lon === null || Math.abs(lat) > 90 || Math.abs(lon) > 180 || value === null || speed && value > 300) continue;
       const distance = km(place, { latitude: lat, longitude: lon });

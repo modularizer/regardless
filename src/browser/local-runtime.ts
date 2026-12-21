@@ -64,7 +64,7 @@ async function draft(input: unknown, owner: string) {
   return planObservation(input);
 }
 const browserPosts = new Map<string, (input: unknown, owner: string) => Promise<unknown>>([
-  ["planHomeAsk", planHomeAsk],
+  ["planHomeAsk", (input) => planHomeAsk(input)],
   ["askHistory", (input) => historicalAnswer(input)],
   ["draftObservation", draft],
   ["listCalendarEvents", (_input, owner) => localPersonal.calendarEvents(owner)],

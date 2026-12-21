@@ -126,7 +126,7 @@ export async function searchBlueskyReports(
   const db = fetchImpl ? null : providerDatabase();
   const cached = db ? await getArchivedProviderResponse(db, url) : null;
   let bytes: Buffer;
-  if (cached) bytes = cached.body;
+  if (cached) bytes = Buffer.from(cached.body);
   else {
     const response = await (fetchImpl ?? fetch)(url, {
       method: "GET",
@@ -156,7 +156,7 @@ export async function searchBlueskyReports(
         retrievedAt: new Date(now).toISOString(),
         expires: now + 60_000,
       });
-      bytes = receipt.body;
+      bytes = Buffer.from(receipt.body);
     }
   }
   const { posts } = object(JSON.parse(bytes.toString("utf8")));

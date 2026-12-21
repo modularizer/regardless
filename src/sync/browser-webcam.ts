@@ -1,6 +1,6 @@
 import { browserWebcamPort } from "../browser/webcam-routes.js";
 import { isReceiptId, receiptPageSize, type Cursor, type ReceiptIndex, type SyncMode } from "./archive-sync.js";
-import { syncClient, syncEndpoint } from "./browser-sync.js";
+import { syncClient, syncEndpoint, decodeReceiptIndex } from "./browser-sync.js";
 import { decodeWebcamCopy, webcamArchiveOwner, webcamSyncRoute, webcamWireLimit, type WebcamCopy, type WebcamSyncResult } from "./webcam.js";
 
 const statuses = ["inserted","updated","exists","conflict"] as const;
@@ -40,7 +40,7 @@ export async function syncWebcam(host: string, token: string, mode: SyncMode, pr
   if (check?.profile !== profile || (up && check?.upload !== true) || (down && check?.download !== true))
     throw new Error("Camera sync is not enabled for this profile and direction.");
   const server: Port = {
-    list: after => request(query(after ? { after } : {})),
+    list: async after => decodeReceiptIndex(await request(query(after ? { after } : {}))),
     read: async id => decodeWebcamCopy(await request(query({ id }))),
     accept: async copy => {
       const reply = await request(query(), JSON.stringify({ version: 1, ...copy }));
