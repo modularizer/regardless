@@ -14,7 +14,7 @@ import {
   readForecastSources,
   type Model,
 } from "./home-weather-sources.js";
-import { blendForecastHourly, detectedDenseFog, forecastHourlyReader, fogVisibilityKm, groundSnowGainMm, rainAndShowersMm, observedHourly, type ForecastHourly } from "./forecast-periods.js";
+import { blendForecastHourly, detectedDenseFog, forecastHourlyReader, fogVisibilityKm, groundSnowGainMm, supportedSnowAccumulationMm, rainAndShowersMm, observedHourly, type ForecastHourly } from "./forecast-periods.js";
 import { liveStormTiming, sharedStormTiming } from "./storm-timing.js";
 import { wmoCondition } from "../weather/conditions.js";
 import { dateInZone, items, record, sameDay, shiftDay, validDay } from "../weather/model.js";
@@ -149,11 +149,14 @@ export function parseHomeForecastDays(data: Record<string, unknown>, model: Mode
     .map((day) => {
       const i = dailyIndex.get(day.date)!;
       const hours = hourlyGraph(Array.from({ length: 24 }, (_, h) => day.date + "T" + String(h).padStart(2, "0") + ":00"));
+      const snowfallCm = number(items(daily.snowfall_sum)[i]);
       return {
         ...day,
         rainMm: rainAndShowersMm(items(daily.rain_sum)[i], items(daily.showers_sum)[i]),
-        snowfallCm: number(items(daily.snowfall_sum)[i]),
-        snowAccumulationMm: groundSnowGainMm(depths.get(day.date), depths.get(shiftDay(day.date, 1))),
+        snowfallCm,
+        snowAccumulationMm: supportedSnowAccumulationMm(
+          groundSnowGainMm(depths.get(day.date), depths.get(shiftDay(day.date, 1))), snowfallCm,
+        ),
         stormTiming: liveStormTiming(hourly, day.date),
         hourly: hours,
         denseFog: detectedDenseFog(hours),
@@ -212,14 +215,17 @@ export async function homeForecast(input: unknown, now = new Date()) {
     },
     days: blendDates(data.map((model) => model.days)).map(({ readings, ...day }) => {
       const hourly = blendForecastHourly(readings.map((point) => point.hourly));
+      const snowfallCm = average(readings.map((point) => point.snowfallCm));
       return {
         ...day,
         condition: agreement(readings.map((point) => point.condition)),
         rainMm: average(readings.map((point) => point.rainMm)),
         windKmh: average(readings.map((point) => point.windKmh)),
         gustKmh: average(readings.map((point) => point.gustKmh)),
-        snowfallCm: average(readings.map((point) => point.snowfallCm)),
-        snowAccumulationMm: average(readings.map((point) => point.snowAccumulationMm)),
+        snowfallCm,
+        snowAccumulationMm: supportedSnowAccumulationMm(
+          average(readings.map((point) => point.snowAccumulationMm)), snowfallCm,
+        ),
         stormTiming: sharedStormTiming(readings.map((point) => point.stormTiming)),
         hourly,
         denseFog: detectedDenseFog(hourly),

@@ -334,7 +334,8 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-#home-ask-model[aria-expanded="true"] svg { transform: rotate(180deg); }
+#home-ask-model[aria-expanded="true"] .home-ask-model-chevron { transform: rotate(180deg); }
+.home-ask-model-icon { display: none; }
 #home-ask-model-options:not([hidden]) {
   position: absolute;
   z-index: 5;
@@ -1755,6 +1756,45 @@ button.home-ask-model-row:focus-visible {
   .weather-ask-coast-stations article { padding:.4rem; }
   .weather-ask-coast-stations strong { font-size:1.05rem; }
   .weather-ask-coast-stations .weather-ask-marine-chart { height:.8rem; }
+}
+
+/* The phone dock uses one row. Keep the original button, menu and focus behavior. */
+@media (width < 760px) {
+  #home-ask-input-area {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    gap: 4px;
+  }
+  #home-ask-composer { padding-inline: 3px; }
+  #home-ask-composer textarea { padding-inline: 0; }
+  #home-ask-composer textarea::placeholder { white-space: nowrap; }
+  .home-ask-model-picker {
+    position: static;
+    margin: 0 0 2px;
+  }
+  #home-ask-model,
+  #home-ask-input-area .home-ask-reset:not([hidden]) {
+    justify-content: center;
+    width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-color: var(--ask-border);
+    border-radius: 50%;
+    background: var(--ask-surface);
+  }
+  #home-ask-model[aria-expanded="true"] { border-color: #96c9ed; }
+  #home-ask-model :is(span, .home-ask-model-chevron),
+  #home-ask-input-area .home-ask-reset span { display: none; }
+  #home-ask-model .home-ask-model-icon {
+    display: block;
+    width: 21px;
+    height: 21px;
+  }
+  #home-ask-model .home-ask-model-icon circle { fill: var(--ask-surface); }
+  #home-ask-mobile {
+    padding-block: 4px max(4px, env(safe-area-inset-bottom));
+  }
 }
 
 /* The transcript can always be cleared from the same surface as the composer. */

@@ -1,0 +1,121 @@
+/** Run with Electron: electron --ozone-platform=headless scripts/qa-mobile-ask-dock.mjs */
+import { app, BrowserWindow } from "electron";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { setTimeout as pause } from "node:timers/promises";
+
+const publicRoot = new URL("../public/", import.meta.url);
+const home = (await readFile(new URL("home.html", publicRoot), "utf8"))
+  .replace(/<script\b[^>]*>[\s\S]*?<\/script>/g, "")
+  .replace("<html lang=\"en\">", '<html lang="en" data-runtime="browser">')
+  .replace("</body>", '<script type="module" src="/fixture.js"></script></body>');
+// Mount the real Ask component, but keep the model catalog and speech local to the test.
+const fixture = `
+try { const { mountHomeAsk } = await import("/home-ask.js");
+mountHomeAsk({
+  context: () => ({ today: "2026-12-20" }), profile: "fixture",
+  readModels: async () => ({ models: [{ id: "browser-device", label: "Fixture model", ready: true }] }),
+});
+window.askDockReady = true; } catch(error) { window.fixtureError = String(error.stack ?? error); }
+`;
+const mime = { html: "text/html", css: "text/css", js: "text/javascript", svg: "image/svg+xml", png: "image/png", webp: "image/webp" };
+const server = createServer(async (req, res) => {
+  const path = new URL(req.url, "http://127.0.0.1").pathname;
+  if (path === "/here") return res.writeHead(200, { "Content-Type": mime.html }).end(home);
+  if (path === "/fixture.js") return res.writeHead(200, { "Content-Type": mime.js }).end(fixture);
+  // The fixture does not load provider credentials or contact an inference service.
+  if (path === "/home-ask-checksum.js") return res.writeHead(200, { "Content-Type": mime.js }).end("export const checksum = () => null;");
+  const type = mime[path.split(".").at(-1)];
+  if (!type || !/^\/[\w./-]+$/.test(path) || path.includes("..")) return res.writeHead(404).end();
+  try {
+    const file = await readFile(new URL(path.slice(1), publicRoot));
+    res.writeHead(200, { "Content-Type": type }).end(file);
+  } catch {
+    console.error("Missing fixture asset", path); res.writeHead(404).end();
+  }
+});
+
+let win;
+const js = (code) => win.webContents.executeJavaScript(code);
+async function until(code, message) {
+  for (let i = 0; i < 80; i++) {
+    if (await js(code)) return;
+    await pause(25);
+  }
+  console.error(await js('({ready:window.askDockReady,error:window.fixtureError,label:document.querySelector("#home-ask-model span")?.textContent,scripts:[...document.scripts].map(s=>s.src)})'));
+  throw new Error(message);
+}
+async function run() {
+  await app.whenReady();
+  await new Promise((done) => server.listen(0, "127.0.0.1", done));
+  const url = "http://127.0.0.1:" + server.address().port;
+  win = new BrowserWindow({ show: false, width: 390, height: 750,
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false } });
+  win.webContents.on("console-message", (event) => {
+    if (event.level === "error") console.error(event.message, event.sourceId);
+  });
+  win.webContents.session.webRequest.onBeforeRequest((details, callback) =>
+    callback({ cancel: !details.url.startsWith(url + "/") }));
+  await win.loadURL(url + "/here");
+  await until("window.askDockReady && document.querySelector('#home-ask-model span').textContent.includes('Fixture model')", "Ask did not mount");
+  // Keep both secondary actions visible at the narrowest width.
+  await js(`document.querySelector(".home-ask-reset").hidden = false;
+    document.querySelector("[data-ask-mic]").hidden = false;`);
+  for (const width of [320, 360, 390, 430]) {
+    win.setSize(width, 750);
+    await until("innerWidth === " + width, "Window did not resize to " + width);
+    await pause(72);
+    const box = await js(`(() => {
+      const node = (s) => document.querySelector(s);
+      const rect = (s) => node(s).getBoundingClientRect().toJSON();
+      return {
+        width: innerWidth, scrollWidth: document.documentElement.scrollWidth,
+        logo: rect(".home-wordmark-phone"), toolbar: rect(".home-date-tools"), card: rect(".home-sky"), field: rect("#home-ask-composer textarea"),
+        toggle: rect("#home-ask-model"), dock: rect("#home-ask-mobile"),
+        labelHidden: !node("#home-ask-model span").getClientRects().length,
+        name: node("#home-ask-model").getAttribute("aria-label"),
+        toolsClear: [...node(".home-date-tools").querySelectorAll(":scope > button:not([hidden])")]
+          .every((button) => button.getBoundingClientRect().right <= rect("#forecast-coach-open").left),
+        mainBottom: parseFloat(getComputedStyle(node(".home-main")).paddingBottom),
+      };
+    })()`);
+    assert.equal(box.width, width);
+    assert.ok(box.toolsClear && box.logo.width > 75 && box.toolbar.height <= 52 && box.card.top - box.toolbar.bottom <= 5 && box.mainBottom <= 8, JSON.stringify(box));
+    assert.ok(box.toggle.right <= box.field.left && Math.abs(box.toggle.top - box.field.top) <= 10 &&
+      box.toggle.width >= 44 && box.toggle.height >= 44 && box.field.width >= 115 &&
+      box.dock.height <= 67 && box.labelHidden && box.scrollWidth === width, JSON.stringify(box));
+    assert.match(box.name, /^Ask model: Fixture model/);
+    await js("document.querySelector('#home-ask-model').click()");
+    const popup = await js(`(() => {
+      const el = document.querySelector("#home-ask-model-options"), r = el.getBoundingClientRect();
+      const toggle = document.querySelector("#home-ask-model");
+      return { open: !el.hidden && toggle.getAttribute("aria-expanded") === "true",
+        focus: el.contains(document.activeElement), left: r.left, right: r.right, width: r.width, top: r.top,
+        bottom: r.bottom, toggleTop: toggle.getBoundingClientRect().top };
+    })()`);
+    assert.ok(popup.open && popup.focus && popup.width >= 220 && popup.left >= 0 &&
+      popup.right <= width && popup.top >= 0 && popup.bottom <= popup.toggleTop, JSON.stringify(popup));
+    await js("document.activeElement.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
+    assert.equal(await js("document.querySelector('#home-ask-model-options').hidden && document.activeElement.id==='home-ask-model'"), true);
+  }
+  await js(`(() => {
+    document.querySelector("#home-ask-model").click();
+    document.querySelector('#home-ask-model-options [data-choice=""]').click();
+  })()`);
+  assert.equal(await js("document.querySelector('#home-ask-model-options').hidden"), true);
+  assert.equal(await js("document.querySelector('#home-ask-model').getAttribute('aria-label')"), "Ask model: AI off");
+
+  win.setSize(1280, 800);
+  await until("document.querySelector('#home-ask-input-area').parentElement.id==='home-ask'", "The composer did not return to the desktop rail");
+  assert.equal(await js(`(() => {
+    const toggle = document.querySelector("#home-ask-model"), input = document.querySelector("#home-ask-composer textarea");
+    return Boolean(toggle.querySelector("span").getClientRects().length &&
+      toggle.getBoundingClientRect().bottom <= input.getBoundingClientRect().top);
+  })()`), true);
+  console.log("320–430px: compact forecast spacing and a single Ask row; real model picker opens and restores focus; desktop label retained.");
+}
+const timer = setTimeout(() => app.exit(1), 15000);
+void run().then(() => finish(0), (error) => { console.error(error); finish(1); });
+function finish(code) { clearTimeout(timer); win?.destroy(); server.close(); app.exit(code); }
+app.on("window-all-closed", () => {});

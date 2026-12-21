@@ -40,6 +40,9 @@
       <main class="home-main history-open">
         <div class="home-forecast-primary">
             <div class="home-date-tools">
+              <a class="home-wordmark home-wordmark-phone" href="./" aria-label="Regardless home">
+                <img src="./logo.svg" alt="" /><b>Regardless<span>.</span></b>
+              </a>
               <button type="button" id="home-ask-return" aria-label="Return to forecast grid" title="Forecast grid" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16m-11 0v9m6-9v9"/></svg>
               </button>
@@ -348,7 +351,8 @@
       <div class="home-ask-model-picker">
         <button type="button" id="home-ask-model" aria-label="Ask model: Finding models…" aria-expanded="false" aria-controls="home-ask-model-options">
           <span>Finding models…</span>
-          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>
+          <svg class="home-ask-model-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m4 10 4-4 4 4"/></svg>
+          <svg class="home-ask-model-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
         </button>
         <div id="home-ask-model-options" role="group" aria-label="Ask models" hidden></div>
       </div>

@@ -2,6 +2,10 @@
 
 The same forecast and history code runs in both modes. Hosted mode uses PostgreSQL; the optional static build calls supported providers directly from the browser and stores provider responses and capture times in IndexedDB before serving weather. Identical payloads are deduplicated without losing capture history.
 
+On the home forecast, tap an hour for weather details or tap the Today cell to see station readings and future predictions on the same daily graphs. Now uses the forecast location’s clock; missing readings are not filled in with model estimates. On phones, open model selection with the icon to the left of the Ask input.
+
+Falling snow and snow depth come from separate provider fields. Regardless only reports a new-snow-on-ground estimate when the same period’s modeled increase in snowpack depth is supported by its snowfall total. A conflicting depth increase is unavailable as fresh snowfall, not clipped or substituted for the provider’s snowfall. Original archived responses are unchanged.
+
 Daily weather statistics use the same PostgreSQL plan, statements and derived index schema on the host and in the static browser.
 The host sends those statements to PostgreSQL. The static build loads an embedded PostgreSQL engine (PGlite) in a browser worker on the first daily-index use.
 The normalized SQL tables are rebuilt as needed from the existing IndexedDB provider archive, including downloaded captures; the worker does not replace or erase those receipts.

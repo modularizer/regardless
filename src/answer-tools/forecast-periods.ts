@@ -5,11 +5,21 @@ import { recapDays, type DayRecap } from "./forecast-day-recap.js";
 const hour = 3_600_000;
 const number = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
 
-/** Net new depth still on the ground at the end of a period, not falling snow or total snowpack. */
+/** Positive change in model snowpack depth; not necessarily fresh snowfall. */
 export function groundSnowGainMm(start: unknown, end: unknown) {
   const before = number(start),
     after = number(end);
   return before !== null && after !== null && before >= 0 && after >= 0 ? Math.max(0, Math.round((after - before) * 10000) / 10) : null;
+}
+
+/** A forecast snowpack change is not usable as new snow if it exceeds the same period's falling snow. */
+export function supportedSnowAccumulationMm(depthGainMm: unknown, snowfallCm: unknown) {
+  const gain = number(depthGainMm);
+  const fall = number(snowfallCm);
+  if (gain === null || gain < 0 || fall === null || fall < 0) return null;
+  // Compare at the depth conversion's 0.1 mm precision, not at rounded display inches.
+  const limit = Math.round(fall * 100) / 10;
+  return gain <= limit ? gain : null;
 }
 
 export function rainAndShowersMm(rain: unknown, showers: unknown) {
@@ -194,9 +204,12 @@ export function forecastPeriods(
         ? {
             rainMm: rainAndShowersMm(stratiform?.get(period.date), showers?.get(period.date)),
             snowfallCm: snowfall?.get(period.date) ?? null,
-            snowAccumulationMm: groundSnowGainMm(
-              depths.get(period.date),
-              depths.get(new Date(Date.parse(period.date) + period.expectedHours * hour).toISOString()),
+            snowAccumulationMm: supportedSnowAccumulationMm(
+              groundSnowGainMm(
+                depths.get(period.date),
+                depths.get(new Date(Date.parse(period.date) + period.expectedHours * hour).toISOString()),
+              ),
+              snowfall?.get(period.date),
             ),
           }
         : {}),

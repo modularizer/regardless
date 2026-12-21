@@ -186,6 +186,39 @@ body.weather-home {
   }
 }
 
+/* Share one short line between the phone wordmark and the forecast controls. */
+.weather-home .home-wordmark-phone { display: none; }
+@media (width < 760px) {
+  .weather-home .home-mast { min-height: 52px; }
+  .weather-home .home-main { padding-block: 2px 4px; }
+  .weather-home:not(.home-search-open) .home-mast { display: none; }
+  .weather-home:not(.home-search-open) .home-scroll { grid-row: 2; }
+  .weather-home .home-forecast-primary > .home-date-tools {
+    position: relative;
+    inset: auto;
+    min-height: 50px;
+    align-items: center;
+    justify-content: end;
+    flex-wrap: wrap;
+    margin: 0 max(7px, env(safe-area-inset-right)) 3px max(7px, env(safe-area-inset-left));
+  }
+  .weather-home:not(.home-knots-open):not(.home-no-place) .home-forecast-primary > .home-date-tools {
+    padding-inline-end: 48px; /* room for the fixed Forecast guide button */
+  }
+  .weather-home .home-wordmark-phone {
+    display: inline-flex;
+    min-height: 44px;
+    margin-inline-end: auto;
+    gap: 4px;
+    font-size: clamp(1.05rem, 4.5vw, 1.55rem);
+  }
+  .weather-home .home-wordmark-phone img { width: 30px; height: 30px; }
+}
+@media (width <= 400px) {
+  .home-date-tools:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]))
+  .home-wordmark-phone b { display: none; }
+}
+
 .home-location-heading { display: contents; }
 .weather-home .home-wordmark-inline { display: none; }
 .weather-home .home-mast .home-wordmark {
