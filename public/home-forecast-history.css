@@ -336,6 +336,31 @@
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+.weather-preview-stat.weather-preview-snow-info {
+  border: 0;
+  color: inherit;
+  text-align: start;
+  font: inherit;
+  cursor: pointer;
+}
+.weather-preview-stat.weather-preview-snow-info:is(:hover, [aria-expanded="true"]) {
+  background: #acd7fb2e;
+}
+.weather-preview-stat.weather-preview-snow-info:focus-visible {
+  outline: 2px solid #b8dbfa;
+  outline-offset: -2px;
+}
+.weather-preview-snow-explanation {
+  margin-block: 8px 4px;
+  padding: 7px 9px;
+  border: 1px solid #92b5d450;
+  border-radius: 7px;
+  color: #d2e4f6;
+  font-size: .72rem;
+  line-height: 1.4;
+}
+.weather-preview-snow-explanation p { margin: 0; }
+.weather-preview-snow-explanation p + p { margin-block-start: 5px; }
 .weather-chart-readout {
   z-index: 2;
   min-width: 98px;

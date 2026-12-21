@@ -32,7 +32,7 @@ const stack = Array.from({length:9}, (_,i) => {
   const date = new Date(Date.parse(today) + i * 86400000).toISOString().slice(0,10);
   return {date,condition:i===1?"snow":i===2?"rain":"clear",high:3,low:-4,
     rainMm:i===2?5:0,snowfallCm:i===1?5.84:0,
-    ...(i===1 ? {snowpack:{startMm:50,endMm:138.9,changeMm:88.9},snowAccumulationMm:88.9} : {}),forecastLead:i,daylight:[{from:.25,to:.75}]};
+    ...(i===1 ? {snowpack:{startMm:50,endMm:138.9,changeMm:88.9},snowAccumulationMm:88.9,source:"Open-Meteo"} : {}),forecastLead:i,daylight:[{from:.25,to:.75}]};
 });
 const hours = new Map(stack.map(day => [day.date, Array.from({length:24},(_,h)=>({
   time:day.date+"T"+String(h).padStart(2,"0")+":00",
@@ -146,7 +146,31 @@ async function run() {
   assert.match(snow, /Snowfall\s+2\.3 in/);
   assert.match(snow, /Snowpack\s+2 → 5\.5 in/);
   assert.match(snow, /Depth change\s+\+3\.5 in/);
-  assert.match(snow, /These are separate forecasts/);
+  assert.doesNotMatch(snow, /whether it sticks or melts/);
+  const info = await window.webContents.executeJavaScript(`(() => {
+    const button = document.querySelector('#weather-cell-preview button[data-snow-metric="Snowfall"]');
+    const rect = button.getBoundingClientRect();
+    return {
+      expanded: button.getAttribute("aria-expanded"),
+      x: Math.round(rect.left + rect.width / 2), y: Math.round(rect.top + rect.height / 2),
+    };
+  })()`);
+  assert.equal(info.expanded, "false");
+  for (const type of ["mouseDown", "mouseUp"])
+    window.webContents.sendInputEvent({ type, x: info.x, y: info.y, button: "left", clickCount: 1 });
+  await sees(`(() => {
+    const button = document.querySelector('#weather-cell-preview button[data-snow-metric="Snowfall"]');
+    const note = document.getElementById(button.getAttribute("aria-controls"));
+    return button.getAttribute("aria-expanded") === "true" && !note.hidden &&
+      note.textContent.includes("whether it sticks or melts") && note.textContent.includes("including older snow") &&
+      note.textContent.includes("fixed 7:1") && note.textContent.includes("Treat the two estimates separately");
+  })()`, "Tapping the snow info control did not explain both numbers");
+  await window.webContents.executeJavaScript(`(() => {
+    const panel = document.querySelector("#weather-cell-preview");
+    panel.querySelector('button[data-snow-metric="Snowpack"]').click();
+    Object.assign(panel.style, { top: "9px", left: "9px", width: "calc(100vw - 18px)" });
+  })()`);
+  assert.equal(await window.webContents.executeJavaScript('document.querySelector(".weather-preview-snow-explanation").hidden'), true);
   const hit = await window.webContents.executeJavaScript(`(() => {
     const button = document.querySelector("#weather-cell-preview .weather-preview-calendar");
     const help = document.querySelector("#forecast-coach-open").getBoundingClientRect();

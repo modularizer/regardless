@@ -702,6 +702,44 @@ function stationTemperatureIcon() {
 let createWeatherEvent;
 export function setWeatherPreviewEventHandler(handler) { createWeatherEvent = handler; }
 
+let snowExplanationId = 0;
+
+function snowExplanation(day, source) {
+  const note = node("div", "weather-preview-snow-explanation");
+  note.id = "weather-snow-explanation-" + ++snowExplanationId;
+  note.hidden = true;
+  const controls = [];
+  for (const [term, description] of [
+    ["Snowfall", "How much fresh snow is forecast to fall during this period, whether it sticks or melts."],
+    ["Snowpack", "Total snow depth on the ground, including older snow. Depth change compares the start and end; it is not a second fresh-snow total."],
+  ]) {
+    const line = node("p");
+    line.append(node("strong", null, term + ": "), document.createTextNode(description));
+    note.append(line);
+  }
+  if (day?.snowpack?.changeMm > 0 && finite(day.snowfallCm) &&
+      day.snowpack.changeMm / 25.4 - day.snowfallCm / 2.54 >= .1) {
+    note.append(node("p", null, "Here the model predicts more snowpack growth than falling snow. Treat the two estimates separately."));
+  }
+  if (/open.meteo/i.test(source ?? day?.source ?? "")) {
+    note.append(node("p", null, "For some models, Open-Meteo converts the water in falling snow at a fixed 7:1 ratio. Ground depth comes from a separate forecast field."));
+  }
+  const bind = (button, name, value) => {
+    button.type = "button";
+    button.dataset.snowMetric = name;
+    button.setAttribute("aria-label", name + ": " + value + ". Explain snowfall and snowpack");
+    button.setAttribute("aria-controls", note.id);
+    button.setAttribute("aria-expanded", "false");
+    controls.push(button);
+    button.onclick = () => {
+      note.hidden = !note.hidden;
+      for (const control of controls) control.setAttribute("aria-expanded", String(!note.hidden));
+      if (preview?.contains(button)) locatePanel();
+    };
+  };
+  return { bind, note };
+}
+
 export function renderWeatherPreview(model) {
   const { day, date, label, source, missing } = model;
   const title = node("div", "weather-preview-head");
@@ -727,6 +765,10 @@ export function renderWeatherPreview(model) {
     title.append(icon);
   }
 
+  const explainSnow = !missing && !model.chartOnly &&
+    (hasSnow(day) || day?.snowAccumulationMm > 0 || day?.snowpack?.startMm > 0 || day?.snowpack?.endMm > 0)
+    ? snowExplanation(day, source) : null;
+
   const addEvent = createWeatherEvent && /^\d{4}-\d{2}-\d{2}$/.test(date ?? "")
     ? node("button", "weather-preview-calendar") : null;
   let chart = null;
@@ -747,10 +789,13 @@ export function renderWeatherPreview(model) {
   if (missing) return [title, node("p", "weather-preview-missing", missing)];
 
   const data = node("div", "weather-preview-stats");
-  const display = (name, value, modifier = "", description = "") => {
-    const metric = node("div", "weather-preview-stat" + (modifier ? " " + modifier : ""));
+  const display = (name, value, modifier = "", description = "", snow = false) => {
+    const interactive = snow && explainSnow;
+    const metric = node(interactive ? "button" : "div", "weather-preview-stat" +
+      (modifier ? " " + modifier : "") + (interactive ? " weather-preview-snow-info" : ""));
     const reading = node("strong", null, value);
-    if (description) metric.setAttribute("aria-label", description);
+    if (interactive) explainSnow.bind(metric, name, value);
+    else if (description) metric.setAttribute("aria-label", description);
     metric.append(node("span", null, name), reading);
     data.append(metric);
   };
@@ -761,17 +806,17 @@ export function renderWeatherPreview(model) {
   for (const { kind, label, mm, digits } of weatherAmounts(day)) {
     if (kind === "snow" && day?.snowpack) continue;
     const amount = amountText(mm, digits) + " in";
-    display(kind === "snow" ? "Snowpack gain" : label, amount, "", label + ": " + amount);
+    display(kind === "snow" ? "Snowpack gain" : label, amount, "", label + ": " + amount, kind === "snow");
   }
   if (finite(day?.snowfallCm) && (day.snowfallCm > 0 || hasSnow(day) || day.snowpack?.changeMm > 0))
-    display("Snowfall", amountText(day.snowfallCm * 10, 1) + " in", "", "Forecast falling snow in this period");
+    display("Snowfall", amountText(day.snowfallCm * 10, 1) + " in", "", "Forecast falling snow in this period", true);
   if (day?.snowpack && (hasSnow(day) || day.snowpack.startMm > 0 || day.snowpack.endMm > 0)) {
     const { startMm, endMm, changeMm } = day.snowpack;
     display("Snowpack", amountText(startMm, 1) + " → " + amountText(endMm, 1) + " in", "",
-      "Forecast ground depth at the start and end of this period");
+      "Forecast ground depth at the start and end of this period", true);
     const depthChange = (changeMm < 0 ? "−" : changeMm > 0 ? "+" : "") + amountText(Math.abs(changeMm), 1) + " in";
-    display("Depth change", depthChange);
-  } else if (!finite(day?.snowAccumulationMm) && hasSnow(day)) display("Snowpack", "—", "", "Forecast ground depth unavailable");
+    display("Depth change", depthChange, "", "", true);
+  } else if (!finite(day?.snowAccumulationMm) && hasSnow(day)) display("Snowpack", "—", "", "Forecast ground depth unavailable", true);
   if (finite(wind(day))) display(day?.kind === "current" || day?.expectedHours === 1 ? "Wind" : "Max wind", mph(wind(day)) + " mph");
   if (finite(gust(day))) display("Gusts", mph(gust(day)) + " mph");
   if (finite(day?.precipitationProbability)) display("Precip. chance", Math.round(day.precipitationProbability) + "%");
@@ -784,11 +829,7 @@ export function renderWeatherPreview(model) {
     output.push(node("p", "weather-preview-condition", (day.denseFog ? key === "fog" ? "Dense fog" : label + " · Dense fog" : label) + (day.estimatedSky || (day.kind === "station" && !day.denseFog) ? " · estimated sky" : "")));
   }
   if (data.childElementCount && !model.chartOnly) output.push(data);
-  if (!model.chartOnly && day?.snowpack?.changeMm > 0 && finite(day.snowfallCm) &&
-      day.snowpack.changeMm / 25.4 - day.snowfallCm / 2.54 >= .1) {
-    output.push(node("p", "weather-preview-series-key",
-      "The model predicts more snowpack growth than falling snow. These are separate forecasts, not two totals of fresh snow."));
-  }
+  if (explainSnow) output.push(explainSnow.note);
   chart = model.showHourly ? hourlyChart(model.hourly, day?.kind === "station" || day?.observed, model.astronomy, model.metric, model.timeline) : null;
   if (model.timeline) output.push(node("p", "weather-preview-series-key",
     model.readingsLoading ? "Loading readings · Forecast after Now"
@@ -999,9 +1040,14 @@ export function openWeatherDetails(model, anchor) {
   const content = node("div");
   const paint = (detail) => {
     const hadChartFocus = content.querySelector(".weather-preview-chart") === document.activeElement;
+    const hadInfoFocus = content.contains(document.activeElement) && document.activeElement.dataset.snowMetric;
+    const wasExplaining = !!content.querySelector('.weather-preview-snow-info[aria-expanded="true"]');
     const parts = renderWeatherPreview(detail);
     parts[0].append(button);
     content.replaceChildren(...parts);
+    const controls = [...content.querySelectorAll(".weather-preview-snow-info")];
+    if (wasExplaining) controls[0]?.click();
+    if (hadInfoFocus) controls.find((button) => button.dataset.snowMetric === hadInfoFocus)?.focus({ preventScroll: true });
     if (hadChartFocus) content.querySelector(".weather-preview-chart")?.focus({ preventScroll: true });
   };
   paint(model);
