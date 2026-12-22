@@ -18,7 +18,7 @@ Regardless is a self-hosted weather-history and forecast-intelligence applicatio
 - Start with anonymous browser-based device profiles and opt-in Web Push; allow future authenticated accounts.
 - Prioritize personal hosting and a few friends, not large-scale public deployment.
 
-## UX concept
+## Initial UX concept
 
 Choose a location → see today's forecast and recent changes → select a future or historical date → scrub through **what was predicted when**, alongside actual observations when available. An assistant helps formulate, validate, preview, backtest, and enable customized alerts. Show data source, forecast issuance time, retrieval time, coverage gaps, and units clearly.
 
@@ -42,7 +42,9 @@ The working forecast explorer covers live and historical comparisons plus option
 - [docs/WEATHER_LANDING.md](docs/WEATHER_LANDING.md) — forecast-history rows and weather-band replay.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — quality gates, architecture boundaries, and evidence.
 - [docs/TUNNEL.md](docs/TUNNEL.md) — Cloudflare tunnel in Docker, Google Authenticator pairing, and admin QR sharing.
+- [docs/DECISIONS.md](docs/DECISIONS.md) — architecture decisions and open questions.
 - [docs/HOUSEHOLD.md](docs/HOUSEHOLD.md) — household profiles and multi-person outfit logging.
+- [tracking/roadmap.md](tracking/roadmap.md) — prioritized, testable tasks.
 
 ## Getting started
 
@@ -65,7 +67,7 @@ With Docker and a host Node.js 18+ to run npm, these commands use the same `rega
 - `npm start` (or `npm run start`): run the compiled app in Docker.
 - `npm run stop` (or `reg stop`): stop the app and database without deleting the volume.
 
-Direct loopback needs no remote password. Before connecting from another host, run `npm run admin:password` on the host. Remote browsers use the admin password prompt, and server-side clients connecting through the agent gateway send it as `X-Regardless-Password` alongside the existing agent credential. Use an HTTPS tunnel. Without a configured password, remote connections are denied.
+Direct loopback needs no remote credential. The host launcher creates a private remote-access secret in `.env`. In the local admin browser, use `/access` in Ask to issue or revoke a remote password or one-time code. Use only HTTPS for remote connections. [Agent gateway setup](docs/AGENT_CONNECTIONS.md#remote-access-grants) explains how to send these grants; the host secret is never shared.
 
 Stop the old foreground command with Ctrl+C before switching modes. Existing recognized databases receive the additive schema updates at startup. A separate old host-managed archive or checkout-specific Docker volume is not erased or imported automatically.
 

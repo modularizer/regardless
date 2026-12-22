@@ -6,7 +6,7 @@ import tseslint from "typescript-eslint";
 
 const unused = { argsIgnorePattern: "^_", varsIgnorePattern: "^_", caughtErrorsIgnorePattern: "^_" };
 
-/** Files longer than the 400-line limit, held at their current size. Lower or remove a cap when a file shrinks; never raise one. */
+/** Files that predate the 400-line limit, held at their current size. Lower or remove a cap when a file shrinks; never raise one. */
 const oversized = {
   "public/ask-weather-landing.js": 872,
   "public/location-picker.js": 802,

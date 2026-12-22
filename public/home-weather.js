@@ -1,3 +1,5 @@
+import { parseHomeUrlCommand, planHomeUrlCommand } from "./home-url-command.js";
+import { mountWeatherWebMcp } from "./home-weather-webmcp.js";
 import { createAskDomTools } from "./home-ask-dom.js";
 import { validateAskCard } from "./home-ask-intent.js";
 import { mountTabAgent } from "./home-tab-agent.js";
@@ -17,20 +19,21 @@ import { forecastPrecipitation, relevantAirQuality } from "./home-precipitation.
 import { mountHomeSources } from "./home-sources.js";
 import { homeTimelineLayer, journalTimelineEntries, mountHomeTimeline } from "./home-timeline.js";
 import { mountHomeForecastHistory } from "./home-forecast-history.js";
+import { homeForecastKey, raceHomeForecast, readHomeForecastCache, saveHomeForecastCache } from "./home-forecast-cache.js";
 import { mountHomeDayCarousel } from "./home-day-carousel.js";
-import { dismissWeatherPreviewWithin, weatherAmountDetails, weatherAmountMark } from "./home-weather-preview.js";
+import { dismissWeatherPreviewWithin, inlineTodayWeatherChart, weatherAmountDetails, weatherAmountMark } from "./home-weather-preview.js";
 import { homeHourlyStrip, mountHourlyTrack } from "./home-day-tile.js";
 import { mountPersonalHome } from "./ask-home.js";
 import { activeProfile, profileFetch } from "./household.js";
 import { readWeatherUnits, setWeatherTemperatureUnit, weatherTemperatureSuffix } from "./weather-units.js";
 import { resolveLinkPlace, resolveMarineLinkPlace, resolvedPlaceLabel } from "./home-weather-link-place.js";
 import { mountHomePlaces } from "./home-places.js";
-import { bindWeatherLocation, initialWeatherPlace, rememberWeatherPlace, validWeatherPlace } from "./local-weather-location.js";
+import { bindWeatherLocation, detectedWeatherName, initialWeatherPlace, rememberNearbyWeatherPlace, rememberWeatherPlace, validWeatherPlace } from "./local-weather-location.js";
 import { setWeatherPreviewEventHandler, setWeatherPreviewLightReader, todayWeatherTimeline } from "./home-weather-preview.js";
 import { dateText, temp } from "./same-date-weather.js";
 import { mountStormWatch } from "./home-storm-watch.js";
 import { weatherIconLabels } from "./weather-icon.js";
-import { moonGraphic, moonPhaseDescription, phaseTitle, timeLabel } from "./sky.js";
+import { moonGraphic, moonPhaseDescription, timeLabel } from "./sky.js";
 
 const $ = (id) => document.getElementById(id);
 const make = (tag, text, className) => {
@@ -56,6 +59,8 @@ function readSaved() {
 }
 const state = readSaved();
 const query = new URLSearchParams(location.search);
+const incomingUrlCommand = parseHomeUrlCommand(query);
+let processedUrlCommand = false;
 if (query.get("homeAction") === "journal") location.replace("./explore?" + query);
 // A weather link describes the view, not the viewer or any private records.
 const forecastSlugs = {
@@ -294,7 +299,7 @@ const params = (extra) =>
 const today = () =>
   new Intl.DateTimeFormat("sv-SE", { timeZone: spot?.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 
-async function fetchData(path, signal, body) {
+async function fetchData(path, signal, body, priority = "auto") {
   const [route, args] = path.split("?", 2);
   if (args && ["homeForecast", "homeForecastHistory"].includes(route)) {
     const values = new URLSearchParams(args);
@@ -305,10 +310,10 @@ async function fetchData(path, signal, body) {
       } else path = (route === "homeForecast" ? "homePageCaptureForecast?" : "homePageCaptureHistory?") + args;
     }
   }
-  const privateData = !["pinTerrain?", "homeForecastContext?", "homeForecast?", "homePastWeather?", "homeWeatherAnniversaries?", "homeForecastHistory?", "astronomyDay?"].some(
+  const privateData = !["pinTerrain?", "homeForecastContext?", "homeForecast?", "homePastWeather?", "homeWeatherAnniversaries?", "homeForecastHistory?", "astronomyDay?", "homeSurfForecast?"].some(
     (prefix) => path.startsWith(prefix),
   );
-  const opts = { signal, headers: { Accept: "application/json" } };
+  const opts = { signal, priority, headers: { Accept: "application/json" } };
   if (body !== undefined) {
     opts.method = "POST";
     opts.headers["Content-Type"] = "application/json";
@@ -410,11 +415,15 @@ function select(value, pin = false, remember = true, load = true, keepAsk = fals
   if (calendarEvent && !calendarSelecting) closeCalendarForecast(false);
   const next = validWeatherPlace(value);
   if (!next) return;
+  if (!spot || spotKey(spot) !== spotKey(next) || spot.timezone !== next.timezone) {
+    delete weatherCard.dataset.weatherDates;
+    delete weatherCard.dataset.weatherClock;
+  }
   spot = next;
   document.body.classList.remove("home-no-place", "home-link-place-pending");
   $("home-copy-place-link").hidden = false;
   appliedElevation = groundTerrain = undefined;
-  if (remember) { rememberWeatherPlace(spot); warmViewedHistory(spot); }
+  if (remember) rememberWeatherPlace(spot);
   if (pin) {
     state.selected = spot;
     const index = state.places.findIndex(place => spotKey(place) === spotKey(spot));
@@ -427,7 +436,7 @@ function select(value, pin = false, remember = true, load = true, keepAsk = fals
   $("home-place").textContent = spot.name;
   $("home-surf-open").hidden = false;
   if (weatherCard.hasAttribute("data-surf") && !keepAsk) queueMicrotask(()=>{
-    if(weatherCard.hasAttribute("data-surf")) surfGrid.open();
+    if(weatherCard.hasAttribute("data-surf") && spot===next) openSurfGrid(null,null,true);
   });
 
   if (document.documentElement.dataset.runtime !== "browser") {
@@ -444,6 +453,7 @@ function select(value, pin = false, remember = true, load = true, keepAsk = fals
   personalHome.render();
   if (load) void loadForecast();
   stormWatch.placeChanged();
+  if (incomingUrlCommand && !processedUrlCommand) queueMicrotask(()=>void runIncomingUrlCommand(incomingUrlCommand));
 }
 
 const journalLayer = (title, empty, outfitsOnly = false) => ({
@@ -486,7 +496,7 @@ const sources = mountHomeSources(activeProfile(), (key) => {
 }, initialSources);
 
 const revisionCard = mountHomeForecastHistory({
-  load: (end, signal) => fetchData("homeForecastHistory?" + params({ ...sources.query(), ...forecastElevationParams(spot), end, includeActuals: "0" }), signal),
+  load: (end, signal, priority) => fetchData("homeForecastHistory?" + params({ ...sources.query(), ...forecastElevationParams(spot), end, includeActuals: "0" }), signal, undefined, priority),
   loadYears: (bounds, signal) => fetchData("homeWeatherAnniversaries?" + params(bounds), signal),
   loadPeriod: (date, size, signal) =>
     fetchData("homeForecastHistory?" + params({ ...sources.query(), ...forecastElevationParams(spot), periodDate: date, periodHours: size }), signal),
@@ -498,7 +508,7 @@ const revisionCard = mountHomeForecastHistory({
 weatherView = revisionCard.view();
 const carousel = mountHomeDayCarousel({
   previewDate: (day, localToday) => revisionCard.headerPreview(day, localToday)?.model,
-  read: (end, count, signal) => fetchData("homePastWeather?" + params({ ...sources.query(), end, count }), signal),
+  read: (end, count, signal, priority) => fetchData("homePastWeather?" + params({ ...sources.query(), end, count }), signal, undefined, priority),
   showDay(day, localToday) {
     if (!openingLink && weatherDay && weatherDay !== day.date) {
       clearUnavailableLinkedDate();
@@ -519,6 +529,7 @@ const carousel = mountHomeDayCarousel({
     weatherLeft = geometry.visible[0];
     queueWeatherLink();
     if (timelineOpen || !spot) return;
+    if (geometry.visible.length) weatherCard.dataset.weatherDates = "";
     const modelNow = forecast?.stale ? null : forecast?.current;
     const current = recordedToday?.date === today()
       ? { ...recordedToday, observed: true,
@@ -640,8 +651,7 @@ coachButton.addEventListener("click", () => {
 const knotSwitch = $("home-knot-switch");
 const knotPanel = $("home-knot-panel");
 const homeScroll = knotPanel.closest(".home-scroll");
-const flipMotion = matchMedia("(prefers-reduced-motion: reduce)");
-let flipping = false;
+let knotTurn = 0;
 let knotSetup, knotLibrary;
 let weatherAddress;
 let weatherScrollTop = 0;
@@ -670,69 +680,55 @@ function fitKnotSide() {
   knotPanel.style.setProperty("--knot-summary-height", Math.max(82, Math.min(height - 92, summary)) + "px");
   knotPanel.style.setProperty("--knot-column-head", header + "px");
 }
-const cardTurn = angle => `perspective(1450px) rotateY(${angle}deg)`;
-function animateCard(from, to, entering) {
-  const animation = weatherCard.animate(
-    [{ transform: cardTurn(from) }, { transform: cardTurn(to) }],
-    { duration: entering ? 205 : 175, easing: entering ? "cubic-bezier(.18,.66,.27,1)" : "cubic-bezier(.64,.02,.8,.4)", fill: "both" }
-  );
-  return animation.finished.catch(() => {}).then(() => animation);
+function loadKnots() {
+  return knotSetup ??= import("./knot.js").catch(error => { knotSetup = null; throw error; });
 }
-async function setKnotFace(toKnots, linked = null) {
-  if (toKnots) { closeUpcomingGrid(); closeSurfGrid(); }
-  if (flipping || knotPanel.hidden !== toKnots) return;
-  flipping = true;
-  const direction = toKnots ? 1 : -1;
-  let outgoing, incoming;
+async function setKnotFace(toKnots, linked = null, fromAsk = false) {
+  if (knotPanel.hidden !== toKnots) return;
+  const turn = ++knotTurn;
+  if (toKnots) {
+    closeUpcomingGrid();
+    closeSurfGrid();
+    if (fromAsk) clearAskView();
+    else homeAsk.dismiss();
+    measureKnotSide(Boolean(linked));
+    weatherAddress = new URL(location.href);
+    if (linked) weatherAddress.pathname = appRoot.pathname;
+    coach.close();
+    weatherScrollTop = homeScroll.scrollTop;
+    carousel.pauseView();
+  }
+  openForecastOptions(false);
+  knotPanel.hidden = !toKnots;
+  weatherCard.dataset.homeMode = toKnots ? "knots" : "weather";
+  document.body.classList.toggle("home-knots-open", toKnots);
+  forecastOptionsButton.setAttribute("aria-label", toKnots ? "Knot options" : "Forecast options");
+  knotSwitch.setAttribute("aria-label", toKnots ? "Switch to Weather mode" : "Switch to Knot mode");
+  knotSwitch.querySelector("[data-mode-knot]").toggleAttribute("hidden", toKnots);
+  knotSwitch.querySelector("[data-mode-weather]").toggleAttribute("hidden", !toKnots);
+  if (!linked) knotSwitch.focus({ preventScroll: true });
+  if (!toKnots) {
+    if (weatherAddress) history.replaceState(history.state, "", weatherAddress);
+    weatherCard.removeAttribute("aria-label");
+    weatherCard.setAttribute("aria-labelledby", "home-place-name");
+    carousel.resumeView();
+    homeScroll.scrollTop = weatherScrollTop;
+    sizeHeaderArt();
+    return;
+  }
+  fitKnotSide();
+  weatherCard.removeAttribute("aria-labelledby");
+  weatherCard.setAttribute("aria-label", "Knots");
   try {
-    if (toKnots) {
-      homeAsk.dismiss();
-      measureKnotSide(Boolean(linked));
-      weatherAddress = new URL(location.href);
-      if (linked) weatherAddress.pathname = appRoot.pathname;
-      knotSetup ??= import("./knot.js").catch(error => { knotSetup = null; throw error; });
-      knotLibrary = await knotSetup;
-      if (linked?.knot) knotLibrary.showLinkedKnot(linked.knot, linked.step);
-      coach.close();
-      openForecastOptions(false);
-      weatherScrollTop = homeScroll.scrollTop;
-    } else openForecastOptions(false);
-    const animate = !linked && !flipMotion.matches && typeof weatherCard.animate === "function";
-    if (animate) outgoing = await animateCard(0, direction * 90, false);
-    if (toKnots) carousel.pauseView();
-    knotPanel.hidden = !toKnots;
-    weatherCard.dataset.homeMode = toKnots ? "knots" : "weather";
-    document.body.classList.toggle("home-knots-open", toKnots);
-    forecastOptionsButton.setAttribute("aria-label", toKnots ? "Knot options" : "Forecast options");
-    knotSwitch.setAttribute("aria-label", toKnots ? "Switch to Weather mode" : "Switch to Knot mode");
-    knotSwitch.querySelector("[data-mode-knot]").toggleAttribute("hidden", toKnots);
-    knotSwitch.querySelector("[data-mode-weather]").toggleAttribute("hidden", !toKnots);
-    if (toKnots) {
-      fitKnotSide();
-      knotLibrary.revealSelectedKnot();
-      updateKnotAddress();
-      weatherCard.removeAttribute("aria-labelledby");
-      weatherCard.setAttribute("aria-label", "Knots");
-    } else {
-      if (weatherAddress) history.replaceState(history.state, "", weatherAddress);
-      weatherCard.removeAttribute("aria-label");
-      weatherCard.setAttribute("aria-labelledby", "home-place-name");
-      carousel.resumeView();
-      homeScroll.scrollTop = weatherScrollTop;
-      sizeHeaderArt();
-    }
-    if (animate) {
-      const finishing = animateCard(-direction * 90, 0, true);
-      outgoing?.cancel();
-      incoming = await finishing;
-    }
-    if (!linked) knotSwitch.focus({ preventScroll: true });
+    knotLibrary = await loadKnots();
+    if (turn !== knotTurn || knotPanel.hidden) return;
+    if (linked?.knot) knotLibrary.showLinkedKnot(linked.knot, linked.step);
+    knotLibrary.revealSelectedKnot();
+    updateKnotAddress();
   } catch {
+    if (turn !== knotTurn || knotPanel.hidden) return;
+    await setKnotFace(false, linked);
     $("home-status").textContent = "Couldn’t open the knots. Try again.";
-  } finally {
-    outgoing?.cancel();
-    incoming?.cancel();
-    flipping = false;
   }
 }
 function updateKnotAddress() {
@@ -745,6 +741,16 @@ function updateKnotAddress() {
 }
 knotPanel.addEventListener("knot-selection-changed", updateKnotAddress);
 knotSwitch.addEventListener("click", () => void setKnotFace(knotPanel.hidden));
+const warmKnots = () => { void loadKnots().catch(() => {}); };
+knotSwitch.addEventListener("pointerenter", warmKnots, { once: true, passive: true });
+knotSwitch.addEventListener("focus", warmKnots, { once: true });
+function scheduleKnotWarmup() {
+  if (navigator.connection?.saveData) return;
+  if ("requestIdleCallback" in window) window.requestIdleCallback(warmKnots);
+  else setTimeout(warmKnots, 1000);
+}
+if (document.readyState === "complete") scheduleKnotWarmup();
+else window.addEventListener("load", scheduleKnotWarmup, { once: true });
 
 const sunMoon = $("home-sun-moon");
 const skyCache = new Map();
@@ -767,88 +773,53 @@ function readDaySky(date) {
   return request;
 }
 setWeatherPreviewLightReader(readDaySky);
-const horizonGlyph = (rise, lunar = false) => {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "0 0 24 24");
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS(ns, "path");
-  if (lunar) {
-    const crescent = document.createElementNS(ns, "path");
-    crescent.setAttribute("d", "M11.2 4.4a6 6 0 1 0 3 10.6A6.2 6.2 0 0 1 11.2 4.4Z");
-    crescent.setAttribute("fill", "currentColor");
-    path.setAttribute("d", rise ? "M19 14V5m-3 3 3-3 3 3" : "M19 5v9m-3-3 3 3 3-3");
-    path.setAttribute("fill", "none");
-    path.setAttribute("stroke", "currentColor");
-    path.setAttribute("stroke-width", "1.9");
-    path.setAttribute("stroke-linecap", "round");
-    path.setAttribute("stroke-linejoin", "round");
-    const horizon = document.createElementNS(ns, "path");
-    horizon.setAttribute("d", "M3 19h11");
-    horizon.setAttribute("stroke", "currentColor");
-    horizon.setAttribute("stroke-width", "1.45");
-    horizon.setAttribute("stroke-linecap", "round");
-    svg.classList.add("home-lunar-horizon");
-    svg.dataset.lunarEvent = rise ? "rise" : "set";
-    svg.append(crescent, path, horizon);
-  } else {
-    const arrow = rise ? "M12 7V2m-2.5 2.5L12 2l2.5 2.5" : "M12 2v5m-2.5-2.5L12 7l2.5-2.5";
-    path.setAttribute("d", "M2 19h20M7 17a5 5 0 1 1 10 0M3 13l2 1m14 0 2-1" + arrow);
-    svg.append(path);
-  }
-  return svg;
-};
+const horizonTimes = [["sunrise", "Sunrise"], ["sunset", "Sunset"], ["moonrise", "Moonrise"], ["moonset", "Moonset"]];
+const horizonSlots = new Map([...sunMoon.querySelectorAll("[data-sky-event]")].map(slot => [slot.dataset.skyEvent, slot]));
 function renderSunMoon(date) {
   const key = spotKey(spot) + "/" + spot.timezone + "/" + date;
   if (key === skyKey) return;
   skyKey = key;
-  sunMoon.hidden = true;
-  sunMoon.replaceChildren();
-  const show = (day) => {
+  const write = (event, label, value, spoken = value) => {
+    const slot = horizonSlots.get(event);
+    slot.querySelector("span").textContent = value.replace(/\s*([AP])M$/i, (_, letter) => letter.toLowerCase());
+    slot.setAttribute("aria-label", spoken ? label + ": " + spoken : label);
+    slot.toggleAttribute("data-sky-loading", value === "");
+  };
+  for (const [event, label] of horizonTimes) write(event, label, "");
+  const phase = sunMoon.querySelector(".home-moon-phase");
+  phase.replaceChildren(make("i"));
+  phase.toggleAttribute("data-phase-pending", true);
+  phase.setAttribute("aria-hidden", "true");
+  phase.removeAttribute("aria-label");
+  sunMoon.setAttribute("aria-busy", "true");
+  const show = day => {
     if (day.date !== date || skyKey !== key) return;
-    const stat = (label, value, icon) => {
-      const item = make("span", null, "home-sun-moon-item");
-      item.setAttribute("role", "img");
-      item.setAttribute("aria-label", label + ": " + value);
-      item.append(
-        icon,
-        make(
-          "span",
-          value.replace(/\s*([AP])M$/i, (_, letter) => letter.toLowerCase()),
-        ),
-      );
-      return item;
-    };
-    if (day.sunState === "polar-day" || day.sunState === "polar-night") {
-      const daylight = day.sunState === "polar-day";
-      sunMoon.append(stat("Daylight", daylight ? "All-day sun" : "No daylight", horizonGlyph(daylight)));
-    } else {
-      for (const [label, instant, kind] of [
-        ["Sunrise", day.sunriseAt, "rise"],
-        ["Sunset", day.sunsetAt, "set"],
-      ])
-        sunMoon.append(stat(label, timeLabel(instant, day, kind), horizonGlyph(kind === "rise")));
-    }
-    for (const [label, instant, kind] of [
-      ["Moonrise", day.moonriseAt, "rise"],
-      ["Moonset", day.moonsetAt, "set"],
-    ]) {
-      if (instant !== undefined)
-        sunMoon.append(stat(label, instant ? timeLabel(instant, day, kind) : "No " + kind, horizonGlyph(kind === "rise", true)));
+    for (const [event, label] of horizonTimes) {
+      const instant = day[event + "At"];
+      const valid = typeof instant === "string" && Number.isFinite(Date.parse(instant));
+      const kind = event.endsWith("rise") ? "rise" : "set";
+      const state = day.sunState === "polar-day" ? "Sun stays above the horizon" :
+        day.sunState === "polar-night" ? "Sun stays below the horizon" : "No crossing on this date";
+      write(event, label, valid ? timeLabel(instant, day, kind) : "—",
+        valid ? undefined : instant === null ? (event.startsWith("sun") ? state : "No crossing on this date") : "Unavailable");
     }
     if (day.moon) {
-      const phase = stat("Moon phase", phaseTitle(day.moon), moonGraphic(day.moon, { showTrend: true }));
-      phase.classList.add("home-moon-phase");
       const description = moonPhaseDescription(day.moon);
+      phase.removeAttribute("data-phase-pending");
+      phase.removeAttribute("aria-hidden");
+      phase.setAttribute("role", "img");
       phase.setAttribute("aria-label", "Moon phase: " + description);
       phase.title = description;
-      sunMoon.append(phase);
+      phase.replaceChildren(moonGraphic(day.moon, { showTrend: true }));
     }
-    sunMoon.hidden = false;
+    sunMoon.removeAttribute("aria-busy");
   };
-  readDaySky(date).then(day => { if (day) show(day); }).catch(() => {
-    // The forecast remains useful without ephemeris data.
-  });
+  const unavailable = () => {
+    if (skyKey !== key) return;
+    sunMoon.removeAttribute("aria-busy");
+    for (const [event, label] of horizonTimes) write(event, label, "—", "Unavailable");
+  };
+  readDaySky(date).then(day => { if (day) show(day); else unavailable(); }).catch(unavailable);
 }
 
 function todayDetail(day, detail) {
@@ -863,7 +834,7 @@ function todayDetail(day, detail) {
   const timeline = todayWeatherTimeline(forecastHours, null, date, timezone, now);
   return {
     day, date, label: "Today · Readings and forecast",
-    ...detail, source: detail?.source ?? day.source ?? forecast?.source, timeline, hourly: timeline.hourly, showHourly: true, readingsLoading: true,
+    ...detail, source: detail?.source ?? (detail?.day?.observed ? undefined : day.source ?? forecast?.source), timeline, hourly: timeline.hourly, showHourly: true, readingsLoading: true,
     loadTimeline: () => {
       // A grid cell and hourly tiles share this one read. Don't query the station on hover.
       if (!todayObservations || todayObservations.key !== key || todayObservations.signal !== signal ||
@@ -877,22 +848,176 @@ function todayDetail(day, detail) {
   };
 }
 
+function renderInlineToday(day, key, panel, hourWindow, nextDay) {
+  const detail = todayDetail(day);
+  const region = make("div", null, "home-today-graphs");
+  region.setAttribute("role", "region");
+  region.setAttribute("aria-label", "Today’s weather graphs");
+  panel.after(region);
+  const strip = panel.querySelector(".home-hourly");
+  const cards = [...strip.querySelectorAll(".home-hour[data-hour-index]")];
+  const firstHour = Number(cards[0]?.dataset.hourIndex);
+  const offset = hourWindow.firstHour;
+  const nextHours = nextDay?.hourly?.length === 24 ? nextDay.hourly : Array(24).fill(null);
+  let previousHours = Array(-offset).fill(null);
+  const stride = 2;
+  const atHour = hour => cards[(hour - firstHour) / stride];
+  let timeline = detail.timeline, astronomy, loading = true, lastWidth, graph, frame = 0, activeCard;
+  const solarDays = new Map();
+  function highlight(index) {
+    const card = index === null ? undefined : atHour(index);
+    if (activeCard === card) return;
+    activeCard?.removeAttribute("data-graph-hour");
+    activeCard = card;
+    activeCard?.setAttribute("data-graph-hour", "");
+  }
+  function syncWindow() {
+    const first = cards[0]?.getBoundingClientRect();
+    const viewport = strip.getBoundingClientRect();
+    const edge = region.getBoundingClientRect().left;
+    if (!first?.width || !viewport.width) return;
+    graph?.syncHourCards?.({
+      center: first.left - edge + first.width / 2,
+      step: first.width,
+      left: viewport.left - edge,
+      right: viewport.right - edge,
+      firstHour: firstHour - offset, stride,
+    });
+  }
+  function showHour(index) {
+    const first = cards[0]?.getBoundingClientRect();
+    if (!first?.width) return;
+    const viewport = strip.getBoundingClientRect();
+    const center = first.left + first.width * (.5 + (index - firstHour) / stride);
+    if (center < viewport.left + 8 || center > viewport.right - 8) {
+      const column = Math.max(0, (index - firstHour) / stride - Math.floor(viewport.width / first.width / 2));
+      strip.scrollTo({ left: Math.floor(column) * first.width, behavior: "instant" });
+      syncWindow();
+    }
+  }
+  function paintPastCards() {
+    for (const card of cards) {
+      const hour = Number(card.dataset.hourIndex);
+      if (hour >= Math.floor(timeline.nowHour) || card.matches('[aria-current="time"]')) continue;
+      const readingAt = index => (index < 0 ? previousHours[index - offset] : timeline.hourly[index])?.[0];
+      const later = hour + 1 < Math.floor(timeline.nowHour) ? readingAt(hour + 1) : null;
+      const recent = Number.isFinite(later) ? hour + 1 : hour;
+      const measurement = Number.isFinite(later) ? later : readingAt(hour);
+      const local = (recent + 24) % 24;
+      const clock = (local % 12 || 12) + (local < 12 ? " AM" : " PM");
+      card.useStationReading?.({ temperature: measurement,
+        label: Number.isFinite(measurement) ? "Station reading at " + clock : "No station reading" });
+    }
+  }
+  function paint() {
+    if (!region.isConnected || hourlyShown !== key || !panel.isConnected) return;
+    const width = region.clientWidth;
+    if (!width) return;
+    lastWidth = width;
+    const focused = region.contains(document.activeElement);
+    const hour = graph?.dataset.activeHour;
+    const locked = graph?.dataset.lockedHour !== undefined;
+    const extended = { ...timeline, initialLoading: hourWindow.loading, nowHour: timeline.nowHour - offset, hoursStart: offset,
+      hourly: [...previousHours, ...timeline.hourly, ...nextHours] };
+    const reading = stationNow(day.date);
+    const parts = inlineTodayWeatherChart(extended, { astronomy, solarDays, readingsLoading: loading, width,
+      cardHour: hour => highlight(hour === null ? null : hour + offset), revealHour: hour => showHour(hour + offset),
+      currentObservation: reading ? { ...reading, hour: reading.hour - offset } : null });
+    graph = parts.find(part => part.classList.contains("weather-preview-chart"));
+    region.replaceChildren(...parts);
+    syncWindow();
+    if (focused) graph?.focus({ preventScroll: true });
+    if ((focused || locked) && hour !== undefined) graph?.activateHour?.(Number(hour), locked);
+    else highlight(null);
+  }
+  function queueSync() {
+    if (frame) return;
+    frame = requestAnimationFrame(() => { frame = 0; syncWindow(); });
+  }
+  if (offset < 0) {
+    const { previousDate } = hourWindow;
+    const query = params({ ...sources.query(), periodDate: previousDate, periodHours: 1, observationsOnly: "1" });
+    const previousClock = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: spot.timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    void fetchData("homeForecastHistory?" + query, forecastRequest?.signal).then(reply => {
+      if (!region.isConnected || hourlyShown !== key) return;
+      const previous = new Map();
+      for (const [index, anchor] of (reply.anchors ?? []).entries()) {
+        const instant = Date.parse(anchor);
+        if (!Number.isFinite(instant) || instant + 3_600_000 > Date.now()) continue;
+        const local = previousClock.format(instant);
+        const hour = Number(local.slice(11, 13));
+        if (!local.startsWith(previousDate) || hour < 24 + offset || hour >= 24) continue;
+        previous.set(hour, previous.has(hour) ? null : reply.actualHours?.[index] ?? null);
+      }
+      previousHours = Array.from({ length: -offset }, (_, i) => previous.get(24 + offset + i) ?? null);
+      paintPastCards();
+      paint();
+    }).catch(() => {}); // A missing overnight station report must not block the forecast.
+  }
+  strip.addEventListener("scroll", queueSync, { passive: true });
+  region.addEventListener("station-now", paint);
+  const resize = new ResizeObserver(() => {
+    if (!region.isConnected) return;
+    if (lastWidth !== region.clientWidth) paint();
+    else syncWindow();
+  });
+  resize.observe(region);
+  resize.observe(strip);
+  paintPastCards();
+  paint();
+  // The modal and inline charts share this observation request. Neither blocks the forecast.
+  void detail.loadTimeline().then(result => { timeline = result; }, () => {
+    // Keep forecast plots usable if the station read fails.
+  }).finally(() => { loading = false; if (region.isConnected) paintPastCards(); paint(); });
+  for (const [start, date] of [[0, day.date], [24, hourWindow.nextDate], ...(offset < 0 ? [[-24, hourWindow.previousDate]] : [])]) {
+    void readDaySky(date).then(result => {
+      if (!result || !region.isConnected) return;
+      if (start === 0) astronomy = result;
+      solarDays.set(start, result);
+      paint();
+    }, () => {
+      // An unavailable sky calculation does not change the weather data.
+    });
+  }
+  const release = releaseHourly;
+  releaseHourly = () => {
+    resize.disconnect();
+    strip.removeEventListener("scroll", queueSync);
+    if (frame) cancelAnimationFrame(frame);
+    highlight(null);
+    region.remove();
+    release();
+  };
+}
+
 function renderHourly(day, localToday) {
   const past = day.date < localToday;
   const choice = sources.query().observationSource ?? "auto";
   const key = spotKey(spot) + "/" + spot.timezone + "/" + choice + "/" + day.date;
+  const isToday = day.date === localToday;
+  const dateAt = offset => new Date(Date.parse(day.date + "T00:00:00Z") + offset * 86_400_000).toISOString().slice(0, 10);
+  const localHour = isToday ? Number(new Intl.DateTimeFormat("en-GB", { timeZone: spot.timezone,
+    hour: "2-digit", hourCycle: "h23" }).format(new Date())) : -1;
+  const hourWindow = isToday ? {nowHour: localHour, firstHour: localHour < 2 ? -2 : 0,
+    loading: weatherCard.hasAttribute("data-forecast-loading"), previousDate: dateAt(-1), nextDate: dateAt(1)} : undefined;
+  const nextDay = hourWindow && forecast?.days?.find(item => item.date === hourWindow.nextDate);
   const draw = (samples) => {
     if (hourlyShown !== key) return;
     const strip = homeHourlyStrip(samples, {
+      hourWindow,
       date: day.date,
       timezone: spot.timezone,
       current: day.date === localToday ? forecast?.current : null,
       past,
       stormTiming: day.stormTiming,
-      detail: day.date === localToday ? model => todayDetail(day, model) : undefined,
+      detail: isToday ? model => model.date === day.date ? todayDetail(day, model)
+        : { ...model, showHourly: model.date === nextDay?.date, hourly: model.date === nextDay?.date ? nextDay.hourly : undefined } : undefined,
       focusTime: calendarEvent?.date === day.date ? time => calendarForecastTime(calendarEvent, time) : undefined,
     });
     if (!strip) return;
+    if (isToday) weatherCard.dataset.weatherClock = "";
     now.querySelector(":scope > svg")?.remove();
     releaseHourly();
     const { panel, release } = mountHourlyTrack(strip);
@@ -900,6 +1025,10 @@ function renderHourly(day, localToday) {
     const previous = now.querySelector(".home-hourly-panel");
     if (previous) previous.replaceWith(panel);
     else now.append(panel);
+    if (day.date === localToday) {
+      renderInlineToday(day, key, panel, hourWindow, nextDay);
+      applyStationNow(day.date);
+    }
   };
   hourlyShown = key;
   if (hourlyRequest && hourlyRequest.key !== key) {
@@ -907,7 +1036,8 @@ function renderHourly(day, localToday) {
     hourlyRequest = null;
   }
   if (!past) {
-    draw((forecast?.hours ?? []).filter((point) => point.time.startsWith(day.date + "T")));
+    draw((forecast?.hours ?? []).filter(point =>
+      point.time.startsWith(day.date + "T") || hourWindow && point.time.startsWith(hourWindow.nextDate + "T")));
     return;
   }
   const saved = pastHours.get(key);
@@ -937,9 +1067,45 @@ function renderHourly(day, localToday) {
   }
 }
 
+function stationNow(date) {
+  const reading = recordedToday;
+  const stamp = Date.parse(reading?.observedAt);
+  const age = Date.now() - stamp;
+  if (reading?.kind !== "station" || reading.date !== date || weatherDay !== date ||
+      !Number.isFinite(reading.temperature) || !Number.isFinite(age) || age < 0 || age > 3 * 3_600_000) return;
+  const local = new Intl.DateTimeFormat("en-GB", { timeZone: spot.timezone, hour: "2-digit",
+    minute: "2-digit", hourCycle: "h23" }).format(stamp);
+  const [hour, minute] = local.split(":").map(Number);
+  return { ...reading, stamp, hour: hour + minute / 60 };
+}
+
+function applyStationNow(date) {
+  const reading = stationNow(date);
+  if (!reading) return;
+  const { stamp } = reading;
+  const value = temp(reading.temperature);
+  const at = new Intl.DateTimeFormat("en-US", { timeZone: spot.timezone, hour: "numeric", minute: "2-digit" }).format(stamp);
+  const label = "Station reading at " + at + (reading.source ? ", " + reading.source : "");
+  const tile = now.querySelector('.home-hour[aria-current="time"]');
+  tile?.useStationReading?.({ temperature: reading.temperature, source: reading.source,
+    label: "Station reading at " + at, condition: reading.condition });
+  const current = now.querySelector(".home-current-reading");
+  const main = current?.querySelector("strong");
+  if (main?.firstChild?.nodeType === Node.TEXT_NODE) {
+    main.firstChild.textContent = value;
+    main.title = label;
+    main.setAttribute("aria-label", value + ", " + label);
+    current.querySelector(".home-current-feels")?.remove();
+  }
+  now.querySelector(".home-today-graphs")?.dispatchEvent(new Event("station-now"));
+}
+
 function renderSelectedDay(day, localToday) {
   if (shown?.day === day && shown?.forecast === forecast && shown?.error === forecastError) return;
   shown = { day, forecast, error: forecastError };
+  weatherCard.toggleAttribute("data-forecast-loading", day.kind === "loading" && !forecast && !forecastError);
+  const cold = weatherCard.hasAttribute("data-forecast-loading");
+  if (cold) delete weatherCard.dataset.weatherClock;
   const isToday = day.date === localToday;
   const inPast = day.date < localToday;
   const current = isToday && !forecast?.stale ? forecast?.current : null;
@@ -966,10 +1132,13 @@ function renderSelectedDay(day, localToday) {
       headline.append(reading);
       if (high || low) {
         const extremes = make("div", null, "home-current-extremes");
-        for (const [available, name, value] of [[high, "High", day.high], [low, "Low", day.low]]) {
+        for (const [available, name, abbreviation, value] of [[high, "High", "HI", day.high], [low, "Low", "LO", day.low]]) {
           if (!available) continue;
           const stat = make("div", null, "home-current-extreme home-current-extreme--" + name.toLowerCase());
-          stat.append(make("span", temp(value), "home-current-extreme-value"), make("span", name, "home-current-extreme-label"));
+          const label = make("span", abbreviation, "home-current-extreme-label");
+          label.setAttribute("aria-hidden", "true");
+          const fullLabel = make("span", name + " ", "home-weather-status");
+          stat.append(fullLabel, make("span", temp(value), "home-current-extreme-value"), label);
           extremes.append(stat);
         }
         headline.append(extremes);
@@ -1011,6 +1180,13 @@ function renderSelectedDay(day, localToday) {
     detail.append(amounts);
   }
   const conditionLine = make("p", condition ?? label, "home-condition");
+  if (cold) {
+    headline.replaceChildren(make("i", "", "home-loading-temperature"));
+    conditionLine.replaceChildren(make("i", "", "home-loading-condition"));
+    detail.replaceChildren(make("i", "", "home-loading-facts"));
+    copy.classList.add("home-loading-summary");
+    copy.setAttribute("aria-hidden", "true");
+  }
   if (condition && currentTemp) {
     conditionLine.classList.add("home-condition--current");
     conditionLine.prepend(make("span", label, "home-condition-date"));
@@ -1077,6 +1253,12 @@ async function loadForecast({ keepDay = false, replaceSource = false } = {}) {
   if (memo?.data) groundTerrain = memo.data;
   appliedElevation = memo?.data?.elevationM ?? appliedElevation;
   forecast = forecastError = null;
+  // Start the live request before the carousel starts astronomy/history work.
+  const requestedElevation = effectiveElevation(here);
+  const withHeight = elevation => fetchData("homeForecast?" + params({
+    ...choice, ...(Number.isFinite(elevation) ? { elevation } : {}),
+  }), req.signal, undefined, "high");
+  const firstForecast = withHeight(requestedElevation);
   places.syncTerrain();
   outlookHours = new Map();
   recordedToday = undefined;
@@ -1115,25 +1297,35 @@ async function loadForecast({ keepDay = false, replaceSource = false } = {}) {
     }
     carousel.forecast(air || marine ? withForecastContext(data.days, air, marine) : data.days, data.source);
   }
-  const withHeight = elevation => fetchData("homeForecast?" + params({
-    ...choice, ...(Number.isFinite(elevation) ? { elevation } : {}),
-  }), req.signal);
   try {
-    const requestedElevation = effectiveElevation(here);
-    const answer = await withHeight(requestedElevation).catch(error => {
-      if (!using() || !Number.isFinite(appliedElevation) || here.elevation !== undefined) throw error;
-      appliedElevation = undefined;
-      return withHeight(undefined);
+    const localToday = today();
+    const cacheKey = elevation => homeForecastKey(here, choice.forecastSource, elevation);
+    const started = Date.now();
+    const answer = await raceHomeForecast({
+      today: localToday, using, apply,
+      read: () => readHomeForecastCache(cacheKey(requestedElevation), localToday),
+      refresh: () => firstForecast.catch(error => {
+        if (!using() || !Number.isFinite(appliedElevation) || here.elevation !== undefined) throw error;
+        appliedElevation = undefined;
+        return withHeight(undefined);
+      }),
+      save: data => saveHomeForecastCache(cacheKey(effectiveElevation(here)), localToday, data, started),
     });
     if (!using()) return;
-    apply(answer);
+    // Independent background archive work must not compete with the first forecast.
+    const warm = () => { if (using()) warmViewedHistory(here); };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 1800 });
+    else setTimeout(warm, 400);
     // The ordinary forecast and station data need not wait for the terrain service.
     for (const kind of ["air", "marine", "observations"]) {
       void fetchData("homeForecastContext?" + params({ kind }), req.signal).then(context => {
         if (!using() || !forecast) return;
         if (kind === "observations") {
           recordedToday = context.observation;
-          if (recordedToday) carousel.refresh();
+          if (recordedToday) {
+            applyStationNow(recordedToday.date);
+            carousel.refresh();
+          }
           return;
         }
         if (!Object.keys(context.dates ?? {}).length) return;
@@ -1156,6 +1348,7 @@ async function loadForecast({ keepDay = false, replaceSource = false } = {}) {
         // Switch archive and storm-watch identity only after the adjusted run succeeds.
         appliedElevation = terrain.elevationM;
         apply(adjusted);
+        void saveHomeForecastCache(cacheKey(terrain.elevationM), localToday, adjusted).catch(() => {});
         stormWatch.placeChanged();
       } catch { /* Keep the already visible forecast if adjustment is unavailable. */ }
     });
@@ -1232,10 +1425,23 @@ const places = mountHomePlaces({
 });
 function paintUnlocated(message) {
   if(spot || incomingPin) return;
+  weatherCard.removeAttribute("data-forecast-loading");
   const note=make("p",message || "Find the weather near you, or choose a city.");
   const actions=make("div",null,"home-location-recovery");
   actions.append(button("Use my location",()=>void localLocation.locate()),button("Choose a city",()=>places.open()));
   now.replaceChildren(note,actions);
+}
+function labelDetectedPlace(nearby, { remember = true } = {}) {
+  const active = spot;
+  if (active?.name !== "Near me") return;
+  void detectedWeatherName(active, nearby).then(name => {
+    if (!name || active !== spot) return; // Do not rename a city chosen while the lookup ran.
+    active.name = name;
+    active.detected = true;
+    $("home-place").textContent = name;
+    if (remember) rememberNearbyWeatherPlace(active);
+    places.locationChanged(active);
+  });
 }
 const localLocation = bindWeatherLocation({
   allowAuto: !incomingPin && !linkedCoast && !explicitCoordinates && !spot,
@@ -1243,7 +1449,7 @@ const localLocation = bindWeatherLocation({
   useDeviceTimezone: true,
   suppressGrantedAuto: Boolean(spot),
   button: $("home-near"),
-  onSelect: (next, _nearby, details) => {
+  onSelect: (next, nearby, details) => {
     if (weatherLocationPrefix !== "/here") forgetLinkedPlace();
     if (linkedInput && !manualWeatherChoice && !urlTouchedByAsk)
       openingLink = { input: linkedInput, day: null, from: dateKey(initialValue("from")) };
@@ -1255,6 +1461,7 @@ const localLocation = bindWeatherLocation({
       places.locationChanged(next);
       if (startingAskCard && !urlTouchedByAsk) openLinkedAskCard();
     }
+    labelDetectedPlace(nearby, { remember: !details?.provisionalTimezone });
   },
   onStatus: (message) => {
     (placeDialog.open ? placeStatus : status).textContent = message;
@@ -1270,14 +1477,16 @@ const runWeatherSearch = mountHomeWeatherSearch({
 const askResult = $("home-ask-result");
 const askBack = $("home-ask-return");
 const surfButton = $("home-surf-open");
-const surfGrid = mountSurfGrid($("home-surf-grid"), (signal,nearest) => {
-  const {latitude,longitude,timezone}=spot;
-  return fetchData("homeSurfForecast?" + new URLSearchParams({latitude,longitude,timezone,...(nearest ? {nearest:"1"} : {})}),signal);
+const surfGrid = mountSurfGrid($("home-surf-grid"), (signal, place, nearest, details) => {
+  const {latitude,longitude,timezone}=place;
+  return fetchData("homeSurfForecast?" + new URLSearchParams({latitude,longitude,timezone,details:details?"1":"0",
+    ...(nearest ? {nearest:"1"} : {})}),signal);
 });
 function openSurfGrid(date, fallback, nearest=false) {
+  coach.close();
   weatherCard.setAttribute("data-surf","");
   surfButton.setAttribute("aria-pressed","true");
-  surfGrid.open(date,fallback,nearest);
+  surfGrid.open(date,fallback,nearest,spot);
   sizeHeaderArt();
 }
 function closeSurfGrid() {
@@ -1383,9 +1592,11 @@ function focusWeatherWeek(date, anchor) {
   carousel.refresh();
   return true;
 }
-async function showAskCard(card, signal, snapshot, replayPlace) {
+async function showAskCard(card, signal, snapshot, replayPlace, { preserveChatBinding = true, revealLinkedSearch = false } = {}) {
+  if (!knotPanel.hidden) await setKnotFace(false,null,true);
+  signal.throwIfAborted();
   const coast=card.view==="marine" && marineRegion(card.location);
-  if (!spot && !coast) throw new Error("Choose a location first.");
+  if (!spot && !coast && !card.location && !replayPlace?.place) throw new Error("Choose a location first.");
   closeUpcomingGrid();
   closeCalendarForecast(false);
   if (!knotPanel.hidden || weatherSearchOpen) throw new Error("Open the weather grid first.");
@@ -1393,7 +1604,7 @@ async function showAskCard(card, signal, snapshot, replayPlace) {
   let resolvedLocation;
   const savedPlace = validWeatherPlace(replayPlace?.place);
   if (savedPlace && !coast) {
-    const same = savedPlace.latitude === spot.latitude && savedPlace.longitude === spot.longitude &&
+    const same = spot && savedPlace.latitude === spot.latitude && savedPlace.longitude === spot.longitude &&
       savedPlace.timezone === spot.timezone && savedPlace.elevation === spot.elevation &&
       savedPlace.terrainLookup === spot.terrainLookup && savedPlace.name === spot.name && savedPlace.region === spot.region;
     // Saved coordinates, not the currently displayed place or a fresh name lookup, own this result.
@@ -1431,7 +1642,9 @@ async function showAskCard(card, signal, snapshot, replayPlace) {
     weatherLocationPrefix = qualified ?? where;
     if (qualified) card = { ...card, location:resolvedLocation };
     select(matches[0], false, false, true, true);
-    homeAsk.rebindPlace(chatPlaceKey(spotKey(spot) + "/" + spot.timezone));
+    const nextChatPlace = chatPlaceKey(spotKey(spot) + "/" + spot.timezone);
+    if (preserveChatBinding) homeAsk.rebindPlace(nextChatPlace);
+    else homeAsk.placeChanged(nextChatPlace);
     snapshot = null;
   }
   if (where && !resolvedLocation) resolvedLocation = resolvedPlaceLabel(spot);
@@ -1452,16 +1665,25 @@ async function showAskCard(card, signal, snapshot, replayPlace) {
   const view = result.card;
   if (view.view === "search") {
     const minHeight = Math.ceil(weatherCard.getBoundingClientRect().height);
-    clearAskView();
-    weatherCard.style.setProperty("--ask-card-min-height", minHeight + "px");
-    askShowingSearch = true;
-    weatherCard.dataset.askFace = view.path === "/last-snow" ? "snow" : "search";
-    askBack.hidden = false;
-    writeAskAddress(view);
-    homeScroll.scrollTop = 0;
     const path = "/" + formatAskCardPath(view, forecastSlugOf(sources.query().forecastSource));
-    const answer = await runWeatherSearch(path, signal);
+    // A fresh search can build its answer offscreen without replacing the visible forecast.
+    const deferReveal = searchPanel.hidden && !revealLinkedSearch;
+    const reveal = () => {
+      clearAskView();
+      weatherCard.style.setProperty("--ask-card-min-height", minHeight + "px");
+      askShowingSearch = true;
+      weatherCard.dataset.askFace = view.path === "/last-snow" ? "snow" : "search";
+      askBack.hidden = false;
+      writeAskAddress(view);
+      homeScroll.scrollTop = 0;
+    };
+    if (!deferReveal) reveal();
+    const answer = await runWeatherSearch(path, signal, { reveal: !deferReveal });
     signal.throwIfAborted();
+    if (deferReveal) {
+      reveal();
+      searchPanel.hidden = false;
+    }
     if (answer?.date && (answer.annual || answer.spell || answer.spellFallback)) focusWeatherWeek(answer.date,answer.anchor);
     else if (answer?.date) {
       if (answer.match) {
@@ -1551,7 +1773,7 @@ async function researchScope(name, signal) {
   const { latitude, longitude, timezone }=place;
   const localToday=new Intl.DateTimeFormat("sv-SE",{timeZone:timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
   return { prefix,label:resolvedPlaceLabel(place),today:localToday,
-    read:(endpoint,values,abort)=>fetchData(endpoint+"?"+new URLSearchParams({ ...values,latitude,longitude,timezone }),abort) };
+    read:(endpoint,values,abort)=>fetchData(endpoint+"?"+new URLSearchParams({ ...(endpoint==="homeForecast" ? {...sources.query(),...forecastElevationParams(place)} : {}),...values,latitude,longitude,timezone }),abort) };
 }
 
 function showResearchPresentation(result,onOpen) {
@@ -1566,6 +1788,86 @@ function showResearchPresentation(result,onOpen) {
   runWeatherSearch.showResearch(result,onOpen);
   homeScroll.scrollTop=0;
 }
+/** Same state transitions and controls used by the weather toolbar. */
+async function performAskAppAction(id,{signal,leaveChat}) {
+  signal.throwIfAborted();
+  if(id==="dark")return "This screen is already in dark mode.";
+  if(id==="light")return "This screen doesn’t have a light theme.";
+  if(id==="knots"){
+    leaveChat();
+    await setKnotFace(true,null,true);
+    return knotPanel.hidden ? "Couldn’t open Knots." : "Knots is open.";
+  }
+  if(id==="home"){
+    leaveChat();
+    if(!spot)return "Choose a location first.";
+    await showAskCard({view:"forecast",returnHome:true},signal);
+    return "Today’s weather is open.";
+  }
+  if(id==="places"){
+    leaveChat();
+    $("home-places-open").click();
+    return placeDialog.open ? "Location picker is open." : "Couldn’t open the location picker.";
+  }
+  if(id==="options"){
+    leaveChat();
+    openForecastOptions(true,true);
+    return forecastOptions.hidden ? "Couldn’t open forecast options." : "Forecast options are open.";
+  }
+  if(id==="guide"){
+    leaveChat();
+    if(!knotPanel.hidden)await setKnotFace(false,null,true);
+    signal.throwIfAborted();
+    if(coachButton.getAttribute("aria-expanded")!=="true")coachButton.click();
+    return coachButton.getAttribute("aria-expanded")==="true" ? "Grid walkthrough is open." : "Couldn’t open the grid walkthrough.";
+  }
+  if(id==="calendar" || id==="surf"){
+    if(!spot)return "Choose a location first.";
+    leaveChat();
+    if(!knotPanel.hidden)await setKnotFace(false,null,true);
+    signal.throwIfAborted();
+    const control=id==="calendar" ? $("home-calendar-open") : surfButton;
+    const attribute=id==="calendar" ? "aria-expanded" : "aria-pressed";
+    if(control.getAttribute(attribute)!=="true")control.click();
+    return control.getAttribute(attribute)==="true" ? (id==="calendar" ? "Upcoming events are open." : "Surf is open.") :
+      (id==="calendar" ? "Couldn’t open upcoming events." : "Couldn’t open Surf.");
+  }
+  if(id==="celsius" || id==="fahrenheit"){
+    const unit=id==="celsius" ? "c" : "f", label=id==="celsius" ? "Celsius" : "Fahrenheit";
+    const control=[...forecastOptions.querySelectorAll("[data-temperature-unit]")].find(button=>button.dataset.temperatureUnit===unit);
+    if(!control)return "Temperature units are unavailable.";
+    if(readWeatherUnits().temperature!==unit)control.click();
+    return readWeatherUnits().temperature===unit ? "Using "+label+"." : "Couldn’t save the temperature units.";
+  }
+  if(id==="compare" || id==="storms"){
+    if(!spot)return "Choose a location first.";
+    if(!knotPanel.hidden)await setKnotFace(false,null,true);
+    signal.throwIfAborted();
+    if(id==="storms")leaveChat();
+    clearAskView();
+    const control=id==="compare" ? $("home-compare-open") : $("home-watch-open");
+    const state=id==="compare" ? "aria-pressed" : "aria-expanded";
+    if(control.getAttribute(state)!=="true")control.click();
+    return control.getAttribute(state)==="true" ? (id==="compare" ? "Year comparison is open." : "Storm changes are open.") :
+      "Couldn’t open that view.";
+  }
+  const settings={fields:["data-history-mode","fields"],art:["data-history-mode","art"],cells:["data-history-mode","cells"],
+    single:["data-history-mode","single"],daily:["data-period","0"],hourly:["data-period","1"],
+    moreHistory:["data-horizon","10"],lessHistory:["data-horizon","3"]};
+  if(Object.hasOwn(settings,id)){
+    if(!spot)return "Choose a location first.";
+    if(!knotPanel.hidden)await setKnotFace(false,null,true);
+    signal.throwIfAborted();
+    clearAskView();
+    const [attribute,value]=settings[id];
+    const control=forecastOptions.querySelector("button["+attribute+'="'+value+'"]');
+    if(!control)return "That forecast display is unavailable.";
+    if(control.getAttribute("aria-pressed")!=="true")control.click();
+    return control.getAttribute("aria-pressed")==="true" ? "Showing "+control.textContent.trim().toLowerCase()+"." :
+      "Couldn’t change the forecast display.";
+  }
+  return "That action isn’t available.";
+}
 const homeAsk = mountHomeAsk({
   profile: activeProfile(),
   researchScope,
@@ -1574,7 +1876,9 @@ const homeAsk = mountHomeAsk({
   rememberedPlace: () => initialWeatherPlace({ rememberedOnly: true }),
   homeContext: () => spot ? {place:validWeatherPlace(spot), prefix:weatherLocationPrefix} : null,
   weatherUi,
+  appAction:performAskAppAction,
   showResearch:showResearchPresentation,
+  weatherView:weatherCard,
   context() {
     const localToday = today();
     return { today: localToday, selected: weatherDay ?? localToday, forecastModel: forecastSlugOf(sources.query().forecastSource) };
@@ -1590,6 +1894,30 @@ const homeAsk = mountHomeAsk({
       urlTouched = true;
       queueWeatherLink();
     }
+  },
+});
+void mountWeatherWebMcp({
+  today,
+  async readDay(card,signal) {
+    if (!spot) throw new Error("Choose a forecast location on the page first.");
+    const place = spot;
+    if (card.date >= today() && outsideAskForecast(card.date,today())) throw new Error("That date is beyond the forecast window.");
+    const result=await readAskView(card,{
+      fetchData, today:today(), forecast, readSky:readDaySky,
+      params: extra => params({ ...sources.query(), ...forecastElevationParams(place), ...extra }),
+    },signal);
+    if (spot !== place) throw new Error("The selected place changed. Try again.");
+    return result.model;
+  },
+  openWeather(card,signal) {
+    signal.throwIfAborted();
+    const valid = validateAskCard(card,today());
+    if (!valid) throw new Error("That weather view or date is unavailable.");
+    homeAsk.leaveTranscript();
+    return showAskCard(valid,signal,undefined,undefined,{preserveChatBinding:false});
+  },
+  openScreen(id,signal) {
+    return performAskAppAction(id,{signal,leaveChat:homeAsk.leaveTranscript});
   },
 });
 mountTabAgent({
@@ -1789,7 +2117,11 @@ function forgetLinkedPlace() {
 }
 function openLinkedAskCard() {
   if (startingAskCard.view === "search") {
-    void homeAsk.openLink(startingAskCard);
+    // A direct archive link should show progress immediately and keep its URL
+    // while the weather grid and archive load independently.
+    void showAskCard(startingAskCard,AbortSignal.timeout(120_000),undefined,undefined,{revealLinkedSearch:true}).catch(()=>{
+      urlCommandHint("Couldn’t open that weather result. Try the link again.");
+    });
     return;
   }
   const day = resolveWeatherDate(startingAskCard.date,linkedCoast ? coastToday(linkedCoast) : today());
@@ -1799,9 +2131,53 @@ function openLinkedAskCard() {
     void homeAsk.openLink({ ...card, date: day });
   } else status.textContent = "That date isn’t valid.";
 }
+function urlCommandHint(message, label, callback) {
+  const hint = $("home-ask-path-hint");
+  hint.hidden = false;
+  hint.querySelector("[data-weather-url-status]").textContent = message;
+  const control = hint.querySelector("button");
+  control.hidden = !callback;
+  control.textContent = label || "";
+  control.onclick = callback || null;
+}
+async function runIncomingUrlCommand(input) {
+  if (!input || processedUrlCommand) return;
+  const localToday = today();
+  let plan;
+  try { plan = planHomeUrlCommand(input,{today:localToday,selected:weatherDay ?? localToday}); }
+  catch { plan = {error:"This weather link isn’t valid."}; }
+  const signal = AbortSignal.timeout(120_000);
+  const action = async () => {
+    try {
+      const message = await performAskAppAction(plan.action,{signal:AbortSignal.timeout(20_000),leaveChat:homeAsk.leaveTranscript});
+      if (/couldn|unavailable|doesn.t have|choose a location/i.test(message)) urlCommandHint(message);
+      else $("home-ask-path-hint").hidden = true;
+    } catch { urlCommandHint("Couldn’t open that weather command."); }
+  };
+  if (plan.error) { processedUrlCommand = true; urlCommandHint(plan.error); return; }
+  if (!spot && !plan.card?.location && !(plan.action && (!plan.automatic || ["knots","places","options","guide"].includes(plan.action)))) {
+    urlCommandHint("Choose a location to use this weather link.", "Choose location", () => places.open());
+    return;
+  }
+  processedUrlCommand = true;
+  if (plan.action) {
+    if (plan.automatic) await action();
+    else urlCommandHint("This link requests a display change.", "Apply", action);
+  } else if (plan.card) {
+    $("home-ask-path-hint").hidden = true;
+    if (plan.card.view === "reply") { urlCommandHint(plan.card.message); return; }
+    try { await showAskCard(plan.card,signal,undefined,undefined,{preserveChatBinding:false,revealLinkedSearch:true}); }
+    catch { urlCommandHint("Couldn’t open that weather result. Check the place and date."); }
+  } else {
+    urlCommandHint("This question needs AI interpretation.", "Review question", () => {
+      // Opening a URL does not call a model. Review the text in Ask and press Send.
+      homeAsk.prefill(plan.question);
+    });
+  }
+}
 function startWeather(place, { remember = false } = {}) {
   document.body.classList.remove("home-link-place-pending");
-  if (!startingKnot && !unknownLinkQuestion) {
+  if (!startingKnot && !unknownLinkQuestion && !incomingUrlCommand) {
     const url = new URL(location.href);
     url.pathname = weatherAddressPath(relativePath,linkedCoast ? "/in/"+linkedCoast.id : weatherLocationPrefix);
     if (url.href !== location.href) {
@@ -1809,24 +2185,12 @@ function startWeather(place, { remember = false } = {}) {
     }
   }
   select(place, false, remember);
-  if(spot && !incomingPin) warmViewedHistory(spot);
-  if (startingKnot && knotPanel.hidden) void setKnotFace(true, startingKnot);
+  if (incomingUrlCommand) void runIncomingUrlCommand(incomingUrlCommand);
+  else if (startingKnot && knotPanel.hidden) void setKnotFace(true, startingKnot);
   else if (startingAskCard) openLinkedAskCard();
-  else if (!weatherSearchOpen && !unknownLinkQuestion) coach.openFirstVisit();
-  if (unknownLinkQuestion) {
-    const hint = $("home-ask-path-hint");
-    hint.hidden = false;
-    const interpret = async (manual = false) => {
-      if (!(await homeAsk.canInterpretLink(manual))) {
-        if (manual) homeAsk.focusModel();
-        return;
-      }
-      hint.hidden = true;
-      void homeAsk.interpretLink(unknownLinkQuestion);
-    };
-    hint.querySelector("button").onclick = () => void interpret(true);
-    void interpret();
-  }
+  else if (!weatherSearchOpen && !unknownLinkQuestion && !weatherCard.hasAttribute("data-surf")) coach.openFirstVisit();
+  if (unknownLinkQuestion && !incomingUrlCommand)
+    urlCommandHint("Review this linked weather question.", "Review question", () => homeAsk.prefill(unknownLinkQuestion));
 }
 $("home-copy-place-link").addEventListener("click", async () => {
   if (!spot) return;
@@ -1849,6 +2213,7 @@ async function startLinkedPlace() {
   const req = new AbortController();
   placeLinkRequest = req;
   document.body.classList.add("home-link-place-pending");
+  weatherCard.setAttribute("data-forecast-loading", "");
   $("home-place").textContent = incomingLocation.names?.[0] ?? "Pinned location";
   now.textContent = "Finding the location…";
   try {
@@ -1856,6 +2221,7 @@ async function startLinkedPlace() {
     const options = await resolveLinkPlace(incomingLocation, read, AbortSignal.any([req.signal, AbortSignal.timeout(6500)]));
     if (req.signal.aborted) return;
     if (options.length === 1) { startWeather(options[0]); return; }
+    weatherCard.removeAttribute("data-forecast-loading");
     now.textContent = options.length ? "Which place did you mean?" : "No matching place. Check the link or choose a location.";
     if (options.length) {
       const list = make("div", null, "home-link-place-options");
@@ -1868,7 +2234,10 @@ async function startLinkedPlace() {
       now.append(list);
     }
   } catch {
-    if (!req.signal.aborted) now.textContent = incomingLocation.invalid ? "This location link is invalid." : "Couldn’t find this location. Choose a place or try the link again.";
+    if (!req.signal.aborted) {
+      weatherCard.removeAttribute("data-forecast-loading");
+      now.textContent = incomingLocation.invalid ? "This location link is invalid." : "Couldn’t find this location. Choose a place or try the link again.";
+    }
   }
 }
 if (!spot || incomingPin) {
@@ -1879,7 +2248,8 @@ if (!spot || incomingPin) {
   $("home-copy-place-link").hidden = true;
 }
 if (incomingPin) void startLinkedPlace();
-else if (spot) startWeather(spot);
+else if (spot) { startWeather(spot); labelDetectedPlace(); }
+else if (incomingUrlCommand) void runIncomingUrlCommand(incomingUrlCommand);
 else if (linkedCoast) openLinkedAskCard();
 else if (startingKnot) void setKnotFace(true, startingKnot);
 

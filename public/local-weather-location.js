@@ -41,6 +41,7 @@ export function validWeatherPlace(p) {
     latitude: p.latitude,
     longitude: p.longitude,
     ...(p.terrainLookup === true ? { terrainLookup: true } : {}),
+    ...(p.detected === true ? { detected: true } : {}),
     ...(Number.isFinite(p.elevation) && p.elevation >= -500 && p.elevation <= 9000
       ? { elevation: Number(p.elevation.toFixed(1)) } : {}),
   };
@@ -78,7 +79,7 @@ export function rememberNearbyWeatherPlace(p) {
   // This path is called only after browser location succeeds. Named places
   // visited in chat must not replace the device's /here fallback.
   const point=roundedWeatherPoint(p);
-  const place=point && validWeatherPlace({...p,...point,name:"Near me"});
+  const place=point && validWeatherPlace({...p,...point,detected:true,name:p.name || "Near me"});
   if(!place) return;
   rememberWeatherPlace(place);
   write("localStorage",nearbyKey,JSON.stringify({place,checkedAt:Date.now()}));
@@ -91,6 +92,16 @@ async function json(path, params, signal) {
 }
 const discover = (point, signal) =>
   json("nearbyWeatherSources", { latitude: point.latitude.toFixed(2), longitude: point.longitude.toFixed(2) }, signal);
+
+export async function detectedWeatherName(place, existing) {
+  if (!place || place.name !== "Near me") return null;
+  try {
+    const result = await (existing ?? discover(place, AbortSignal.timeout(6500)));
+    const name = typeof result?.locality === "string" ? result.locality.trim() : "";
+    if (!name || name.length > 100 || /[\u0000-\u001f\u007f]/.test(name) || name === place.name) return null;
+    return name;
+  } catch { return null; }
+}
 export function locationFailureMessage(code) {
   if (code === 1) return "Your browser didn’t allow location access.";
   if (code === 2) return "Your browser couldn’t find your location. Try “Use my location” again.";
@@ -180,7 +191,7 @@ export function bindWeatherLocation({
     let place;
     try {
       const resolved = await json("resolvePoint", point, lookup);
-      place = validWeatherPlace({ ...resolved, ...point, name: "Near me" });
+      place = validWeatherPlace({ ...resolved, ...point, name: "Near me", detected: true });
     } catch {
       // Coordinates succeeded; the separate timezone lookup did not.
     }
@@ -193,7 +204,7 @@ export function bindWeatherLocation({
     }
     if (useDeviceTimezone) {
       const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      const provisional = validWeatherPlace({ ...point, name: "Near me", timezone });
+      const provisional = validWeatherPlace({ ...point, name: "Near me", timezone, detected: true });
       if (provisional) {
         rememberNearbyWeatherPlace(provisional);
         onSelect(provisional, nearby, { provisionalTimezone: true });

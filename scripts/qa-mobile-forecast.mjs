@@ -2,7 +2,7 @@
 import { app, BrowserWindow } from "electron";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { setTimeout as pause } from "node:timers/promises";
 
 const publicRoot = new URL("../public/", import.meta.url);
@@ -28,6 +28,7 @@ for (const value of ["☀ 7:37a","☀ 4:30p","☾ 2:02p","☾ 5:06a","◐"]) {
 document.querySelector("#home-today").hidden = false;
 document.querySelector("#home-now").innerHTML = '<div class="home-current-summary"><div class="home-selected-values">30°</div><p class="home-condition">Heavy snow</p></div>';
 const today = "2026-12-20";
+const dense = new URLSearchParams(location.search).has("dense");
 const stack = Array.from({length:9}, (_,i) => {
   const date = new Date(Date.parse(today) + i * 86400000).toISOString().slice(0,10);
   return {date,condition:i===1?"snow":i===2?"rain":"clear",high:3,low:-4,
@@ -61,13 +62,24 @@ const strip = homeHourlyStrip(hours.get(today), { date: today, timezone,
   detail: model => todayDetail(stack[0], model) });
 document.getElementById("home-now").append(mountHourlyTrack(strip).panel);
 const history = mountHomeForecastHistory({
-  load:async()=>({days:[]}), timezone:()=> "America/Los_Angeles", selectDate(){},
+  load: async () => ({
+    dates: dense ? stack.map(day => day.date) : [],
+    forecasts: dense ? Array.from({length:10}, (_, row) => ({
+      lead:row + 1, days:stack.map((day, col) => ({
+        ...day, condition:["rain", "snow", "cloudy"][(row+col)%3], high:col % 2 ? -31 : 40, low:-41,
+        temperatureEstimated:col%2===1, rainMm:32, snowfallCm:35, windKmh:58, gustKmh:120,
+      })),
+    })) : [],
+  }), timezone:()=> "America/Los_Angeles", selectDate(){},
 });
 let tick;
 function show(){
   const track=document.querySelector("#home-day-track");
   const width=track.getBoundingClientRect().width/(innerWidth>=390?8:7);
-  history.show("fixture",{ stack,width,offset:0,visible:stack.map(day=>day.date),today,selected:today,end:stack.at(-1).date,
+  const shownToday = dense ? stack[4].date : today;
+  const readings = dense ? stack.map((day, i) => ({...day, high:i%2 ? -31 : 40, low:-41,
+    temperatureEstimated:i%2===1, rainMm:32, snowfallCm:35, windKmh:58, gustKmh:120})) : stack;
+  history.show("fixture",{ stack:readings,width,offset:0,visible:stack.map(day=>day.date),today:shownToday,selected:shownToday,end:stack.at(-1).date,
     todayDetail, current:{date:today,condition:"clear",temperature:4,high:4,low:0}, outlookHours:hours, includeLatest:false });
 }
 window.addEventListener("resize",()=>{clearTimeout(tick);tick=setTimeout(show,20)});
@@ -208,7 +220,41 @@ async function run() {
   await sees('!document.querySelector("dialog.weather-detail-dialog")', "Escape should dismiss the forecast modal");
   await window.webContents.executeJavaScript('document.querySelector("#home-forecast-menu").hidden=false;document.querySelector(".server-fab").click()');
   await sees('document.querySelector("#server-connection-panel")?.open',"Pairing is not reachable from forecast options");
-  console.log("Four phone widths: sky and controls do not overlap; weather symbols and their forecast cells stay aligned; archive pairing never covers Ask.");
+  await window.loadURL(localhost+"/here?dense");
+  await sees(`window.testReady && !!document.querySelector('[data-history-cell$=":10"] .revision-cell-temperatures')`,
+    "The ten-lead temperature fixture did not mount");
+  for (const width of [320, 360, 390, 430]) {
+    window.setSize(width, 750);
+    await pause(100);
+    const {clipped, count} = await window.webContents.executeJavaScript(`(() => {
+      const visible = [...document.querySelectorAll(".revision-cell-temperatures")].filter(temps => {
+        const cell = temps.closest("button").getBoundingClientRect();
+        return temps.checkVisibility() && cell.left >= 0 && cell.right <= innerWidth;
+      });
+      const clipped = [];
+      for (const temperatures of visible) {
+        const mark = temperatures.parentElement.getBoundingClientRect();
+        const cell = temperatures.closest("button");
+        const hit = cell.getBoundingClientRect();
+        for (const label of temperatures.children) {
+          const range = document.createRange();
+          range.selectNodeContents(label);
+          const rect = range.getBoundingClientRect();
+          if (rect.top < mark.top - .25 || rect.bottom > mark.bottom + .25 ||
+              rect.left < Math.max(mark.left, hit.left) - .25 || rect.right > Math.min(mark.right, hit.right) + .25)
+            clipped.push([cell.dataset.historyCell, label.textContent]);
+        }
+      }
+      return {clipped, count:visible.length};
+    })()`);
+    assert.ok(count >= 30, "Test must exercise a dense rendered grid");
+    assert.deepEqual(clipped, [], "Forecast temperatures were clipped at " + width + "px");
+    if (process.env.REG_QA_FORECAST_SCREENSHOTS && (width === 360 || width === 390)) {
+      const shot = await window.webContents.capturePage();
+      await writeFile(process.env.REG_QA_FORECAST_SCREENSHOTS + "/forecast-" + width + ".png", shot.toPNG());
+    }
+  }
+  console.log("Four phone widths: sky and controls do not overlap, forecast temperatures fit, and archive pairing never covers Ask.");
 }
 const timer=setTimeout(()=>app.exit(1),20000);
 void run().then(()=>finish(0),error=>{console.error(error); finish(1)});

@@ -6,6 +6,7 @@ export type DailyPlace = { latitude: number; longitude: number; timezone: string
 type Dated = { date: string };
 const key = (place: DailyPlace) => [place.latitude, place.longitude, place.timezone].join("/");
 export const snowSearchSeries = "station:precip:snow:storm:v1";
+export const measuredDailySnowSeries = "station:precip:snow:v1";
 
 function missingIndex(error: unknown) {
   return error && typeof error === "object" && "code" in error && (error.code === "42P01" || error.code === dailySqlUnavailable);
@@ -51,7 +52,7 @@ export async function saveWeatherDays<T extends Dated>(
 }
 
 const fields = {
-  snow: { name:"snowfall_cm", series:snowSearchSeries },
+  snow: { name:"snowfall_cm", series:measuredDailySnowSeries },
   rain: { name:"rain_mm", series:"station:precip:rain:v1" },
   precip: { name:"precipitation_mm", series:"station:precip:precip:v1" },
   high: { name:"high_c", series:"station:temperature:high:v1" },

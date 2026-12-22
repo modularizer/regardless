@@ -3,7 +3,9 @@ const snowCode = (code) => /snow/i.test(code ?? "");
 const rainCode = (code) => /rain|showers|drizzle/i.test(code ?? "") && !/snow|freezing/i.test(code ?? "");
 
 export function forecastPrecipitation(day = {}) {
-  const original = day?.recap?.condition ?? day?.condition ?? "";
+  const raw = day?.recap?.condition ?? day?.condition ?? "";
+  // Some older cached records and station descriptions use the cloudy alias.
+  const original = /^cloudy$/i.test(raw) ? "overcast" : raw;
   const times = new Set((day?.stormTiming ?? []).map(({ kind }) => kind));
   // Ground gain is not a snowfall measurement. A daily WMO code is a
   // condition summary, not an amount or an hourly precipitation breakdown.

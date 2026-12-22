@@ -9,12 +9,13 @@ const groqModel = (model) => ["browser-groq", "session-groq", "host-groq"].inclu
 export function askFailureReason(error, model) {
   const message=typeof error?.message==="string" ? error.message : "";
   if(error?.askStatusCode===422 || error?.rejectedReply)return "The model replied, but the app couldn’t read a valid weather plan.";
+  if(error?.askStatusCode===409)return "Another browser model request is still running.";
   if(groqModel(model)){
     if([401,403].includes(error?.askStatusCode))return "Groq rejected this connection. Reconnect in the model menu.";
     if(error?.askStatusCode===404)return "That Groq model is unavailable. Choose another model or use an exact weather search.";
     if(error?.askStatusCode===429)return "Groq is rate-limited. Try again later or use an exact weather search.";
     if(error?.askStatusCode===400)return "Groq rejected the request format. You can still use an exact weather search.";
-    if(error?.askStatusCode===504 || error?.name==="TimeoutError")return "Groq took too long to answer. Try again or use an exact weather search.";
+    if(error?.askStatusCode===504 || error?.name==="TimeoutError")return "Regardless stopped waiting for Groq. No response arrived before the request deadline.";
     if(error?.askStatusCode>=500 || error instanceof TypeError)return "Couldn’t reach Groq. Try again or use an exact weather search.";
   }
   if(/^Another Regardless request is still using the local Claude Code bridge\./.test(message))
@@ -60,7 +61,7 @@ export async function runAskPlan(request,{modelPlan,signal,onAttempt,countFollow
       const reason=askFailureReason(error,request.model);
       providerFailure=rejected ? undefined : reason;
       const terminal=!rejected && (/^The host Claude Code connection isn’t ready\./.test(error?.message ?? "") ||
-        [400,401,403,404,429].includes(error?.askStatusCode));
+        [400,401,403,404,409,429].includes(error?.askStatusCode));
       add({number:i+1,state:rejected ? "rejected" : "unavailable",reason},
         !terminal && i+1<attemptsAllowed && !budget.aborted);
       if(terminal)break;

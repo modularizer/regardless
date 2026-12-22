@@ -22,3 +22,8 @@ describe("Ask slash catalog",()=>{
     }
   });
 });
+
+it("offers /access in autocomplete and handles it without a model",()=>{
+ expect(askSlashCommand("/access")).toMatchObject({action:"access"});
+ expect(slashMatches("/ac")?.map(command=>command.name)).toContain("access");
+});

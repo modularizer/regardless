@@ -1,0 +1,27 @@
+{
+  "name": "Regardless weather links",
+  "version": 1,
+  "guide": "./url-guide.html",
+  "method": "GET",
+  "runtime": "Browser JavaScript",
+  "examples": [
+    {"name":"Snow days, previous 365 completed days, station records","href":"./in/bend/oregon/stats/count/snow/gt/0/in/past/last-365-days"},
+    {"name":"Snow days, last calendar year","href":"./in/bend/oregon/stats/count/snow/gt/0/in/past/last-calendar-year"},
+    {"name":"Same question in natural language","href":"./in/bend/oregon/?q=How%20many%20snow%20days%20in%20the%20past%20year%3F"},
+    {"name":"Highest measured temperature in July 2025","href":"./in/bend/oregon/stats/max/high/f/past/from/2025-07-01/to/2025-07-31"},
+    {"name":"Tomorrow’s forecast","href":"./in/bend/oregon/tomorrow/day-overview"},
+    {"name":"Hourly temperature","href":"./in/bend/oregon/tomorrow/hourly/temperature"},
+    {"name":"Station measurements for one date","href":"./in/bend/oregon/2025-07-13/day-overview/actual"},
+    {"name":"Forecast history","href":"./in/bend/oregon/today/forecast-history"},
+    {"name":"Sunrise","href":"./in/bend/oregon/tomorrow/sunrise"},
+    {"name":"Offshore waves","href":"./in/oregon-coast/today/waves"},
+    {"name":"Knot library","href":"./knots"},
+    {"name":"Grid walkthrough command","href":"./?command=guide"}
+  ],
+  "commands": {
+    "open": ["home","knots","calendar","surf","guide","places","options","compare","storms"],
+    "review": ["daily","hourly","moreHistory","lessHistory","dark","light","celsius","fahrenheit","fields","art","cells","single"]
+  },
+  "reviewRequired": ["Unrecognized natural-language questions","Saves and deletions","Account changes","Alerts and permissions","Sending or sharing private information"],
+  "limits": "GET opens the browser app, not a server-rendered JSON forecast. Some personal features require the local profile, device permission, or a configured host."
+}

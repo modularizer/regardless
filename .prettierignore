@@ -1,8 +1,8 @@
 dist/
 coverage/
 node_modules/
-public/home-ask-checksum.js
 data/
+.idea/
 package-lock.json
 # Prose, migrations and generated artwork keep their authored layout.
 *.md

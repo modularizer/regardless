@@ -1,3 +1,4 @@
+import { appActionAllowed } from "./home-ask-app-actions.js";
 import { marineRegion } from "./marine-regions.js";
 import { cleanAskLanguage } from "./home-ask-language.js";
 import { askClarificationSchema, normalizeAskClarification } from "./home-ask-clarify.js";
@@ -7,7 +8,7 @@ import { localWeatherStatistics, parseWeatherStatistics, weatherAggregatePeriod 
 import { askLocationPrefix, comparisonYears, parseAskCardPath, parseWeatherLocationPath, resolveWeatherDate } from "./weather-path.js";
 import { parseWeatherSearch } from "./weather-search.js";
 
-const views = ["day", "history", "chart", "archive", "years", "search", "forecast", "workflow", "sky", "marine", "reply", "clarify"];
+const views = ["day", "history", "chart", "archive", "years", "search", "forecast", "workflow", "sky", "marine", "reply", "clarify", "app"];
 const metrics = ["all", "temperature", "rain", "snow", "wind"];
 const sources = ["auto", "observed", "forecast"];
 const dates =
@@ -109,13 +110,25 @@ export function namedAskLocation(question) {
   if (suffix) {
     const tail = /\s+(day before yesterday|day after tomorrow|today|tomorrow|yesterday)$/i.exec(suffix[1]);
     const place = tail ? suffix[1].slice(0,tail.index) : suffix[1];
+    // A terminal unit or scope phrase is not a geocodable named place.
+    if (/^(?:me|us|you|them|each|every|both|all|either|neither|coverage|measurements?|station (?:data|records|observations)|inches?|feet|mm|cm|mph|kmh|knots?|celsius|fahrenheit)(?:$|[\s,])/i.test(place)) return null;
     const region=marineRegion(place);
     if (region && /\b(?:wave|waves|offshore|surf)\b/i.test(text.slice(0,suffix.index)))
       return { location:region.name, question:text.slice(0,suffix.index)+(tail ? " "+tail[1] : ""),...placeDate(text) };
-    if (!/^(?:a |an |the |this |that |these |those |last |next |our |my |any |one |two |three |four |five |over |at |least |most )|^(?:advance|hours?|days?|today|tomorrow|yesterday|here|there|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|spring|summer|fall|autumn|winter)$/i.test(place) && askLocationPrefix(place))
+    if (!/^(?:a |an |the |this |that |these |those |last |next |our |my |any |one |two |three |four |five |over |at |least |most |both |those |each |every |either |neither |several |all )|^(?:advance|hours?|days?|today|tomorrow|yesterday|here|there|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?|spring|summer|fall|autumn|winter)$/i.test(place) && askLocationPrefix(place))
       return { location:displayNamedPlace(place.trim()), question:text.slice(0,suffix.index) + (tail ? " " + tail[1] : ""), ...placeDate(text) };
   }
   return null;
+}
+
+// Match complete words; a provider must not infer a different city from
+// time phrases or send location lookups for an unmentioned place.
+export function groundedAskLocation(place,question) {
+  if(typeof place!=="string" || typeof question!=="string" || !askLocationPrefix(place))return null;
+  const name=place.split(",")[0].trim();
+  if(/^(?:here|there|near me|current location|today|tomorrow|yesterday|(?:both|those|each|the|next|last) (?:hours?|days?|times?|location|place))$/i.test(name))return null;
+  const words=text=>(" "+text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu," ").trim()+" ");
+  return words(question).includes(words(name)) ? place : null;
 }
 
 export function validateAskCard(raw, today) {
@@ -133,6 +146,7 @@ export function validateAskCard(raw, today) {
   const clarification=normalizeAskClarification(raw.clarification);
   const place = { ...(location ? { location, ...(relative ? { locationDate:relative } : {}) } : {}),
     ...(clarification ? {clarification} : {}) };
+  if (raw.view==="app") return appActionAllowed(raw.path) && !location ? {view:"app",path:raw.path} : null;
   if (raw.view==="reply") {
     const message=cleanAskLanguage(raw.message);
     return message && message.length<=2400 ? {view:"reply",message,...(clarification ? {clarification} : {})} : null;

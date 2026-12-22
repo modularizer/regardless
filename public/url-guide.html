@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="description" content="Open Regardless forecasts, surf, station observations and historical snow, rain and temperature statistics using shareable GET URLs." />
+  <title>Weather links and commands · Regardless</title>
+  <link rel="stylesheet" href="./url-guide.css" />
+  <link rel="describedby" href="./weather-links.json" type="application/json" />
+  <link rel="canonical" href="https://regardless.torinhalsted.com/url-guide" />
+</head>
+<body>
+<main>
+  <nav aria-label="Regardless"><a href="./"><img src="./logo.svg" width="30" height="30" alt="" /> Regardless</a><a href="./weather-links.json">JSON reference</a></nav>
+  <h1>Weather links</h1>
+  <p>Open a place, date, forecast view, or measured-weather search from one URL. The grid shows a short window; archive links can search much farther back.</p>
+  <h2>Try it</h2>
+  <ul>
+    <li><a href="./in/bend/oregon/stats/count/snow/gt/0/in/past/last-365-days">How many days did it snow in Bend in the past year?</a> Counts days with measured snowfall above zero in the previous 365 completed days. Check the station coverage alongside the count.</li>
+    <li><a href="./in/bend/oregon/stats/count/snow/gt/0/in/past/last-calendar-year">Snow days last calendar year</a> uses January through December instead.</li>
+    <li><a href="./in/bend/oregon/stats/max/high/f/past/from/2025-07-01/to/2025-07-31">Hottest measured day in July 2025</a></li>
+    <li><a href="./in/bend/oregon/tomorrow/day-overview">Tomorrow in Bend</a> · <a href="./in/bend/oregon/tomorrow/hourly/temperature">Hourly temperature</a> · <a href="./in/bend/oregon/tomorrow/sunrise">Sunrise</a></li>
+    <li><a href="./in/bend/oregon/2025-07-13/day-overview/actual">Station readings for a date</a> · <a href="./in/bend/oregon/today/forecast-history">Forecast revisions</a> · <a href="./in/oregon-coast/today/waves">Offshore waves</a> · <a href="./knots">Knots</a></li>
+  </ul>
+  <h2>Build a URL</h2>
+  <dl>
+    <dt>Place and date</dt><dd><code>/in/bend/oregon/tomorrow</code>. Use an ISO date, <code>today</code>, <code>yesterday</code>, or <code>tomorrow</code>. Use <code>/here</code> for the place selected in your browser. Use a public city or beach name in shared links.</dd>
+    <dt>Weather views</dt><dd>Add <code>/day-overview</code>, <code>/hourly/temperature</code>, <code>/forecast-history</code>, <code>/past-years</code>, <code>/sunrise</code>, <code>/moonset</code>, or <code>/waves</code> after the date. Add <code>/actual</code> to a day or hourly view for station readings.</dd>
+    <dt>Archive statistics</dt><dd><code>/stats/count/snow/gt/0/in/past/last-365-days</code>. Other operations include <code>sum</code>, <code>max</code>, <code>min</code>, and <code>avg</code>. For example, <code>/stats/sum/rain/in/past/from/2025-11-01/to/2025-11-30</code>. Use <code>last-calendar-year</code> to specify a calendar year; a bare <code>last-year</code> on snow statistics means the last completed August–July snow year.</dd>
+    <dt>Plain-language question</dt><dd><a href="./in/bend/oregon/?q=How%20many%20snow%20days%20in%20the%20past%20year%3F"><code>?q=How%20many%20snow%20days…</code></a>. Percent-encode the question. Recognized questions run with the app’s own tools. Others are offered for review in Ask before anything is sent to an AI provider. Don’t put secrets or private notes in URLs.</dd>
+    <dt>Command</dt><dd><a href="./?command=guide"><code>?command=guide</code></a>. The link opens the existing screen. Commands that change preferences offer an Apply button rather than doing it on load. See the <a href="./weather-links.json">command list</a>.</dd>
+  </dl>
+  <h2>Other features</h2>
+  <p><a href="./explore.html">Weather explorer</a> · <a href="./explore.html?homeAction=journal">Weather journal</a> · <a href="./ask.html">Ask</a> · <a href="./wardrobe.html">Wardrobe</a> · <a href="./marine.html">Marine</a> · <a href="./watch.html">Regional capture</a> · <a href="./sensors.html">Sensors</a> · <a href="./sports.html">Trail reports</a> · <a href="./webcam-analysis.html">Webcam analysis</a> · <a href="./source-studio.html">Source studio</a> · <a href="./report-art.html">Report art</a>.</p>
+  <p class="note">These are browser links, not a server JSON API. A text-only HTTP client can read this guide and the JSON reference, but needs a browser to run the weather query. Access to private records and host-only features still depends on the current session. Saving, deleting, enabling alerts, and granting permissions are not performed by opening a URL.</p>
+</main>
+</body>
+</html>

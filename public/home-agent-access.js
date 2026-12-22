@@ -11,6 +11,16 @@ export function mountAgentAccess(dialog) {
   if(!dialog) return {open(){}};
   const find=selector=>dialog.querySelector(selector);
   const form=find("[data-agent-enroll]"),name=form.elements.namedItem("agentName"),create=form.querySelector("button");
+  const heading=dialog.querySelector("h2");
+  const kindLabel=document.createElement("label"),kind=document.createElement("select");
+  kind.setAttribute("aria-label","Remote access type");
+  kind.style.cssText="color:#e5f7ff;background:#132737;border:1px solid #8ccce080;border-radius:.45rem;padding:.43rem .5rem";
+  for(const [value,label] of [["otp","One-time code"],["password","Revocable password"]]){
+    const option=document.createElement("option");option.value=value;option.textContent=label;kind.append(option);
+  }
+  kindLabel.append("Grant type",kind);
+  kindLabel.hidden=true;
+  form.insertBefore(kindLabel,create);
   const codeLabel=document.createElement("label"),codeEdit=document.createElement("input");
   codeEdit.type="checkbox";
   codeLabel.style.cssText="display:flex;align-items:center;gap:.45rem;flex:0 0 100%";
@@ -23,9 +33,12 @@ export function mountAgentAccess(dialog) {
   const agents=find("[data-agent-access-list]"), keyArea=find("[data-agent-access-key]"), key=find("[data-agent-access-token]");
   const messages=find("[data-agent-access-status]"), endpoint=find("[data-agent-access-endpoint]");
   const reveal=find("[data-agent-access-reveal]"),copy=find("[data-agent-access-copy]");
-  let controller,locked=false,adminOptions=null;
+  let controller,locked=false,adminOptions=null,remote=false;
+  const routes=()=>remote ? {list:"remoteAccessGrants",issue:"remoteAccessIssue",revoke:"remoteAccessRevoke"} :
+    {list:"agentConnectCredentials",issue:"agentConnectIssue",revoke:"agentConnectRevoke"};
+  const adminRoute=action=>"api/admin/"+routes()[action];
   function wipe(){key.value="";key.type="password";keyArea.hidden=true;reveal.textContent="Show";}
-  function lock(on){locked=on;create.disabled=on;codeEdit.disabled=on;unlockButton.disabled=on;for(const button of agents.querySelectorAll("button"))button.disabled=on;}
+  function lock(on){locked=on;create.disabled=on;kind.disabled=on;codeEdit.disabled=on;unlockButton.disabled=on;for(const button of agents.querySelectorAll("button"))button.disabled=on;}
   const request=async(route,value,bearer)=>{
     const active=controller;
     const response=await fetch("./"+route,{
@@ -42,20 +55,24 @@ export function mountAgentAccess(dialog) {
   }
   function paint(rows){
     agents.replaceChildren();
-    for(const {id,codeEdit} of rows??[]){
-      if(typeof id!=="string" || !/^[a-z][a-z0-9_-]{0,47}$/.test(id))continue;
+    for(const {id,codeEdit,name:grantName,kind:grantKind,expiresAt,sessionExpiresAt} of rows??[]){
+      if(typeof id!=="string" || !(remote ? /^[a-f0-9]{24}$/ : /^[a-z][a-z0-9_-]{0,47}$/).test(id))continue;
+      const labelName=remote ? grantName : id;
       const item=document.createElement("li"),label=document.createElement("span"),button=document.createElement("button");
-      label.textContent=id+(codeEdit===true ? " · Code edits" : "");
-      button.type="button";button.textContent="Revoke";button.setAttribute("aria-label","Revoke "+id);
+      const expiry=sessionExpiresAt??expiresAt;
+      const state=Number.isFinite(expiry) ? (expiry<=Date.now() ? " · Expired" : " · Until "+new Date(expiry).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})) : "";
+      label.textContent=remote ? labelName+(grantKind==="otp" ? (sessionExpiresAt ? " · Redeemed" : " · One-time code") : " · Password")+state :
+        id+(codeEdit===true ? " · Code edits" : "");
+      button.type="button";button.textContent="Revoke";button.setAttribute("aria-label","Revoke "+labelName);
       let armed=false;
       button.onclick=async()=>{
         if(locked)return;
-        if(!armed){armed=true;button.textContent="Confirm revoke";button.setAttribute("aria-label","Confirm revoke "+id);return;}
+        if(!armed){armed=true;button.textContent="Confirm revoke";button.setAttribute("aria-label","Confirm revoke "+labelName);return;}
         const active=controller;
         lock(true);messages.textContent="";
         try {
-          await request("api/admin/agentConnectRevoke",{id});
-          if(controller===active){ wipe(); await load(); messages.textContent=id+" revoked."; }
+          await request(adminRoute("revoke"),{id});
+          if(controller===active){ wipe(); await load(); messages.textContent=labelName+" revoked."; }
         } catch(error){if(!active.signal.aborted)messages.textContent=error.message;}
         finally{if(controller===active)lock(false);}
       };
@@ -63,11 +80,16 @@ export function mountAgentAccess(dialog) {
     }
   }
   async function load(){
-    const data=await request("api/admin/agentConnectCredentials");
-    paint(data?.agents);setEndpoint(data?.gatewayPort);
-    codeLabel.hidden=data?.codeEditAvailable!==true;
+    const data=await request(adminRoute("list"));
+    paint(remote ? data?.grants : data?.agents);
+    if(remote)endpoint.textContent="A code expires in 5 minutes and signs in once for 8 hours. A password stays valid until revoked.";
+    else setEndpoint(data?.gatewayPort);
+    kindLabel.hidden=!remote;
+    codeLabel.hidden=remote || data?.codeEditAvailable!==true;
     if(codeLabel.hidden)codeEdit.checked=false;
-    unlock.hidden=true;form.hidden=false;
+    unlock.hidden=true;
+    form.hidden=remote && data?.configured!==true;
+    if(form.hidden)throw Error("Remote access needs its server secret. Restart the app through its host launcher.");
   }
   async function check(){
     try {await load();messages.textContent="";}
@@ -109,12 +131,13 @@ export function mountAgentAccess(dialog) {
     if (!/^[a-z][a-z0-9_-]{0,47}$/.test(id)) { messages.textContent="Use a lowercase name, like weather-assistant.";return; }
     wipe();lock(true);messages.textContent="";
     try {
-      const data=await request("api/admin/agentConnectIssue",{name:id,...(codeEdit.checked && !codeLabel.hidden ? {codeEdit:true} : {})});
-      if(typeof data?.token!=="string" || !/^[A-Za-z0-9_-]{32,128}$/.test(data.token))throw Error("The gateway didn’t return a credential.");
+      const data=await request(adminRoute("issue"),{name:id,...(remote ? {kind:kind.value} : codeEdit.checked && !codeLabel.hidden ? {codeEdit:true} : {})});
+      const tokenPattern=remote ? /^(?:otp|pass)_[a-f0-9]{24}\.[A-Za-z0-9_-]{16,43}$/ : /^[A-Za-z0-9_-]{32,128}$/;
+      if(typeof data?.token!=="string" || !tokenPattern.test(data.token))throw Error("The host didn’t return a credential.");
       key.value=data.token;
       keyArea.hidden=false;
-      setEndpoint(data.gatewayPort);
-      messages.textContent="Credential created for "+id+". Copy it now; it won’t be shown again.";
+      if(!remote)setEndpoint(data.gatewayPort);
+      messages.textContent=(remote ? (data.kind==="otp" ? "One-time code" : "Password") : "Credential")+" created for "+id+". Copy it now; it won’t be shown again.";
       name.value="";codeEdit.checked=false;
       try {await load();}catch{/* Keep the one-time key available for the user to copy. */}
     } catch(error){if(!active.signal.aborted)messages.textContent=error.message;}
@@ -123,13 +146,18 @@ export function mountAgentAccess(dialog) {
   reveal.onclick=()=>{ const visible=key.type==="text";key.type=visible ? "password" : "text";reveal.textContent=visible ? "Show" : "Hide";};
   copy.onclick=async()=>{
     if(!key.value)return;
-    try {await navigator.clipboard.writeText(key.value);messages.textContent="Copied. Paste it into your agent client’s secret field.";}
+    try {await navigator.clipboard.writeText(key.value);messages.textContent=remote ? "Copied. Share it only with the person you’re granting access." : "Copied. Paste it into your agent client’s secret field.";}
     catch {key.type="text";key.focus();key.select();reveal.textContent="Hide";messages.textContent="The key is selected. Copy it into your agent client’s secret field.";}
   };
   find("[data-agent-access-close]").onclick=()=>dialog.close();
   dialog.addEventListener("close",()=>{controller?.abort();controller=null;password.value="";adminToken.value="";adminOptions=null;wipe();lock(false);});
-  return {open(initial=""){
+  return {open(initial="",mode="agent"){
     if(dialog.open)return;
+    remote=mode==="remote";
+    heading.textContent=remote ? "Remote access" : "Agent access";
+    create.textContent=remote ? "Issue grant" : "Create credential";
+    kindLabel.hidden=!remote;
+    kind.value="otp";
     wipe();agents.replaceChildren();endpoint.textContent="";name.value=initial;codeEdit.checked=false;
     form.hidden=true;unlock.hidden=true;messages.textContent="Checking access…";
     controller=new AbortController();

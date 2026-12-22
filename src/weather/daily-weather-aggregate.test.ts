@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { homePastWeather } from "../answer-tools/home-weather.js";
-import { saveWeatherDays, parseDailyAggregate, runDailyAggregate } from "./daily-weather-index.js";
+import { saveWeatherDays, measuredDailySnowSeries, parseDailyAggregate, runDailyAggregate } from "./daily-weather-index.js";
 
 const db = process.env.RASTER_TEST_DATABASE_URL;
 afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();});
@@ -45,7 +45,7 @@ it.skipIf(!db)("ranks annual totals once, charts missing versus measured zero, a
   const place = { latitude:+(31+Math.random()).toFixed(4),longitude:-75.51,timezone:"America/New_York" };
   const net=vi.fn(()=>{throw new Error("warm rankings must not fetch upstream");});
   vi.stubGlobal("fetch",net);
-  const source="station:precip:snow:storm:v1";
+  const source=measuredDailySnowSeries;
   await saveWeatherDays(place,source,"2023-01-01","2023-12-31",null,[{date:"2023-12-10",snowfallCm:30}]);
   await saveWeatherDays(place,source,"2024-01-01","2024-12-31",null,[
     ...Array.from({length:7},(_,i)=>({date:"2024-02-"+String(i+23),snowfallCm:i===4?10:5})),
@@ -147,3 +147,28 @@ it.skipIf(!db)("groups daily statistics by month of year and never invents a val
   ]});
   expect((await runDailyAggregate(place,{...average,operation:"max"})).monthRows?.[0]).toMatchObject({month:1,value:22});
 });
+
+it.skipIf(!db)("fills daily snowfall even when the separate storm-report feed is unavailable",async()=>{
+  vi.stubEnv("DATABASE_URL",db);
+  const place={latitude:+(34+Math.random()).toFixed(4),longitude:-75.51,timezone:"America/New_York"};
+  const station="USC"+crypto.randomUUID().slice(0,8).toUpperCase();
+  const net=vi.fn((url:URL)=>{
+    if (url.pathname.includes("lsr.geojson")) throw new Error("Storm reports are offline");
+    expect(url.searchParams.get("dataTypes")).toBe("SNOW");
+    if (url.pathname.includes("/search/")) return Response.json({results:[{
+      boundingPoints:[{coordinates:[place.longitude,place.latitude]}],stations:[{id:station,dataTypes:[{id:"SNOW"}]}],
+    }]});
+    return Response.json([0,26].map((SNOW,i)=>({
+      STATION:station,DATE:"2025-01-0"+(i+1),SNOW,LATITUDE:place.latitude,LONGITUDE:place.longitude,
+    })));
+  });
+  vi.stubGlobal("fetch",net);
+  const query={ ...place,dailyAggregate:JSON.stringify({operation:"count",estimate:false,
+    from:"2025-01-01",until:"2025-01-03",groups:[[{field:"snow",op:"gte",amount:1,unit:"in"}]]}) };
+  const now=new Date("2026-12-18T19:00Z");
+  expect(await homePastWeather(query,now)).toMatchObject({dailyAggregate:{value:1,comparable:2,days:3,unfilled:0}});
+  expect(net.mock.calls.some(([url])=>url.pathname.includes("lsr.geojson"))).toBe(false);
+  const requests=net.mock.calls.length;
+  expect(await homePastWeather(query,now)).toMatchObject({dailyAggregate:{value:1,comparable:2}});
+  expect(net).toHaveBeenCalledTimes(requests);
+},15_000);

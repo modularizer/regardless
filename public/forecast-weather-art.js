@@ -794,22 +794,54 @@ export function latestWeatherScene(stack, rows, hourlyByDate, impossible, biome 
     }
     return hours;
   });
-  if (!stack.some((day, col) => depths[col] && (hoursByCol[col].some(Boolean) || day.stormTiming?.length || day.condition))) return null;
-
-  const conditions = stack.map(forecastPrecipitation);
-  const untimed = stack.map((day, col) => depths[col] ? outlookUntimedPrecipitationKinds(day, hoursByCol[col], conditions[col]) : []);
+  const hasWeather = stack.some((day, col) => depths[col] && (hoursByCol[col].some(Boolean) || day.stormTiming?.length || day.condition));
   const canvas = document.createElement("canvas");
   canvas.className = "latest-outlook-scene";
-  canvas.dataset.untimedWeather = untimed.flatMap((kinds, i) => kinds.map(kind => stack[i].date + ":" + kind)).join(" ");
   canvas.dataset.landscape = Object.hasOwn(outlookLand, biome) ? biome : "valley";
   canvas.setAttribute("aria-hidden", "true");
-  // Render the atmosphere once at chart resolution, independent of screen pixel density.
   const cw = 56;
   const rh = 39;
   const w = cw * count;
   const h = rh * rows;
   const ctx = canvas.getContext("2d");
   if (!ctx) return null;
+  if (!hasWeather) {
+    // Draw the same terrain plate and projection without any meteorology.
+    const look = canvas.dataset.landscape;
+    if (!outlookGrounds.has(look)) outlookGrounds.set(look, outlookImage(outlookLand[look]));
+    const ground = outlookGrounds.get(look);
+    canvas.dataset.terrainOnly = "";
+    const redraw = () => {
+      if (!canvas.isConnected || !ground.naturalWidth) return;
+      const bounds = canvas.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      const viewport = canvas.closest(".home-day-track") ?? canvas.closest(".home-history-track");
+      const spacious = (viewport?.clientWidth ?? bounds.width) >= 700;
+      const size = outlookRenderSize(bounds.width, bounds.height, devicePixelRatio);
+      canvas.width = size.width;
+      canvas.height = size.height;
+      ctx.setTransform(size.width / w, 0, 0, size.height / h, 0, 0);
+      const aspect = (bounds.width / w) / (bounds.height / h);
+      const terrain = outlookTerrain(ground, depths, cw, rh, aspect, spacious);
+      if (!terrain) return;
+      ctx.globalAlpha = .56;
+      const { left, top, width, height } = terrain.projection;
+      ctx.drawImage(ground, left, top, width, height);
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.drawImage(outlookSceneMask(w, h, depths, cw, rh, spacious), 0, 0);
+      ctx.globalCompositeOperation = "source-over";
+      blendOutlookEdges(ctx, w, h, bounds, viewport?.getBoundingClientRect(), spacious);
+      canvas.dataset.terrain = "ready";
+    };
+    requestAnimationFrame(redraw);
+    if (!ground.complete) ground.addEventListener("load", redraw, { once: true });
+    return canvas;
+  }
+
+  const conditions = stack.map(forecastPrecipitation);
+  const untimed = stack.map((day, col) => depths[col] ? outlookUntimedPrecipitationKinds(day, hoursByCol[col], conditions[col]) : []);
+  canvas.dataset.untimedWeather = untimed.flatMap((kinds, i) => kinds.map(kind => stack[i].date + ":" + kind)).join(" ");
   const pixels = ctx.createImageData(w, h);
   const rgba = pixels.data;
   const softSkyPixels = ctx.createImageData(w, h);

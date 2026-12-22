@@ -3,9 +3,15 @@ import type { ParserRequest } from "../answer-tools/history-plan-platform.js";
 import { boundedBytes } from "../weather/provider-archive-port.js";
 import { groqPlannerWire, groqDecisionOutput } from "../../public/groq-planner-format.js";
 
+import { cloudflareAskEndpoint, cloudflareAskLabel, cloudflareAskReady, interpretCloudflareQuestion } from "./cloudflare-question-model.js";
+
+import { publishedGeminiKey, geminiDefaultModel, interpretGeminiQuestion } from "./gemini-question-model.js";
+
 const groqURL = "https://api.groq.com/openai/v1/chat/completions";
 export const groqModel = "openai/gpt-oss-20b";
-type Config = { kind: "device" } | { kind: "remote"; id: string; url: string; model: string; key: string };
+type RemoteConfig = { kind: "remote"; id: string; url: string; model: string; key: string }
+  | { kind: "cloudflare"; id: "browser-cloudflare"; url: string; model: string };
+type Config = { kind: "device" } | { kind: "gemini" } | RemoteConfig;
 type PromptSession = {
   prompt(text: string, options: { responseConstraint: object; signal: AbortSignal }): Promise<string>;
   destroy(): void;
@@ -17,7 +23,9 @@ type NativeModel = {
 const nativeModel = () => (globalThis as typeof globalThis & { LanguageModel?: NativeModel }).LanguageModel;
 let config: Config | undefined;
 let busy = false;
-let calls: number[] = [];
+const connected = new Map<string,RemoteConfig>();
+let sameOriginProbe: Promise<void> | undefined;
+let probedAt=0;
 const record = (x: unknown): Record<string, unknown> => x && typeof x === "object" && !Array.isArray(x) ? Object.fromEntries(Object.entries(x)) : {};
 
 class BrowserModelError extends Error {
@@ -45,18 +53,45 @@ function modelChanged() {
   if (typeof window !== "undefined") window.dispatchEvent(new Event("regardless-browser-model-change"));
 }
 
+async function discoverCloudflare() {
+  if (typeof window === "undefined" || connected.has("browser-cloudflare")) return;
+  if (!sameOriginProbe && Date.now() - probedAt > 30_000) {
+    probedAt=Date.now();
+    const url=cloudflareAskEndpoint();
+    sameOriginProbe=(async()=>{
+      try {
+        if(await cloudflareAskReady(url,AbortSignal.timeout(1500)) && !connected.has("browser-cloudflare")) {
+          const option={kind:"cloudflare",id:"browser-cloudflare",url,model:cloudflareAskLabel} as const;
+          connected.set(option.id,option);
+          config ??= option;
+        }
+      } catch { /* An undeployed Worker isn't a selectable model. */ }
+    })().finally(()=>{sameOriginProbe=undefined;});
+  }
+  await sameOriginProbe;
+}
 export async function availableBrowserAskModels() {
-  const available = await nativeModel()?.availability().catch(() => "unavailable");
+  const [available] = await Promise.all([nativeModel()?.availability().catch(() => "unavailable"),discoverCloudflare()]);
   return [
     ...(available === "available" ? [{ id: "browser-device", label: "On-device model" }] : []),
-    ...(config?.kind === "remote" ? [{ id: config.id, label: config.model }] : []),
+    ...(publishedGeminiKey ? [{ id: "browser-gemini", label: geminiDefaultModel }] : []),
+    ...[...connected.values()].map(option=>({id:option.id,label:option.model})),
   ];
 }
-
+export async function connectBrowserCloudflare(raw:string,signal:AbortSignal) {
+  const url=cloudflareAskEndpoint(raw);
+  if(!await cloudflareAskReady(url,signal))throw new Error("The Cloudflare weather Worker isn’t ready.");
+  signal.throwIfAborted();
+  const option={kind:"cloudflare",id:"browser-cloudflare",url,model:cloudflareAskLabel} as const;
+  config=option;
+  connected.set(option.id,option);
+  modelChanged();
+  return "Cloudflare Workers AI selected for this tab.";
+}
 export function configureBrowserModel(input: {
   provider: "off" | "device" | "groq" | "custom"; endpoint?: string; model?: string; key?: string;
 }) {
-  if (input.provider === "off") { config = undefined; modelChanged(); return "No model connected."; }
+  if (input.provider === "off") { config = undefined; connected.clear(); probedAt=Date.now(); modelChanged(); return "No model connected."; }
   if (input.provider === "device") {
     if (!nativeModel()) throw new Error("This browser does not have an on-device language model.");
     config = { kind: "device" };
@@ -75,6 +110,7 @@ export function configureBrowserModel(input: {
     throw new Error("Enter a valid API key for this provider.");
   const id = input.provider === "groq" ? "browser-groq" : "browser-remote:" + crypto.randomUUID();
   config = { kind: "remote", id, url: url.href, model, key };
+  connected.set(id,config);
   modelChanged();
   return (input.provider === "groq" ? "Groq" : url.hostname) + " selected for this tab.";
 }
@@ -91,18 +127,22 @@ export async function prepareDeviceModel() {
 export async function interpretBrowserQuestion(input: ParserRequest, transport: typeof fetch = fetch, requested?: string, cancellation?: AbortSignal): Promise<unknown> {
   const selected: Config | undefined = requested === undefined ? config
     : requested === "browser-device" ? { kind: "device" }
-    : config?.kind === "remote" && requested === config.id ? config : undefined;
+    : requested === "browser-gemini" && publishedGeminiKey ? { kind: "gemini" }
+    : connected.get(requested);
   if (!selected) throw new BrowserModelError(404, "No browser model selected.");
-  const now = Date.now();
-  calls = calls.filter(time => time + 60_000 > now);
-  if (busy || calls.length >= 8) throw new BrowserModelError(429, "The question interpreter is busy.");
-  calls.push(now);
+  // Research may legitimately require several serial decisions. Never
+  // manufacture an upstream 429 from this browser's own in-flight guard.
+  if (busy) throw new BrowserModelError(409, "Another browser model request is still running.");
   busy = true;
-  const timeout = AbortSignal.timeout(18_000);
+  const timeout = AbortSignal.timeout(selected.kind === "remote" && selected.id === "browser-groq" ? 30_000 : 18_000);
   const signal = cancellation ? AbortSignal.any([timeout, cancellation]) : timeout;
   let output: unknown;
   try {
     signal.throwIfAborted();
+    if (selected.kind === "gemini")
+      return await interpretGeminiQuestion(input,{key:publishedGeminiKey,signal,transport});
+    if (selected.kind === "cloudflare")
+      return await interpretCloudflareQuestion(input,selected.url,signal,transport);
     if (selected.kind === "device") {
       const api = nativeModel();
       if (!api || await api.availability() !== "available")
@@ -139,7 +179,7 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
       if (!response.body) throw new BrowserModelError(503, "The selected model returned no response.");
       const parsed = record(JSON.parse(new TextDecoder().decode(await boundedBytes(response.body, 32_768))));
       const choice = Array.isArray(parsed.choices) ? record(parsed.choices[0]) : {};
-      output=groqDecisionOutput(choice,"tools" in wire ? wire.tools : undefined);
+      output=groqDecisionOutput(choice,"tools" in wire ? wire.tools : undefined,wire.response_format,record(input.input).today);
     }
     signal.throwIfAborted();
     if (typeof output !== "string" || output.length > (input.name==="weather_workflow_decision" ? 8_192 : 4_096))
@@ -149,7 +189,7 @@ export async function interpretBrowserQuestion(input: ParserRequest, transport: 
     cancellation?.throwIfAborted();
     if (timeout.aborted) throw new BrowserModelError(504, "The selected model took too long to answer.");
     if (error instanceof SyntaxError) throw new BrowserModelError(422, "The selected model returned invalid JSON.");
-    if (error instanceof TypeError && selected.kind === "remote")
+    if (error instanceof TypeError && selected.kind !== "device")
       throw new BrowserModelError(503, "The browser could not reach the selected model.");
     throw error;
   } finally { busy = false; }

@@ -19,15 +19,18 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const known = [
   ["host-claude-code", ["claude"]],
   ["host-codex-cli", ["codex"]],
+  ["host-freebuff", ["freebuff"]],
+  ["host-kilo", ["kilo", "kilocode"]],
+  ["host-freepi", ["freepi", "free-pi-cli"]],
 ];
 
 function versioned(directory, prefix) {
   try {
     return readdirSync(directory)
-      .filter((name) => prefix.test(name))
+      .filter(name => prefix.test(name))
       .sort((a, b) => b.localeCompare(a, "en", { numeric: true }))
       .slice(0, 24)
-      .map((name) => join(directory, name));
+      .map(name => join(directory, name));
   } catch {
     return [];
   }
@@ -46,60 +49,42 @@ function bundledCodex(home) {
   const suffix = arch() === "arm64" ? "arm64" : arch() === "x64" ? "x86_64" : null;
   if (!suffix || !["linux", "darwin"].includes(platform())) return [];
   const result = [".vscode", ".vscode-insiders", ".vscode-server", ".vscode-server-insiders", ".cursor"]
-    .flatMap((editor) => versioned(join(home, editor, "extensions"), /^openai\.chatgpt-\d/))
-    .map((directory) => join(directory, "bin", platform() + "-" + suffix, "codex"));
+    .flatMap(editor => versioned(join(home, editor, "extensions"), /^openai\.chatgpt-\d/))
+    .map(directory => join(directory, "bin", platform() + "-" + suffix, "codex"));
   if (platform() === "darwin") {
-    result.push(
-      join(home, "Applications", "Codex.app", "Contents", "Resources", "codex"),
-      "/Applications/Codex.app/Contents/Resources/codex",
-    );
+    result.push(join(home, "Applications", "Codex.app", "Contents", "Resources", "codex"),
+      "/Applications/Codex.app/Contents/Resources/codex");
   }
   return result;
 }
 
 export function discoverHostToolPaths(path = process.env.PATH ?? "", env = process.env, home = homedir()) {
-  const personalBins = isAbsolute(home)
-    ? [
-        join(home, ".local", "bin"),
-        join(home, "bin"),
-        join(home, ".npm-global", "bin"),
-        join(home, ".volta", "bin"),
-        join(home, ".bun", "bin"),
-        ...versioned(join(env.NVM_DIR && isAbsolute(env.NVM_DIR) ? env.NVM_DIR : join(home, ".nvm"), "versions", "node"), /^v\d/).map(
-          (root) => join(root, "bin"),
-        ),
-        ...versioned(join(home, ".local", "share", "fnm", "node-versions"), /^v\d/).map((root) => join(root, "installation", "bin")),
-        join(home, ".asdf", "shims"),
-        join(home, ".local", "share", "mise", "shims"),
-        join(home, ".local", "share", "pnpm"),
-      ]
-    : [];
+  const personalBins = isAbsolute(home) ? [
+    join(home, ".local", "bin"), join(home, "bin"),
+    join(home, ".npm-global", "bin"), join(home, ".volta", "bin"), join(home, ".bun", "bin"),
+    ...versioned(join(env.NVM_DIR && isAbsolute(env.NVM_DIR) ? env.NVM_DIR : join(home, ".nvm"), "versions", "node"), /^v\d/).map(root => join(root, "bin")),
+    ...versioned(join(home, ".local", "share", "fnm", "node-versions"), /^v\d/).map(root => join(root, "installation", "bin")),
+    join(home, ".asdf", "shims"), join(home, ".local", "share", "mise", "shims"), join(home, ".local", "share", "pnpm"),
+  ] : [];
   const managedBins = [
-    env.PNPM_HOME,
-    env.VOLTA_HOME && join(env.VOLTA_HOME, "bin"),
-    env.BUN_INSTALL && join(env.BUN_INSTALL, "bin"),
+    env.PNPM_HOME, env.VOLTA_HOME && join(env.VOLTA_HOME, "bin"), env.BUN_INSTALL && join(env.BUN_INSTALL, "bin"),
     env.NPM_CONFIG_PREFIX && (process.platform === "win32" ? env.NPM_CONFIG_PREFIX : join(env.NPM_CONFIG_PREFIX, "bin")),
   ];
   const npmBin = sep + "node_modules" + sep + ".bin";
-  const dirs = [
-    ...new Set(
-      [...path.split(delimiter).slice(0, 128), ...managedBins, ...personalBins]
-        .filter((dir) => typeof dir === "string" && isAbsolute(dir))
-        .map(normalize),
-    ),
-  ].filter((dir) => !dir.replace(/[\\/]+$/, "").endsWith(npmBin));
+  const dirs = [...new Set([...path.split(delimiter).slice(0, 128), ...managedBins, ...personalBins]
+    .filter(dir => typeof dir === "string" && isAbsolute(dir)).map(normalize))]
+    .filter((dir) => !dir.replace(/[\\/]+$/, "").endsWith(npmBin));
   const extensions = process.platform === "win32" ? [".exe", ".cmd", ".bat", ".com"] : [""];
   const found = new Map();
   for (const [id, names] of known) {
     search: for (const dir of dirs) {
-      for (const name of names)
-        for (const extension of extensions) {
-          const candidate = join(dir, name + extension);
-          if (executable(candidate)) {
-            found.set(id, candidate);
-            break search;
-          }
+      for (const name of names) for (const extension of extensions) {
+        const candidate = join(dir, name + extension);
+        if (executable(candidate)) {
+          found.set(id, candidate);
+          break search;
         }
+      }
     }
   }
   if (!found.has("host-codex-cli")) {

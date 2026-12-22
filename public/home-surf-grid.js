@@ -5,7 +5,7 @@ const dayKey=value=>typeof value==="string" && /^\d{4}-\d\d-\d\d$/.test(value) &
 const f=(value,unit,convert=x=>x)=>finite(value) ? new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(convert(value))+unit : "—";
 const feet=m=>f(m," ft",v=>v*3.280839895);
 const temperature=c=>f(c,"°"+weatherTemperatureSuffix(),displayWeatherTemperature);
-const mph=ms=>f(ms," mph",v=>v*2.236936292);
+const knots=ms=>f(ms," kt",v=>v*1.943844492);
 const compass=deg=>finite(deg) ? ["N","NE","E","SE","S","SW","W","NW"][((Math.round(deg/45)%8)+8)%8] : "";
 const node=(tag,cls,label)=>{
   const item=document.createElement(tag);
@@ -25,26 +25,46 @@ function crest(height){
 
 /** One compact coastal grid, with real forecast days only (never a synthetic observations row). */
 export function mountSurfGrid(root, read){
-  let active=null, selected=null, response=null;
-  function paint(status){
+  let active=null, selected=null, response=null, lookup=null, enriching=false;
+  const cache=new Map();
+  const ttl=10*60_000;
+  const available=response=>response?.days?.some(day=>finite(day.waveHeightM));
+  const key=(place,nearest)=>[place.latitude.toFixed(3),place.longitude.toFixed(3),place.timezone,nearest].join("/");
+  function paint(status,retry=false){
+    const restore=document.activeElement?.closest?.(".surf-grid-day")?.dataset.date;
+    const days=(Array.isArray(response?.days) ? response.days : []).filter(row=>dayKey(row?.date)).slice(0,7);
+    const day=days.find(row=>row.date===selected) ?? days.find(row=>finite(row.waveHeightM)) ?? days[0];
+    const hasWaves=days.some(row=>finite(row.waveHeightM));
     const header=node("header","surf-grid-title");
-    const title=node("div");
+    const title=node("div","surf-grid-location");
     const beach=response?.beach;
-    title.append(node("h2","",beach?.name ? beach.name : "Surf forecast"),
-      node("p","",response?.kind==="beach-break" ? "Beach-break forecast" : "Offshore wave model · not breaking surf"+(response?.stale ? " · Saved forecast" : "")));
-    if(beach?.name) title.append(node("small","surf-grid-beach-offset",
-      [beach.state,finite(beach.distanceKm) ? (beach.distanceKm<1.6 ? "Less than a mile" : Math.round(beach.distanceKm*.621371)+" mi")+" away in a straight line" : "",
-        "Nearest indexed coastal beach"].filter(Boolean).join(" · ")));
-    header.append(title,crest(3));
+    title.append(node("h2","",beach?.name ?? "Surf"));
+    if (beach?.name) title.append(node("small","surf-grid-beach-offset",
+      [beach.state,finite(beach.distanceKm) ? (beach.distanceKm<1.6 ? "Under 1 mi" : Math.round(beach.distanceKm*.621371)+" mi")+" away" : ""].filter(Boolean).join(" · ")));
+    if(hasWaves) {
+      const headline=node("div","surf-grid-peak");
+      const main=node("div");
+      main.append(node("strong","",feet(day.waveHeightM)),node("small","",[
+        f(day.wavePeriodS," s"),compass(day.waveDirectionDeg)].filter(v=>v && v!=="—").join(" · ") || "—"));
+      headline.append(crest(day.waveHeightM),main);
+      header.append(title,headline);
+    } else header.append(title);
     root.replaceChildren(header);
-    const days=(Array.isArray(response?.days) ? response.days : []).filter(row=>dayKey(row?.date)).slice(0,10);
-    if(!days.some(row=>finite(row.waveHeightM))){
-      root.append(node("p","surf-grid-status",status ?? (response?.status==="no-indexed-beach"
-        ? "No nearby beach in the U.S. coastal index. Choose a coastal place."
-        : beach?.name ? "No offshore forecast available for this beach." : "No marine forecast available for this point. Try a coastal location.")));
+    if(!hasWaves){
+      const notice=node("div","surf-grid-notice");
+      const copy=node("p","surf-grid-status",status ?? (beach?.name ? "No wave data near this beach." : "No wave data here. Try a coastal location."));
+      copy.setAttribute("role","status");
+      notice.append(copy);
+      if(retry) {
+        const button=node("button","surf-grid-samples","Retry");
+        button.type="button";button.onclick=()=>start(lookup,true);notice.append(button);
+      } else if(!status) {
+        const button=node("button","surf-grid-samples","Change location");
+        button.type="button";button.onclick=()=>document.getElementById("home-places-open")?.click();notice.append(button);
+      }
+      root.append(notice);
       return;
     }
-    const day=days.find(row=>row.date===selected) ?? days.find(row=>finite(row.waveHeightM)) ?? days[0];
     selected=day.date;
     const week=node("div","surf-grid-week");
     week.setAttribute("role","group");week.setAttribute("aria-label","Forecast dates");
@@ -60,10 +80,7 @@ export function mountSurfGrid(root, read){
       week.append(button);
     }
     root.append(week);
-    if(days[0]!==day) requestAnimationFrame(()=>{
-      const button=week.querySelector('[aria-pressed="true"]');
-      if(button && button.offsetLeft+button.offsetWidth>week.clientWidth) week.scrollLeft=button.offsetLeft+button.offsetWidth-week.clientWidth;
-    });
+    if (restore) week.querySelector(`[data-date="${restore}"]`)?.focus({preventScroll:true});
     const attrs=node("dl","surf-grid-details");
     attrs.setAttribute("aria-label",dateLabel(day.date,{weekday:"long",month:"long",day:"numeric"})+" conditions");
     const facts=[
@@ -71,9 +88,9 @@ export function mountSurfGrid(root, read){
       ["Wave direction",compass(day.waveDirectionDeg)],
       ["Sea surface",temperature(day.seaSurfaceTemperatureC)],
       ["Air high",temperature(day.airTemperatureC)],
-      ["Wind",[compass(day.windDirectionDeg),finite(day.windSpeedMs)?mph(day.windSpeedMs):"",finite(day.gustMs)?"gusts "+mph(day.gustMs):""].filter(Boolean).join(" ")],
-      ["Station tides · MLLW",[finite(day.tideLowM)?feet(day.tideLowM)+" low":"",finite(day.tideHighM)?feet(day.tideHighM)+" high":""].filter(Boolean).join(" / ")],
-      ["Modeled sea level",finite(day.seaLevelMslM)?feet(day.seaLevelMslM)+" MSL":"—"],
+      ["Wind",[compass(day.windDirectionDeg),finite(day.windSpeedMs)?knots(day.windSpeedMs):"",finite(day.gustMs)?"gusts "+knots(day.gustMs):""].filter(Boolean).join(" ")],
+      ["Tides · MLLW",[finite(day.tideLowM)?feet(day.tideLowM)+" low":"",finite(day.tideHighM)?feet(day.tideHighM)+" high":""].filter(Boolean).join(" / ")],
+      ["Sea level · MSL",finite(day.seaLevelMslM)?feet(day.seaLevelMslM)+" MSL":"—"],
     ];
     for(const [name,value] of facts){
       const item=node("div");
@@ -81,10 +98,15 @@ export function mountSurfGrid(root, read){
       attrs.append(item);
     }
     root.append(attrs);
+    if (enriching && !facts.some(([name,value])=>name==="Wind"&&value)) {
+      const loading=node("small","surf-grid-source","Loading wind and tides…");
+      loading.setAttribute("role","status");
+      root.append(loading);
+    }
     const quality=response.waterQuality;
     const samples=Array.isArray(quality?.samples) ? quality.samples.filter(sample=>dayKey(sample?.date)).slice(0,16) : [];
     const footer=node("div","surf-grid-foot");
-    footer.append(node("small","surf-grid-source",[response.source || "Marine forecast",
+    footer.append(node("small","surf-grid-source",[response.source || "Marine forecast","Offshore, not breaking waves",response.stale?"Saved data":"",
       day.tideStation || response.tideStation ? "Tides: "+(day.tideStation || response.tideStation) : ""
     ].filter(Boolean).join(" · ")));
     if(samples.length) {
@@ -111,22 +133,58 @@ export function mountSurfGrid(root, read){
     }
     root.append(footer);
   }
-  return {
-    open(date,fallback,nearest=false){
-      active?.abort();
-      const controller=new AbortController();
-      active=controller;selected=date;response=null;
-      root.hidden=false;
-      if(fallback) response=fallback;
-      paint(nearest ? "Finding your nearest coastal beach…" : "Loading marine forecast…");
-      void Promise.resolve().then(()=>read(controller.signal,nearest)).then(data=>{
+  function remember(cacheKey,data,details) {
+    cache.delete(cacheKey);
+    cache.set(cacheKey,{data,details,at:Date.now()});
+    if (cache.size>12) cache.delete(cache.keys().next().value);
+  }
+  function start(options,refresh=false) {
+    if (!options) return;
+    active?.abort();
+    const controller=new AbortController();
+    active=controller; lookup=options; selected=options.date;
+    const cacheKey=key(options.place,options.nearest);
+    const saved=refresh ? null : cache.get(cacheKey);
+    const fresh=saved && Date.now()-saved.at<ttl;
+    response=fresh ? saved.data : options.fallback ?? (saved?.data ? {...saved.data,stale:true} : null);
+    root.hidden=false;enriching=false;
+    paint(options.nearest ? "Finding nearby waves…" : "Loading waves…");
+    if (fresh && saved.details) return;
+    void (async()=>{
+      try {
+        if (!fresh) {
+          const data=await read(controller.signal,options.place,options.nearest,false);
+          if(controller.signal.aborted)return;
+          if(available(data) || !available(response)) response=data;
+          if(available(data)) remember(cacheKey,data,false);
+        }
+        if(!available(response)) {
+          paint(response?.status==="unavailable" ? "Couldn’t load waves right now." : undefined,response?.status==="unavailable");
+          return;
+        }
+        enriching=true;
+        paint();
+        const detail=await read(controller.signal,options.place,options.nearest,true);
         if(controller.signal.aborted)return;
-        if(data?.days?.some(day=>finite(day.waveHeightM)) || !fallback) response=data;
-        paint(data?.status==="unavailable" && !data?.beach ? "Marine forecast unavailable." : undefined);
-      }).catch(()=>{if(!controller.signal.aborted)paint("Couldn’t load the marine forecast. Try again.");});
+        enriching=false;
+        if(available(detail)) {
+          response=detail;
+          remember(cacheKey,detail,true);
+        }
+        paint();
+      } catch {
+        if(controller.signal.aborted)return;
+        enriching=false;
+        paint("Couldn’t load waves right now.",true);
+      }
+    })();
+  }
+  return {
+    open(date,fallback,nearest,place){
+      if (place) start({date,fallback,nearest,place});
     },
     close(){
-      active?.abort();active=null;root.hidden=true;root.replaceChildren();
+      active?.abort();active=null;lookup=null;root.hidden=true;root.replaceChildren();
     },
   };
 }

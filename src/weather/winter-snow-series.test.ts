@@ -1,5 +1,5 @@
 import { afterEach,expect,it,vi } from "vitest";
-import { parseDailyAggregate,runDailyAggregate,saveWeatherDays,snowSearchSeries } from "./daily-weather-index.js";
+import { parseDailyAggregate,runDailyAggregate,saveWeatherDays,measuredDailySnowSeries } from "./daily-weather-index.js";
 const db=process.env.RASTER_TEST_DATABASE_URL;
 const plan=(extra:Record<string,unknown>={})=>parseDailyAggregate(JSON.stringify({
   operation:"sum",field:"snow",estimate:false,winterSeries:true,from:"2022-12-01",until:"2025-02-28",...extra
@@ -18,12 +18,12 @@ it("bounds grouping to whole winters and snow-only aggregation",()=>{
 it.skipIf(!db)("groups December and February into one winter and separates true zero from missing winters",async()=>{
   vi.stubEnv("DATABASE_URL",db);
   const place={latitude:+(33+Math.random()).toFixed(5),longitude:-75.514,timezone:"America/New_York"};
-  await saveWeatherDays(place,snowSearchSeries,"2023-01-01","2023-12-31",null,[
+  await saveWeatherDays(place,measuredDailySnowSeries,"2023-01-01","2023-12-31",null,[
     {date:"2023-02-18",snowfallCm:0},
     {date:"2023-05-01",snowfallCm:99},
     {date:"2023-12-11",snowfallCm:3},
   ]);
-  await saveWeatherDays(place,snowSearchSeries,"2024-01-01","2024-12-31",null,[
+  await saveWeatherDays(place,measuredDailySnowSeries,"2024-01-01","2024-12-31",null,[
     {date:"2024-02-29",snowfallCm:8,distanceKm:1},
     {date:"2024-02-29",snowfallCm:50,distanceKm:99},
     {date:"2024-03-01",snowfallCm:25},
@@ -45,10 +45,10 @@ it.skipIf(!db)("groups December and February into one winter and separates true 
 it.skipIf(!db)("separates July 31 from August 1 for counts, rankings, and monthly details",async()=>{
   vi.stubEnv("DATABASE_URL",db);
   const place={latitude:+(32+Math.random()).toFixed(5),longitude:-73.514,timezone:"America/New_York"};
-  await saveWeatherDays(place,snowSearchSeries,"2023-01-01","2023-12-31",null,[
+  await saveWeatherDays(place,measuredDailySnowSeries,"2023-01-01","2023-12-31",null,[
     {date:"2023-07-31",snowfallCm:99}, {date:"2023-08-01",snowfallCm:5}, {date:"2023-11-09",snowfallCm:7},
   ]);
-  await saveWeatherDays(place,snowSearchSeries,"2024-01-01","2024-12-31",null,[
+  await saveWeatherDays(place,measuredDailySnowSeries,"2024-01-01","2024-12-31",null,[
     {date:"2024-02-29",snowfallCm:4}, {date:"2024-07-31",snowfallCm:60}, {date:"2024-08-01",snowfallCm:6},
   ]);
   const boundary={snowYear:true,from:"2023-08-01",until:"2025-07-31"};

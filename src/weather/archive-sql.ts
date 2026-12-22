@@ -1,3 +1,4 @@
+import { measuredDailySnowSeries } from "./daily-weather-index.js";
 import { record } from "./model.js";
 import { parse, toSql } from "pgsql-ast-parser";
 import { providerDatabase } from "./provider-archive.js";
@@ -94,7 +95,7 @@ export function archiveSqlReads(input:unknown) {
   return {observed:sources.has("weather_daily") ? allColumns || !named.length ? [...ARCHIVE_FIELDS] : named : [],
     estimate:sources.has("weather_estimates") ? allColumns || !named.length ? [...ARCHIVE_FIELDS] : named : []};
 }
-const STATION_SERIES=["station:temperature:high:v1","station:temperature:low:v1","station:precip:snow:storm:v1",
+const STATION_SERIES=["station:temperature:high:v1","station:temperature:low:v1",measuredDailySnowSeries,
   "station:precip:rain:v1","station:precip:precip:v1","station:wind:wind:v1","station:wind:gust:v1"];
 
 // Preserve the archive's nearest-source-per-metric policy, independently for every date and metric.

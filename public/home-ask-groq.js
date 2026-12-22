@@ -2,8 +2,8 @@ import { groqPlannerWire, groqDecisionOutput } from "./groq-planner-format.js";
 import { validAskPrompt } from "./home-ask-language.js";
 /** Shared Groq transport. A browser connection stores its key in tab memory only. */
 import { homeAskWorkflowInput, validateWorkflowDecision, workflowDecisionIssue } from "./home-ask-workflow-plan.js";
-import { homeAskModelInput } from "./home-ask-model-input.js";
-import { askCapabilityGap, askWording, validateAskCard } from "./home-ask-intent.js";
+import { homeAskModelInput, validateAskPlanningOutput } from "./home-ask-model-input.js";
+import { askCapabilityGap, askWording } from "./home-ask-intent.js";
 
 const base = "https://api.groq.com/openai/v1";
 const model = "openai/gpt-oss-20b";
@@ -42,7 +42,7 @@ function requestOptions(key, signal, timeout) {
   };
 }
 export async function requestGroqJSON(input, key, signal, transport = fetch) {
-  const options = requestOptions(key, signal, 12_000);
+  const options = requestOptions(key, signal, 30_000);
   const wire = groqPlannerWire(input);
   const response = await transport(base + "/chat/completions", {
     ...options, method: "POST", headers: { ...options.headers, "Content-Type": "application/json" },
@@ -58,7 +58,7 @@ export async function requestGroqJSON(input, key, signal, transport = fetch) {
   }
   const result = object(await readJson(response, 32_768));
   const choice = Array.isArray(result.choices) ? object(result.choices[0]) : {};
-  const output=groqDecisionOutput(choice,wire.tools);
+  const output=groqDecisionOutput(choice,wire.tools,wire.response_format,input.input.today);
   if (output===null || output.length>(wire.tools ? 8_192 : 4_096))
     throw Object.assign(new Error("Groq didn’t return a valid decision."),{askStatusCode:422,issue:"function-envelope"});
   try { return JSON.parse(output); }
@@ -111,9 +111,10 @@ export function createAskGroqConnection(transport = (...args) => fetch(...args),
       const request = generation;
       inFlight = true;
       try {
-        const result = await requestGroqJSON(homeAskModelInput(question, today, selected, previous, recent, repair), key, signal, transport);
+        const input=homeAskModelInput(question, today, selected, previous, recent, repair);
+        const result = await requestGroqJSON(input, key, signal, transport);
         if (request !== generation) throw new DOMException("Groq connection changed.", "AbortError");
-        const card = validateAskCard(result, today);
+        const card = validateAskPlanningOutput(result,input.name,today);
         const wording = askWording(result), capabilityGap = askCapabilityGap(result);
         return card ? { status: "ready", card, ...(wording ? { wording } : {}), ...(capabilityGap ? { capabilityGap } : {}) } : { status: "invalid" };
       } finally { inFlight = false; }

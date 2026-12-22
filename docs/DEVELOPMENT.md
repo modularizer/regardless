@@ -2,7 +2,7 @@
 
 ## Architecture and implementation
 
-- TypeScript strict mode with no implicit any and type-aware ESLint; Prettier; no warnings. Add hooks and CI.
+- TypeScript strict mode with no implicit any and type-aware ESLint; Prettier; no warnings. Add hooks and CI as part of first runnable scaffold.
 - Prefer pure domain functions; keep providers, scheduling, persistence, notification evaluation, HTTP, MCP and UI separate.
 - Inspect actual Plat API and repository conventions before deciding project structure or exposing functions.
 - Use PostgreSQL for durable time-series metadata and normalized records; schema, migration strategy, indexes and retention policy require design review. Raw responses may use compressed object storage or DB, with traceable hashes.
@@ -21,15 +21,15 @@ Before a change is considered complete:
 4. Verify relevant browser UX and accessibility, including loading/error/empty states.
 5. Record commands, results, environment and any limitations in PR or task evidence.
 
-Quality targets: >=90% branch coverage for core forecast normalization, collection scheduling, and rule interpretation; coverage gates are enforced for these modules. No test skipping, blanket exclusions, lint disabling, or quality threshold reductions to get green CI. If a tool is not yet configured, state **not configured** rather than passing.
+Initial quality targets: >=90% branch coverage for core forecast normalization, collection scheduling, and rule interpretation; coverage gates should be enforced once these modules exist. No test skipping, blanket exclusions, lint disabling, or quality threshold reductions to get green CI. If a tool is not yet configured, state **not configured** rather than passing.
 
-### Configured checks
+### What is configured today
 
 `npm run check` runs strict typecheck, type-aware ESLint with zero warnings, a Prettier check, Vitest with coverage, and the build. CI runs the same command.
 
 Coverage fails below 90% branches in any core module listed in `vitest.config.ts`: forecast normalization, capture planning and rule interpretation. Add new core modules to that list. Run `npm run format` to fix formatting; Markdown and SQL are not formatted.
 
-ESLint also enforces the 400-line limit. Twelve files are longer than the limit; `eslint.config.js` holds each at its current size, and those caps may only go down. Larger pages are split by responsibility: `src/server/main.ts` mounts the groups in `src/server/routes`, and each large browser page has an entry file plus modules sharing one `<page>-state.js`. Add every new browser module to `src/server/static-files.ts`; a test fails if an imported module is not served or a name is not exported.
+ESLint also enforces the 400-line limit. Twelve older files are still longer; `eslint.config.js` holds each at its current size, and those caps may only go down. Larger pages are split by responsibility: `src/server/main.ts` mounts the groups in `src/server/routes`, and each large browser page has an entry file plus modules sharing one `<page>-state.js`. Add every new browser module to `src/server/static-files.ts`; a test fails if an imported module is not served or a name is not exported.
 
 Tests that need PostgreSQL are skipped unless `RASTER_TEST_DATABASE_URL` is set. CI always sets it. To run them locally:
 

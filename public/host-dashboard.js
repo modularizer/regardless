@@ -94,7 +94,7 @@ async function load() {
   refresh.disabled = true;
   $("status").textContent = "Refreshing activity…";
   try {
-    const response = await fetch("./api/admin/host-monitor", {
+    const response = await fetch("/api/admin/host-monitor", {
       credentials: "same-origin",
       cache: "no-store",
       headers: { Accept: "application/json" },

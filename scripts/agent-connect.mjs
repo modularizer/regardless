@@ -5,6 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
+import { ensureRemoteAccessSecret } from "./remote-access-secret.mjs";
 
 const key = "REGARDLESS_AGENT_CREDENTIALS";
 const agentName = /^[a-z][a-z0-9_-]{0,47}$/;
@@ -57,7 +58,7 @@ function readRegistry(dotenv) {
 export function changeCredential(action,id,{root=defaultRoot,tokenDir=defaultTokenDir}={}) {
   validName(id);
   if (action !== "add" && action !== "remove") throw new Error("Invalid credential action.");
-  const envPath=join(root,".env"), lock=join(root,".env.agent-connect.lock");
+  const envPath=join(root,".env"), lock=join(root,".env.admin-lock");
   const locked=openSync(lock,"wx",0o600);
   const temp=join(root,".env.agent-connect."+randomBytes(8).toString("hex"));
   const tokenFile=join(tokenDir,id+".token");
@@ -136,6 +137,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
       const endpoint=await checkConnection(id,input);
       console.log("Gateway verified. MCP URL: "+endpoint);
     } else {
+      if(action==="add")ensureRemoteAccessSecret(defaultRoot);
       const result=changeCredential(action,id);
       if (action==="add") console.log("Created "+id+". Import this file into the client's secure credential field: "+result.tokenFile);
       else console.log("Revoked "+id+" in .env."+ (result.cleanupNeeded ? " Remove the local token file manually." : ""));

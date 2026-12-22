@@ -10,10 +10,17 @@ import { browserServiceWorker } from "./browser-service-worker.mjs";
 import { emitBrowserWeatherSql } from "./browser-weather-sql.mjs";
 import { browserHomeShell } from "./browser-home-shell.mjs";
 import { emitBrowserReportArt } from "./browser-report-art.mjs";
+import { publicBrowserGeminiKey } from "./browser-gemini-config.mjs";
 import { emitSelfHostDownloads } from "./build-self-host.mjs";
 
+const geminiKey = publicBrowserGeminiKey();
 const root = fileURLToPath(new URL("..", import.meta.url));
 const source = join(root, "public");
+const privateMirror = await readFile(join(root, ".regardless-public-base"), "utf8")
+  .then(() => true, (error) => {
+    if (error.code === "ENOENT") return false;
+    throw error;
+  });
 const output = join(root, "dist-browser");
 const runtime = "regardless-browser.js";
 const cloudflarePages = process.argv.includes("--cloudflare-pages");
@@ -33,7 +40,7 @@ async function copyAssets(relative = "") {
     if (path.endsWith(".html")) {
       const html = bytes.toString();
       if (path === "home.html") bytes = Buffer.from(browserHomeShell(html, runtime));
-      else {
+      else if (path !== "url-guide.html") {
         const toRoot = relative ? "../".repeat(relative.split("/").length) : "./";
         const install = /\bsrc=["'][^"']*\bpwa\.js["']/i.test(html) ? "" : `<script type="module" src="${toRoot}pwa.js"></script>\n`;
         bytes = Buffer.from(html.replace("</head>", `<script src="${toRoot}${runtime}"></script>\n${install}</head>`));
@@ -60,6 +67,13 @@ const ocr = Object.fromEntries([
 ]);
 const lazyAssets = await emitBrowserWeatherSql(root, output);
 assetList.push(...lazyAssets);
+await mkdir(join(output, "surf-catalog"), { recursive: true });
+for (const name of ["pacific.tsv", "atlantic.tsv", "gulf-and-islands.tsv"]) {
+  const asset = "surf-catalog/" + name;
+  await writeFile(join(output, asset), await readFile(join(root, "resources", "surf", name)));
+  assetList.push(asset);
+  lazyAssets.push(asset);
+}
 await mkdir(join(output, "local-ocr"), { recursive: true });
 for (const [name, modulePath] of Object.entries(ocr)) {
   const file = "local-ocr/" + name;
@@ -89,7 +103,7 @@ assetList.push(
   "provider-cors.js",
   "weather-sync-settings.js",
   "local-visual-media.js",
-  ...(await emitSelfHostDownloads(root, output)),
+  ...(privateMirror ? [] : await emitSelfHostDownloads(root, output)),
 );
 await build({
   absWorkingDir: root,
@@ -100,7 +114,10 @@ await build({
   platform: "browser",
   target: "es2022",
   minify: true,
-  define: { __BROWSER_BUILD_ASSETS__: JSON.stringify(assetList) },
+  define: {
+    __BROWSER_BUILD_ASSETS__: JSON.stringify(assetList),
+    __REGARDLESS_PUBLIC_GEMINI_KEY__: JSON.stringify(geminiKey),
+  },
   plugins: [
     {
       name: "browser-provider-storage",

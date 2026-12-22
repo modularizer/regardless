@@ -217,15 +217,13 @@ body.weather-home {
   .weather-home .home-wordmark-phone {
     display: inline-flex;
     min-height: 44px;
+    flex: 0 0 auto;
     margin-inline-end: auto;
     gap: 4px;
-    font-size: clamp(1.05rem, 4.5vw, 1.55rem);
+    font-size: clamp(1.02rem, 4.5vw, 1.48rem);
+    white-space: nowrap;
   }
   .weather-home .home-wordmark-phone img { width: 30px; height: 30px; }
-}
-@media (width <= 400px) {
-  .home-date-tools:has(> button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]) ~ button:not([hidden]))
-  .home-wordmark-phone b { display: none; }
 }
 
 .home-location-heading { display: contents; }

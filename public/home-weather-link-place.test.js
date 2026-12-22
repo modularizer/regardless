@@ -38,7 +38,31 @@ it("uses near-shore model coverage only if the place name is still tied",async()
     {dates:params.latitude===21 ? {[date]:[[null,16,1.5]]} : {}});
   const matches=await resolveMarineLinkPlace({kind:"in",names:["Example City"]},look,new AbortController().signal,()=>date);
   expect(matches).toMatchObject([{latitude:21}]);
-  expect(look).toHaveBeenCalledTimes(3);
+  expect(look).toHaveBeenCalledTimes(4);
   const broken=(endpoint,params)=>endpoint==="homeForecastContext" && params.latitude===12 ? Promise.reject(new Error()) : look(endpoint,params);
   expect(await resolveMarineLinkPlace({kind:"in",names:["Example City"]},broken,new AbortController().signal,()=>date)).toHaveLength(2);
+});
+
+
+it("uses a uniquely indexed beach before city geocoding",async()=>{
+  const {resolveMarineLinkPlace}=await import("./home-weather-link-place.js");
+  const beach={name:"La Jolla Shores Beach",latitude:32.87,longitude:-117.25,timezone:"America/Los_Angeles"};
+  const read=vi.fn(async(endpoint,params)=>{
+    expect(endpoint).toBe("homeSurfForecast");
+    expect(params).toEqual({beachName:"La Jolla Shores"});
+    return {beaches:[beach]};
+  });
+  const matches=await resolveMarineLinkPlace({kind:"in",names:["La Jolla Shores"]},read,new AbortController().signal,()=> "2026-12-21");
+  expect(matches).toMatchObject([beach]);
+  expect(read).toHaveBeenCalledTimes(1);
+});
+
+
+it("accepts a provider-qualified city only with a matching administrative region",async()=>{
+  const {resolveLinkPlace}=await import("./home-weather-link-place.js");
+  const washington={name:"Washington D.C.",region:"District of Columbia, United States",latitude:38.9,longitude:-77.04,timezone:"America/New_York"};
+  const neighbor={...washington,name:"Washington Heights",latitude:38.8};
+  const wrong={...washington,region:"Oregon, United States"};
+  const read=async()=>[washington,neighbor,wrong];
+  expect(await resolveLinkPlace({kind:"in",names:["Washington","DC"]},read)).toMatchObject([washington]);
 });

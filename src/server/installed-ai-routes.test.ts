@@ -39,11 +39,12 @@ it.each([
   expect(owner).toEqual({ owner: true });
   const runners = await installedAskRunnerChoices(owner, {
     find: async () => null,
-    hostTools: async () => new Set(["host-claude-code", "host-codex-cli"]),
+    hostTools: async () => new Set(["host-claude-code", "host-codex-cli", "host-freebuff"]),
   });
   expect(runners.map(({ label, hostDetected, available }) => [label, hostDetected, available])).toEqual([
     ["Claude Code", true, false],
     ["Codex CLI", true, false],
+    ["Freebuff", true, false],
   ]);
 });
 
@@ -54,9 +55,7 @@ it("only restores an approved Claude fingerprint and keeps same-origin protectio
   list.mockResolvedValue([{ id: "claude", approved: true, fingerprint: "fixture" }]);
   expect(await installedAskAccess(direct, true)).toEqual({ owner: true, approvedClaudeFingerprint: "fixture" });
   expect(await installedAskAccess(local(), true)).toEqual({ owner: false });
-  expect(await installedAskAccess(local(undefined, undefined, { ...headers, origin: "http://localhost:3001" }), true)).toEqual({
-    owner: false,
-  });
+  expect(await installedAskAccess(local(undefined, undefined, { ...headers, origin: "http://localhost:3001" }), true)).toEqual({ owner: false });
 });
 
 it("denies remote peers, nonlocal hosts, forwarded requests, and cross-origin browser requests", async () => {
@@ -69,8 +68,7 @@ it("denies remote peers, nonlocal hosts, forwarded requests, and cross-origin br
     local(undefined, undefined, { via: "proxy" }),
     local(undefined, undefined, { "sec-fetch-site": "same-site" }),
     local(undefined, undefined, { "sec-fetch-site": "cross-site" }),
-  ])
-    expect(await installedAskAccess(req)).toEqual({ owner: false });
+  ]) expect(await installedAskAccess(req)).toEqual({ owner: false });
   expect(list).not.toHaveBeenCalled();
 });
 
@@ -84,14 +82,9 @@ it("lists and saves tool review on direct localhost without enrollment, not thro
   const path = "/api/admin/installed-ai";
   await handlers.get("GET" + path)!(local(), res);
   expect(res.json).toHaveBeenLastCalledWith({ tools: [] });
-  await handlers.get("POST" + path)!(
-    local(undefined, undefined, {
-      origin: "http://localhost:3000",
-      "content-type": "application/json",
-      "x-regardless-local": "1",
-    }),
-    res,
-  );
+  await handlers.get("POST" + path)!(local(undefined, undefined, {
+    origin: "http://localhost:3000", "content-type": "application/json", "x-regardless-local": "1",
+  }), res);
   expect(decide).toHaveBeenCalledOnce();
   await handlers.get("GET" + path)!(local(undefined, undefined, { "x-forwarded-host": "weather.example" }), res);
   expect(res.status).toHaveBeenLastCalledWith(403);

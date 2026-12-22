@@ -1,0 +1,10 @@
+# Regardless
+
+> Weather forecasts, station observations, historical aggregates, surf, and forecast revisions. The visible forecast grid does not bound archive searches.
+
+- [URL guide](https://regardless.torinhalsted.com/url-guide): readable documentation for GET links and examples.
+- [JSON command reference](https://regardless.torinhalsted.com/weather-links.json): route examples and action IDs.
+- [Days with measured snowfall in Bend over the previous 365 completed days](https://regardless.torinhalsted.com/in/bend/oregon/stats/count/snow/gt/0/in/past/last-365-days): open in a JavaScript-capable browser and read the result and station coverage.
+- [Tomorrow’s weather in Bend](https://regardless.torinhalsted.com/in/bend/oregon/tomorrow/day-overview): open in a browser.
+
+Use a known route, or pass a URL-encoded question in q. GET opens the app; it does not return a weather JSON response. Never infer that the archive is limited to the dates currently painted on the grid. When present, WebMCP tools are discoverable in the open weather tab. Private records, writes and permissions still require the app's normal controls.

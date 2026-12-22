@@ -34,6 +34,16 @@ Support one-off, cron/interval, and event-driven triggers (e.g. new forecast iss
 ## Safety and privacy
 Read operations may be automatically permitted within scope; writes and externally consequential actions require an explicit policy and, by default, user approval. Approvals are persisted, attributable and bound to exact operation/input; expiration and cancellation are enforced. Never run arbitrary agent-suggested code or shell commands in the app server. CLI agents run under the worker's own OS sandbox and provider permissions; never bypass their controls. Isolate anonymous users, rate-limit requests, redact secrets, and restrict tool result size. Maintain audit logs, user-visible activity and truthful provider availability.
 
+## Implementation sequence
+1. Provider-neutral TypeScript contracts, capability validation and tests.
+2. PostgreSQL schema for runs/events/approvals/leases and atomic transitions.
+3. One working hosted API adapter and one authenticated CLI connector, each with integration tests.
+4. Unified Plat endpoints for start/inspect/stream/steer/cancel/approve, then browser chat.
+5. Durable scheduling, safe tool execution, restart recovery and unattended automation.
+6. Multi-agent delegation, workflow DAGs, cross-provider handoff and advanced budget controls.
+
+**Current status:** only the TypeScript contracts and unit tests in this change are implemented. No model provider, durable worker, browser chat or automation is connected.
+
 ## Source capture workflow
 
 The local [source capture workflow](SOURCE_CAPTURE.md) implements a narrow durable queue, leases, candidate review, and published results for browser agents. It is not the general hosted model/provider runtime described above. The browser agent runs separately and cannot approve sources or execute code through the app server.

@@ -19,15 +19,10 @@ let mode: SyncMode = "off";
 let kind: "weather" | "personal" | "wardrobe" | "trails" | "webcam" | "raster" | "report" | "checkin" | "layout" = "weather";
 let profile: string | undefined;
 const personal = document.querySelector<HTMLButtonElement>("#sync-personal")!;
-const extraChoices = new Map(
-  ["webcam", "raster", "report", "checkin", "layout"].map((id) => [
-    id,
-    {
-      button: document.querySelector<HTMLButtonElement>("#sync-" + id)!,
-      description: document.querySelector<HTMLElement>("#" + id + "-description")!,
-    },
-  ]),
-);
+const extraChoices = new Map(["webcam","raster","report","checkin","layout"].map(id => [id, {
+  button: document.querySelector<HTMLButtonElement>("#sync-" + id)!,
+  description: document.querySelector<HTMLElement>("#" + id + "-description")!,
+}]));
 const trails = document.querySelector<HTMLButtonElement>("#sync-trails")!;
 const trailDescription = document.querySelector<HTMLElement>("#trail-description")!;
 const wardrobe = document.querySelector<HTMLButtonElement>("#sync-wardrobe")!;
@@ -152,7 +147,7 @@ async function choose(value: typeof kind) {
   wardrobeDescription.hidden = kind !== "wardrobe";
   wardrobe.setAttribute("aria-pressed", String(kind === "wardrobe"));
   for (const [id, controls] of extraChoices) {
-    controls.button.setAttribute("aria-pressed", String(kind === id));
+    controls.button.setAttribute("aria-pressed",String(kind === id));
     controls.description.hidden = kind !== id;
   }
   wrap.hidden = kind === "weather";
@@ -167,7 +162,6 @@ async function choose(value: typeof kind) {
       if ((value === "webcam" || value === "raster") && entry.id !== "self-hosted") continue;
       const option = document.createElement("button");
       option.type = "button";
-      option.dataset.profileId = entry.id;
       option.textContent = entry.name;
       option.setAttribute("aria-pressed", "false");
       option.onclick = () => {
@@ -182,13 +176,9 @@ async function choose(value: typeof kind) {
     if (kind === value) status.textContent = "Could not open browser profiles.";
   }
 }
-function tokensReset() {
-  token.value = "";
-  status.textContent = "Nothing syncs until you choose Sync now.";
-}
+function tokensReset() { token.value = ""; status.textContent = "Nothing syncs until you choose Sync now."; }
 personal.onclick = () => void choose("personal");
-for (const [id, controls] of extraChoices)
-  controls.button.onclick = () => void choose(id as "webcam" | "raster" | "report" | "checkin" | "layout");
+for (const [id, controls] of extraChoices) controls.button.onclick = () => void choose(id as "webcam" | "raster" | "report" | "checkin" | "layout");
 trails.onclick = () => void choose("trails");
 wardrobe.onclick = () => void choose("wardrobe");
 weather.onclick = () => void choose("weather");
@@ -225,28 +215,9 @@ async function runSync() {
   start.disabled = true;
   for (const { button } of extraChoices.values()) button.disabled = true;
   personal.disabled = trails.disabled = wardrobe.disabled = weather.disabled = true;
-  profiles.querySelectorAll("button").forEach((button) => {
-    button.disabled = true;
-  });
-  options.forEach((button) => {
-    button.disabled = true;
-  });
-  status.textContent =
-    kind === "raster"
-      ? "Syncing saved radar and satellite imagery…"
-      : kind === "layout"
-        ? "Syncing the paired home layout…"
-        : kind === "webcam"
-          ? "Syncing the paired camera archive…"
-          : kind === "report" || kind === "checkin"
-            ? "Syncing the paired personal archive…"
-            : kind === "trails"
-              ? "Syncing the paired trail reports…"
-              : kind === "wardrobe"
-                ? "Syncing the paired wardrobe…"
-                : kind === "personal"
-                  ? "Syncing the paired personal log…"
-                  : "Syncing saved weather…";
+  profiles.querySelectorAll("button").forEach(button => { button.disabled = true; });
+  options.forEach(button => { button.disabled = true; });
+  status.textContent = kind === "raster" ? "Syncing saved radar and satellite imagery…" : kind === "layout" ? "Syncing the paired home layout…" : kind === "webcam" ? "Syncing the paired camera archive…" : kind === "report" || kind === "checkin" ? "Syncing the paired personal archive…" : kind === "trails" ? "Syncing the paired trail reports…" : kind === "wardrobe" ? "Syncing the paired wardrobe…" : kind === "personal" ? "Syncing the paired personal log…" : "Syncing saved weather…";
   try {
     const endpoint = syncEndpoint(origin.value.trim());
     const key = token.value.trim();
@@ -257,19 +228,16 @@ async function runSync() {
     if (kind === "raster" && selectedProfile) {
       const sync = await syncRaster(endpoint.origin, token.value.trim(), current, selectedProfile);
       const summary = (direction: string, result: NonNullable<typeof sync.uploaded>) =>
-        `${result.inserted} ${direction} · ${result.exists} already there` +
-        (result.conflict ? ` · ${result.conflict} conflicts left unchanged` : "");
-      status.textContent = [sync.uploaded && summary("uploaded", sync.uploaded), sync.downloaded && summary("downloaded", sync.downloaded)]
-        .filter(Boolean)
-        .join(" / ");
+        `${result.inserted} ${direction} · ${result.exists} already there`
+        + (result.conflict ? ` · ${result.conflict} conflicts left unchanged` : "");
+      status.textContent = [sync.uploaded && summary("uploaded", sync.uploaded),
+        sync.downloaded && summary("downloaded", sync.downloaded)].filter(Boolean).join(" / ");
       return;
     }
     if (kind === "layout" && selectedProfile) {
       const { uploaded, downloaded } = await syncHomeLayout(endpoint.origin, token.value.trim(), current, selectedProfile);
-      if (uploaded === "conflict" || downloaded === "conflict")
-        status.textContent = "Both layouts kept. The copies have different edits without a matching common version.";
-      else if (uploaded === "unsupported" || downloaded === "unsupported")
-        status.textContent = "Both layouts kept. The host layout includes artwork or links that can’t be used in the browser.";
+      if (uploaded === "conflict" || downloaded === "conflict") status.textContent = "Both layouts kept. The copies have different edits without a matching common version.";
+      else if (uploaded === "unsupported" || downloaded === "unsupported") status.textContent = "Both layouts kept. The host layout includes artwork or links that can’t be used in the browser.";
       else if (uploaded === "updated" || uploaded === "inserted") status.textContent = "Home layout uploaded.";
       else if (downloaded === "updated" || downloaded === "inserted") status.textContent = "Home layout downloaded.";
       else if (uploaded === "retained") status.textContent = "The host has newer edits. Upload did not overwrite them.";
@@ -280,22 +248,15 @@ async function runSync() {
     }
     if ((kind === "wardrobe" || kind === "trails" || kind === "webcam" || kind === "report" || kind === "checkin") && selectedProfile) {
       const key = token.value.trim();
-      const sync =
-        kind === "report" || kind === "checkin"
-          ? await syncReportCheckins(endpoint.origin, key, current, selectedProfile, kind)
-          : await (kind === "trails" ? syncTrails : kind === "webcam" ? syncWebcam : syncWardrobe)(
-              endpoint.origin,
-              key,
-              current,
-              selectedProfile,
-            );
+      const sync = kind === "report" || kind === "checkin"
+        ? await syncReportCheckins(endpoint.origin,key,current,selectedProfile,kind)
+        : await (kind === "trails" ? syncTrails : kind === "webcam" ? syncWebcam : syncWardrobe)(endpoint.origin,key,current,selectedProfile);
       const summary = (direction: string, result: NonNullable<typeof sync.uploaded>) =>
-        `${result.inserted} new ${direction} · ${result.updated} updated · ${result.exists} already there` +
-        (result.retained ? ` · ${result.retained} newer items kept` : "") +
-        (result.conflict ? ` · ${result.conflict} conflicts left unchanged` : "");
-      status.textContent = [sync.uploaded && summary("uploaded", sync.uploaded), sync.downloaded && summary("downloaded", sync.downloaded)]
-        .filter(Boolean)
-        .join(" / ");
+        `${result.inserted} new ${direction} · ${result.updated} updated · ${result.exists} already there`
+        + (result.retained ? ` · ${result.retained} newer items kept` : "")
+        + (result.conflict ? ` · ${result.conflict} conflicts left unchanged` : "");
+      status.textContent = [sync.uploaded && summary("uploaded", sync.uploaded),
+        sync.downloaded && summary("downloaded", sync.downloaded)].filter(Boolean).join(" / ");
       return;
     }
     if (kind === "personal" && selectedProfile) {
@@ -303,36 +264,27 @@ async function runSync() {
       const summary = (direction: string, result: NonNullable<typeof sync.uploaded>) =>
         `${result.inserted} ${direction} · ${result.exists} already there` +
         (result.conflict ? ` · ${result.conflict} conflicting IDs left unchanged` : "");
-      status.textContent = [sync.uploaded && summary("uploaded", sync.uploaded), sync.downloaded && summary("downloaded", sync.downloaded)]
-        .filter(Boolean)
-        .join(" / ");
+      status.textContent = [sync.uploaded && summary("uploaded", sync.uploaded),
+        sync.downloaded && summary("downloaded", sync.downloaded)].filter(Boolean).join(" / ");
       return;
     }
     const result = await browserWeatherSync(endpoint.origin, token.value.trim(), current);
     try {
       localStorage.setItem(pref(), JSON.stringify({ origin: endpoint.origin, mode: current }));
       if (result.downloaded) localStorage.setItem(downloadedArchivePreference, endpoint.origin);
-    } catch {
-      /* No credential persistence. */
-    }
+    } catch { /* No credential persistence. */ }
     status.textContent = [
       result.uploaded && `${result.uploaded.inserted} uploaded · ${result.uploaded.existing} already on host`,
       result.downloaded && `${result.downloaded.inserted} downloaded · ${result.downloaded.existing} already on device`,
-    ]
-      .filter(Boolean)
-      .join(" / ");
+    ].filter(Boolean).join(" / ");
   } catch (error) {
     status.textContent = error instanceof Error ? error.message : "Sync couldn’t finish.";
   } finally {
     token.value = "";
-    options.forEach((button) => {
-      button.disabled = false;
-    });
+    options.forEach(button => { button.disabled = false; });
     for (const { button } of extraChoices.values()) button.disabled = false;
     personal.disabled = trails.disabled = wardrobe.disabled = weather.disabled = false;
-    profiles.querySelectorAll("button").forEach((button) => {
-      button.disabled = false;
-    });
+    profiles.querySelectorAll("button").forEach(button => { button.disabled = false; });
     ready();
   }
 }

@@ -38,7 +38,7 @@ function art(drawing, label, mode = "lesson") {
   const id = "knot-art-" + ++artSerial, showGuides = mode === "lesson";
   const host = node("div", undefined, "knot-image");
   let canvas;
-  try { canvas = renderKnotRope(drawing, showGuides); } catch { /* Keep the authored SVG when canvas is unavailable. */ }
+  try { if (mode === "lesson") canvas = renderKnotRope(drawing, showGuides); } catch { /* Keep the authored SVG when canvas is unavailable. */ }
   if (canvas) host.append(canvas);
   const svg = svgNode("svg", { viewBox: "0 0 360 234", class: "knot-art knot-art-" + mode });
   svg.setAttribute("aria-hidden", "true");
@@ -297,7 +297,7 @@ function selectGridStep(knot, index) {
   }
   copy.append(heading, line, caption);
   const visual = node("div", undefined, "knot-summary-visual");
-  visual.append(art(step.drawing, step.title + ". " + step.text), controls);
+  visual.append(art(step.drawing, step.title + ". " + step.text, "summary"), controls);
   summary.replaceChildren(copy, visual);
   for (const b of list.querySelectorAll("button[data-knot]")) {
     if (b.dataset.step !== undefined) {

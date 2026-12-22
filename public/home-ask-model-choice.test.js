@@ -7,10 +7,7 @@ const sonnet = "host-claude-code:claude-sonnet-5-5";
 const codex = "host-codex-cli:gpt-6.2-luna";
 const groq = "host-groq";
 const cloud = { cloud: true };
-const choices = new Map([
-  [qwen, { local: true }],
-  [sonnet, cloud],
-]);
+const choices = new Map([[qwen, { local: true }], [sonnet, cloud]]);
 
 describe("Ask model choice", () => {
   it("does not treat pending or empty discovery as explicitly turning AI off", () => {
@@ -25,37 +22,17 @@ describe("Ask model choice", () => {
 
   it("keeps saved usable choices, but picks an available model if the saved one goes away", () => {
     expect(resolveAskModel(choices, sonnet, qwen, true)).toEqual({ state: "ready", id: sonnet });
-    expect(resolveAskModel(new Map([[qwen, { local: true }]]), sonnet, qwen, true)).toMatchObject({
-      state: "ready",
-      id: qwen,
-      automatic: true,
-    });
+    expect(resolveAskModel(new Map([[qwen, { local: true }]]), sonnet, qwen, true))
+      .toMatchObject({ state: "ready", id: qwen, automatic: true });
   });
 
   it("uses configured Groq, then a ready subscription model when nothing works locally", () => {
-    expect(
-      resolveAskModel(
-        new Map([
-          [sonnet, cloud],
-          [groq, cloud],
-        ]),
-        null,
-        null,
-        true,
-      ),
-    ).toMatchObject({ id: groq, automatic: true, local: false });
-    expect(
-      resolveAskModel(
-        new Map([
-          [sonnet, cloud],
-          [haiku, cloud],
-        ]),
-        null,
-        undefined,
-        true,
-      ),
-    ).toMatchObject({ id: haiku, automatic: true, local: false });
-    expect(resolveAskModel(new Map([[codex, cloud]]), null, undefined, true)).toMatchObject({ id: codex, automatic: true, local: false });
+    expect(resolveAskModel(new Map([[sonnet, cloud], [groq, cloud]]), null, null, true))
+      .toMatchObject({ id: groq, automatic: true, local: false });
+    expect(resolveAskModel(new Map([[sonnet, cloud], [haiku, cloud]]), null, undefined, true))
+      .toMatchObject({ id: haiku, automatic: true, local: false });
+    expect(resolveAskModel(new Map([[codex, cloud]]), null, undefined, true))
+      .toMatchObject({ id: codex, automatic: true, local: false });
   });
 
   it("shows Claude, Codex and OpenAI only to a superuser, and Ollama or Groq to everyone", () => {

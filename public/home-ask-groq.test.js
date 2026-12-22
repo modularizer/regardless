@@ -104,3 +104,15 @@ test("offers a batched date tool but no unrelated UI or web tools on a weather-o
     allowCloud:true,evidence:[]}),{status:"ready",decision:{action:"tools",calls:["2024-01-15","2024-01-16"]
       .map(date=>({tool:"weather-day",args:{date,source:"observed"}}))}});
 });
+
+test("Groq selects app controls from their own strict action schema",async()=>{
+  const groq=createAskGroqConnection(async (_url,init)=>{
+    const body=JSON.parse(init.body);
+    assert.equal(body.response_format.json_schema.name,"weather_app_action");
+    assert.ok(body.response_format.json_schema.schema.properties.action.enum.includes("knots"));
+    assert.ok(!body.response_format.json_schema.schema.properties.action.enum.includes("delete-all"));
+    return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:'{"action":"knots"}'}}]});
+  },key);
+  assert.deepEqual(await groq.plan({...payload,question:"Could you bring up the knot library for me?"}),
+    {status:"ready",card:{view:"app",path:"knots"}});
+});

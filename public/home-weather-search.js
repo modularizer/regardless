@@ -36,6 +36,58 @@ function link(path, address) {
   }
   return target.href;
 }
+/** Render the same checked weather tiles and charts in the weather card or in chat. */
+export function paintWeatherResearch(body, presentation, onOpen) {
+  const cards = el("div",undefined,"weather-research-grid");
+  for (const tile of (Array.isArray(presentation.tiles) ? presentation.tiles : []).slice(0,6)) {
+    const card = el("article",undefined,"weather-research-tile");
+    const effect = ["snow","rain","wind","clear"].includes(tile.effect) ? tile.effect : "";
+    if (effect) card.dataset.weather=effect;
+    const value=el("strong",cleanAskLanguage(tile.value),"weather-research-value");
+    if(tile.unit) value.append(el("span",cleanAskLanguage(tile.unit),"weather-research-unit"));
+    card.append(el("h2",cleanAskLanguage(tile.label),"weather-research-label"),value);
+    const valid = date=>typeof date==="string" && /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date));
+    if(valid(tile.date)) card.append(el("time",labelDate(tile.date),"weather-research-date"));
+    else if(valid(tile.from) && valid(tile.until)) card.append(el("small",labelDate(tile.from) + " to " + labelDate(tile.until),"weather-research-date"));
+    card.append(el("small",[cleanAskLanguage(tile.source),cleanAskLanguage(tile.note)].filter(Boolean).join(" · "),"weather-research-note"));
+    if (effect && effect!=="clear" && tile.value!=="—" && Number(tile.value.replaceAll(",",""))>0)
+      appendMatchWeather(card,effect);
+    if(onOpen && (valid(tile.date) || typeof tile.path==="string" && /^\/[a-z0-9./+-]{1,450}$/i.test(tile.path))) {
+      const action=el("button",undefined,"weather-research-open");
+      action.type="button";
+      const contextual=valid(tile.date);
+      action.setAttribute("aria-label",contextual ? "Show weather around " + labelDate(tile.date) : "Open " + cleanAskLanguage(tile.label));
+      action.title=contextual ? "Show nearby days" : "Open result";
+      const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+      const path=document.createElementNS(svg.namespaceURI,"path");
+      svg.setAttribute("viewBox","0 0 24 24");
+      svg.setAttribute("aria-hidden","true");
+      path.setAttribute("d","M13 5h6v6m0-6-8 8m7 0v6H5V6h6");
+      svg.append(path);action.append(svg);
+      action.onclick=()=>onOpen(tile);
+      card.append(action);
+    }
+    cards.append(card);
+  }
+  body.replaceChildren();
+  const charts=el("div",undefined,"weather-ask-chart-grid");
+  for(const chart of (Array.isArray(presentation.charts) ? presentation.charts : []).slice(0,4)){
+    const figure=makeAskChart(chart,(date,location)=>onOpen?.({date,location}));
+    if(figure)charts.append(figure);
+  }
+  if(charts.childElementCount)body.append(charts);
+  if(presentation.gridCard && onOpen){
+    const grid=el("button","Open weather grid","weather-ask-chart-grid-link");grid.type="button";
+    grid.onclick=()=>onOpen({card:presentation.gridCard});body.append(grid);
+  }
+  if(cards.childElementCount) body.append(cards);
+  if(typeof presentation.detail==="string" && cleanAskLanguage(presentation.detail)) {
+    const detail=el("div",undefined,"weather-research-detail");
+    paintResearchReply(detail,presentation.detail);
+    body.append(detail);
+  }
+}
+
 export function mountHomeWeatherSearch({ panel, path: initialPath, fetchData, today, place, query, elevation, address, nameToSource, focusWeatherWeek }) {
   const status = panel.querySelector("[data-weather-search-status]");
   const title = panel.querySelector("h1");
@@ -333,14 +385,14 @@ export function mountHomeWeatherSearch({ panel, path: initialPath, fetchData, to
         (failures ? " Some archive records couldn’t be checked." : "") };
   }
 
-  async function run(path = initialPath, parentSignal) {
+  async function run(path = initialPath, parentSignal, { reveal = true } = {}) {
     request?.abort();
     const controller = new AbortController();
     request = controller;
     if (parentSignal?.aborted) return;
     const signal = parentSignal ? AbortSignal.any([controller.signal, parentSignal]) : controller.signal;
     const here = place();
-    panel.hidden = false;
+    if (reveal) panel.hidden = false;
     panel.removeAttribute("data-chart-only");
     body.replaceChildren();
     examples.hidden = true;
@@ -691,7 +743,7 @@ export function mountHomeWeatherSearch({ panel, path: initialPath, fetchData, to
           a.href = link(item.day.date, address);
           a.dataset.askDay = item.day.date;
           a.append(el("small", labelDate(item.day.date), "last-snow-source"), el("strong", item.values.join(" · ")),
-            el("small", item.day.kind === "estimate" ? "Historical estimate" : "Station readings", "last-snow-source"));
+            el("small", item.day.kind === "estimate" ? "Historical estimate" : item.day.source || "Station readings", "last-snow-source"));
           if (item.day.source) a.title = item.day.source;
           entry.append(a);
           sequence.append(entry);
@@ -763,12 +815,14 @@ export function mountHomeWeatherSearch({ panel, path: initialPath, fetchData, to
       kind: search.estimate ? "Historical estimate" : first.day.reportKind === "storm" ? "Measured within 24h" : "Measured",
       note, effect,
     } : null;
+    const stationNames=new Set([first.day,...(first.next ?? []).map(item=>item.day)].filter(day=>day.kind==="station" && day.source).map(day=>day.source));
+    const mixedStations=stationNames.size>1 ? " These readings come from more than one nearby station." : "";
     return { ...(showMatch ? { date: first.day.date, match: first.day } : {}), ...(preview ? { preview } : {}),
       message: direction + ": " + labelDate(first.day.date) + " · " + first.values.join(" · ")
       + source + (first.next?.length ? "; " + first.next.map(item =>
-        labelDate(item.day.date) + " · " + item.values.join(" · ") + (item.day.kind === "estimate" ? " (historical estimate)" : "")).join("; ") : "")
+        labelDate(item.day.date) + " · " + item.values.join(" · ") + (item.day.kind === "estimate" ? " (historical estimate)" : item.day.source && stationNames.size>1 ? " ("+item.day.source+")" : "")).join("; ") : "")
       + (first.day.reportKind === "storm" ? " within 24 hours." : ".")
-      + caveat + (!search.rolling && matches.length > 1 ? " " + (matches.length - 1) + " more in the card." : "") };
+      + mixedStations + caveat + (!search.rolling && matches.length > 1 ? " " + (matches.length - 1) + " more in the card." : "") };
   }
   run.showResearch = (presentation, onOpen) => {
     request?.abort();
@@ -782,54 +836,7 @@ export function mountHomeWeatherSearch({ panel, path: initialPath, fetchData, to
       cleanAskLanguage(presentation.title) || "Weather research";
     status.textContent = onlyCharts ? "" : cleanAskLanguage(presentation.place);
     status.classList.remove("weather-search-answer");
-    const cards = el("div",undefined,"weather-research-grid");
-    for (const tile of (Array.isArray(presentation.tiles) ? presentation.tiles : []).slice(0,6)) {
-      const card = el("article",undefined,"weather-research-tile");
-      const effect = ["snow","rain","wind","clear"].includes(tile.effect) ? tile.effect : "";
-      if (effect) card.dataset.weather=effect;
-      const value=el("strong",cleanAskLanguage(tile.value),"weather-research-value");
-      if(tile.unit) value.append(el("span",cleanAskLanguage(tile.unit),"weather-research-unit"));
-      card.append(el("h2",cleanAskLanguage(tile.label),"weather-research-label"),value);
-      const valid = date=>typeof date==="string" && /^\d{4}-\d\d-\d\d$/.test(date) && Number.isFinite(Date.parse(date));
-      if(valid(tile.date)) card.append(el("time",labelDate(tile.date),"weather-research-date"));
-      else if(valid(tile.from) && valid(tile.until)) card.append(el("small",labelDate(tile.from) + " to " + labelDate(tile.until),"weather-research-date"));
-      card.append(el("small",[cleanAskLanguage(tile.source),cleanAskLanguage(tile.note)].filter(Boolean).join(" · "),"weather-research-note"));
-      if (effect && effect!=="clear" && tile.value!=="—" && Number(tile.value.replaceAll(",",""))>0)
-        appendMatchWeather(card,effect);
-      if(onOpen && (valid(tile.date) || typeof tile.path==="string" && /^\/[a-z0-9./+-]{1,450}$/i.test(tile.path))) {
-        const action=el("button",undefined,"weather-research-open");
-        action.type="button";
-        const contextual=valid(tile.date);
-        action.setAttribute("aria-label",contextual ? "Show weather around " + labelDate(tile.date) : "Open " + cleanAskLanguage(tile.label));
-        action.title=contextual ? "Show nearby days" : "Open result";
-        const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
-        const path=document.createElementNS(svg.namespaceURI,"path");
-        svg.setAttribute("viewBox","0 0 24 24");
-        svg.setAttribute("aria-hidden","true");
-        path.setAttribute("d","M13 5h6v6m0-6-8 8m7 0v6H5V6h6");
-        svg.append(path);action.append(svg);
-        action.onclick=()=>onOpen(tile);
-        card.append(action);
-      }
-      cards.append(card);
-    }
-    body.replaceChildren();
-    const charts=el("div",undefined,"weather-ask-chart-grid");
-    for(const chart of (Array.isArray(presentation.charts) ? presentation.charts : []).slice(0,4)){
-      const figure=makeAskChart(chart,(date,location)=>onOpen?.({date,location}));
-      if(figure)charts.append(figure);
-    }
-    if(charts.childElementCount)body.append(charts);
-    if(presentation.gridCard && onOpen){
-      const grid=el("button","Open weather grid","weather-ask-chart-grid-link");grid.type="button";
-      grid.onclick=()=>onOpen({card:presentation.gridCard});body.append(grid);
-    }
-    if(cards.childElementCount) body.append(cards);
-    if(typeof presentation.detail==="string" && cleanAskLanguage(presentation.detail)) {
-      const detail=el("div",undefined,"weather-research-detail");
-      paintResearchReply(detail,presentation.detail);
-      body.append(detail);
-    }
+    paintWeatherResearch(body, presentation, onOpen);
   };
   run.showReadingContext = showReadingContext;
   return run;

@@ -1,5 +1,7 @@
--- Regardless PostgreSQL schema. Apply once to a new, empty, dedicated database.
+-- Regardless fresh PostgreSQL baseline. Apply once to an empty, dedicated database.
+-- Statements from the original migrations are preserved in their original order.
 
+-- Original migration 0001_event_runtime.sql
 -- Durable event/outbox and autonomous work foundation. Apply in a transaction.
 CREATE TABLE IF NOT EXISTS agent_runs (
   id uuid PRIMARY KEY,
@@ -75,6 +77,7 @@ CREATE TABLE IF NOT EXISTS automation_firings (
 -- The outbox and domain event must be inserted in the same transaction as the domain mutation.
 
 
+-- Original migration 0002_weather_captures.sql
 -- Immutable payloads and capture receipts. No UPDATE or DELETE in application code.
 CREATE TABLE IF NOT EXISTS forecast_capture_payloads (
   source_sha256 text PRIMARY KEY CHECK (source_sha256 ~ '^[a-f0-9]{64}$'),
@@ -96,6 +99,7 @@ CREATE TABLE IF NOT EXISTS forecast_captures (
 CREATE INDEX IF NOT EXISTS forecast_captures_explore_idx ON forecast_captures (owner_id, location_key, retrieved_at DESC);
 
 
+-- Original migration 0003_webcam_archive.sql
 -- Authorized webcam snapshots. The image itself is PostgreSQL bytea, not a remote URL.
 CREATE TABLE IF NOT EXISTS webcam_images (
   sha256 text PRIMARY KEY CHECK (sha256 ~ '^[a-f0-9]{64}$'),
@@ -123,6 +127,7 @@ CREATE TABLE IF NOT EXISTS webcam_captures (
 CREATE INDEX IF NOT EXISTS webcam_captures_day_idx ON webcam_captures(owner_id, acquired_at DESC);
 
 
+-- Original migration 0004_environment_archive.sql
 -- Environmental captures stay separate from weather models and observed station readings.
 CREATE TABLE IF NOT EXISTS environment_payloads (
   sha256 text PRIMARY KEY CHECK (sha256 ~ '^[a-f0-9]{64}$'),
@@ -144,6 +149,7 @@ CREATE INDEX IF NOT EXISTS environment_captures_replay_idx
   ON environment_captures(owner_id, location_key, source_id, retrieved_at DESC);
 
 
+-- Original migration 0005_surface_archive.sql
 -- Additional archived sources share the append-only environmental receipt store.
 ALTER TABLE environment_captures
   DROP CONSTRAINT IF EXISTS environment_captures_source_id_check;
@@ -153,6 +159,7 @@ ALTER TABLE environment_captures
   ));
 
 
+-- Original migration 0006_storm_observations.sql
 -- Owner imports for sources that carry explicit hail measurements or verified storm reports.
 CREATE TABLE IF NOT EXISTS storm_observations (
   id uuid PRIMARY KEY,
@@ -176,6 +183,7 @@ CREATE TABLE IF NOT EXISTS storm_observations (
 CREATE INDEX IF NOT EXISTS storm_observations_time ON storm_observations(owner_id,valid_at DESC);
 
 
+-- Original migration 0007_raster_archive.sql
 -- Georeferenced observations and model frames share the validated image byte store.
 CREATE TABLE raster_captures (
   id uuid PRIMARY KEY,
@@ -201,6 +209,7 @@ CREATE UNIQUE INDEX raster_frame_identity_idx ON raster_captures
 CREATE INDEX raster_day_idx ON raster_captures(owner_id, valid_at);
 
 
+-- Original migration 0008_alert_notices.sql
 -- Owner-authorized copies of issued notices. This is a history, not a warning channel.
 CREATE TABLE IF NOT EXISTS alert_notices (
   id uuid PRIMARY KEY,
@@ -223,6 +232,7 @@ CREATE TABLE IF NOT EXISTS alert_notices (
 CREATE INDEX IF NOT EXISTS alert_notices_time ON alert_notices(owner_id,issued_at DESC);
 
 
+-- Original migration 0009_payload_codec.sql
 -- Preserve existing text rows; new rows may store their original UTF-8 bytes as gzip.
 -- Content hashes and foreign keys are unchanged. Image and raster payloads are not rewritten.
 ALTER TABLE forecast_capture_payloads
@@ -246,6 +256,7 @@ ALTER TABLE environment_payloads
     CHECK (octet_length(body_gzip) BETWEEN 20 AND 4000000);
 
 
+-- Original migration 0010_archive_check_receipts.sql
 -- Separately retain successful checks, including unchanged readings, without cloning payloads.
 CREATE TABLE IF NOT EXISTS archive_checks (
   id uuid PRIMARY KEY,
@@ -265,6 +276,7 @@ CREATE INDEX IF NOT EXISTS forecast_capture_version_idx ON forecast_captures(own
 CREATE INDEX IF NOT EXISTS environment_capture_version_idx ON environment_captures(owner_id,location_key,source_id,content_sha256);
 
 
+-- Original migration 0011_source_capture_jobs.sql
 -- Owner-local durable jobs. Candidate forecast rows aren't published until accepted.
 CREATE TABLE IF NOT EXISTS source_capture_jobs (
   id uuid PRIMARY KEY,
@@ -294,10 +306,12 @@ CREATE TABLE IF NOT EXISTS source_capture_pending_images (
 );
 
 
+-- Original migration 0012_weather_gov_forecast.sql
 ALTER TABLE forecast_captures DROP CONSTRAINT forecast_captures_source_id_check;
 ALTER TABLE forecast_captures ADD CONSTRAINT forecast_captures_source_id_check CHECK (source_id IN ('open-meteo', 'weather-gov'));
 
 
+-- Original migration 0013_personal_weather.sql
 -- Self-hosted owner's manual observations and forecasts are never official station readings.
 CREATE TABLE IF NOT EXISTS personal_weather_entries (
   id uuid PRIMARY KEY,
@@ -323,6 +337,7 @@ CREATE TABLE IF NOT EXISTS personal_weather_entries (
 CREATE INDEX IF NOT EXISTS personal_weather_day_idx ON personal_weather_entries(owner_id,location_key,valid_at DESC);
 
 
+-- Original migration 0014_local_thermostats.sql
 -- Owner-configured Daikin One Local API connections and read-only snapshots.
 CREATE TABLE IF NOT EXISTS local_thermostats (
   id uuid PRIMARY KEY,
@@ -345,6 +360,7 @@ CREATE TABLE IF NOT EXISTS local_thermostat_readings (
 CREATE INDEX IF NOT EXISTS local_thermostat_readings_recent ON local_thermostat_readings(thermostat_id,observed_at DESC);
 
 
+-- Original migration 0015_home_assistant_sensors.sql
 -- Owner-local, read-only Home Assistant sources. Bearer credentials are never stored.
 CREATE TABLE IF NOT EXISTS home_assistant_sources (
   id uuid PRIMARY KEY,
@@ -370,6 +386,7 @@ CREATE TABLE IF NOT EXISTS home_assistant_readings (
 CREATE INDEX IF NOT EXISTS home_assistant_reading_idx ON home_assistant_readings(source_id,observed_at DESC);
 
 
+-- Original migration 0016_local_sensor_imports.sql
 CREATE TABLE IF NOT EXISTS local_sensor_sources (
   id text PRIMARY KEY CHECK (id ~ '^[a-z0-9][a-z0-9-]{0,47}$'),
   label text NOT NULL CHECK(length(label) BETWEEN 1 AND 100),
@@ -385,6 +402,7 @@ CREATE TABLE IF NOT EXISTS local_sensor_readings (
 );
 
 
+-- Original migration 0017_webcam_classifications.sql
 -- Private webcam-derived qualitative weather records, not station measurements.
 CREATE TABLE IF NOT EXISTS webcam_classifications (
   id uuid PRIMARY KEY,
@@ -408,6 +426,7 @@ CREATE INDEX IF NOT EXISTS webcam_classifications_recorded ON webcam_classificat
 CREATE UNIQUE INDEX IF NOT EXISTS webcam_classifications_active ON webcam_classifications(capture_id,classifier,version,method) WHERE state IN ('pending','review','recorded');
 
 
+-- Original migration 0018_verified_snow_outcomes.sql
 -- Explicitly observed daily snowfall; no inference from snow cover/depth or forecasts.
 CREATE TABLE IF NOT EXISTS verified_snow_outcomes (
   id uuid PRIMARY KEY,
@@ -424,6 +443,7 @@ CREATE TABLE IF NOT EXISTS verified_snow_outcomes (
 );
 
 
+-- Original migration 0019_personal_wardrobe.sql
 CREATE TABLE IF NOT EXISTS personal_wardrobe_items (
   id uuid PRIMARY KEY,
   owner_id text NOT NULL,
@@ -473,6 +493,7 @@ CREATE TABLE IF NOT EXISTS personal_wardrobe_photos (
 );
 
 
+-- Original migration 0020_personal_outfit_hair.sql
 -- Optional private snapshots, independent of reusable wardrobe catalog items.
 ALTER TABLE personal_weather_entries
   ADD COLUMN hair_length text NOT NULL DEFAULT '' CHECK(length(hair_length)<=80 AND (kind='observation' OR hair_length='')),
@@ -484,6 +505,7 @@ ALTER TABLE personal_weather_entries ADD CONSTRAINT personal_weather_has_content
     OR jsonb_array_length(wardrobe)>0 OR hair_length<>'' OR facial_hair<>'');
 
 
+-- Original migration 0021_personal_water_conditions.sql
 ALTER TABLE personal_weather_entries
   ADD COLUMN marine jsonb NOT NULL DEFAULT '{}'::jsonb CHECK(jsonb_typeof(marine)='object'),
   ADD COLUMN lake_ice jsonb NOT NULL DEFAULT '{}'::jsonb
@@ -495,6 +517,7 @@ ALTER TABLE personal_weather_entries ADD CONSTRAINT personal_weather_has_content
     OR jsonb_array_length(wardrobe)>0 OR hair_length<>'' OR facial_hair<>'' OR marine<>'{}'::jsonb OR lake_ice<>'{}'::jsonb);
 
 
+-- Original migration 0022_marine_provider_captures.sql
 -- Optional owner-operated marine history. Exact provider payloads and retrieval receipts are separate.
 CREATE TABLE marine_capture_payloads (
   source text NOT NULL CHECK(source IN ('open-meteo-marine','noaa-coops')),
@@ -530,6 +553,7 @@ CREATE INDEX marine_capture_receipts_place_idx
   ON marine_capture_receipts(owner_id, source, place_key, retrieved_at DESC, id DESC);
 
 
+-- Original migration 0023_custom_metrics.sql
 -- Private reusable numeric metrics. Each weather record keeps its own definition snapshot.
 CREATE TABLE personal_custom_metrics (
   owner_id text NOT NULL,
@@ -553,6 +577,7 @@ ALTER TABLE personal_weather_entries ADD CONSTRAINT personal_weather_has_content
     OR jsonb_array_length(custom_metrics)>0);
 
 
+-- Original migration 0024_sports_archive.sql
 -- Private route geometry is read only for a selected report, not in the default history rows.
 CREATE TABLE sports_reports (
   owner_id text NOT NULL,
@@ -568,6 +593,7 @@ CREATE TABLE sports_reports (
 CREATE INDEX sports_reports_recent_idx ON sports_reports(owner_id, occurred_at DESC, recorded_at DESC);
 
 
+-- Original migration 0025_sports_report_photos.sql
 CREATE TABLE sports_report_photos (
   owner_id text NOT NULL,
   report_id uuid NOT NULL,
@@ -582,6 +608,7 @@ CREATE TABLE sports_report_photos (
 );
 
 
+-- Original migration 0026_grooming_feeds.sql
 -- This is a private archive for authorized grooming feed exports, not a provider scraper.
 CREATE TABLE grooming_feed_payloads (
   sha256 text PRIMARY KEY CHECK(sha256 ~ '^[0-9a-f]{64}$'),
@@ -608,6 +635,7 @@ CREATE INDEX grooming_feed_source_receipts_idx ON grooming_feed_receipts(source_
 CREATE INDEX grooming_feed_revision_checks_idx ON grooming_feed_receipt_events(revision_id,receipt_id);
 
 
+-- Original migration 0027_astronomy_archive.sql
 -- Optional immutable daily ephemerides, never station or observer weather readings.
 CREATE TABLE personal_astronomy_days (
   id uuid PRIMARY KEY,
@@ -623,6 +651,7 @@ CREATE TABLE personal_astronomy_days (
 );
 
 
+-- Original migration 0028_aurora_forecasts.sql
 -- Global NOAA SWPC model runs: compressed exact source and a compact searchable grid.
 CREATE TABLE aurora_forecast_payloads (
   sha256 text PRIMARY KEY CHECK(sha256 ~ '^[a-f0-9]{64}$'),
@@ -645,6 +674,7 @@ CREATE INDEX aurora_forecast_valid_idx ON aurora_forecast_payloads(valid_at);
 CREATE INDEX aurora_forecast_retrieval_idx ON aurora_forecast_receipts(retrieved_at DESC);
 
 
+-- Original migration 0029_aurora_observations.sql
 -- Owner-reported sky observations are not forecast values, geomagnetic indices, or public reports.
 CREATE TABLE personal_aurora_observations (
   owner_id      text NOT NULL,
@@ -665,6 +695,7 @@ CREATE TABLE personal_aurora_observations (
 CREATE INDEX personal_aurora_day_idx ON personal_aurora_observations(owner_id, location_key, observed_at DESC);
 
 
+-- Original migration 0030_checkins.sql
 CREATE TABLE personal_checkins (
   owner_id text NOT NULL,
   id uuid NOT NULL,
@@ -680,6 +711,7 @@ CREATE TABLE personal_checkins (
 CREATE INDEX personal_checkin_due_idx ON personal_checkins(owner_id,due_at) WHERE completed_at IS NULL;
 
 
+-- Original migration 0031_agent_registry.sql
 CREATE TABLE agent_registry (
   owner_id text NOT NULL,
   id uuid NOT NULL,
@@ -690,6 +722,7 @@ CREATE TABLE agent_registry (
 );
 
 
+-- Original migration 0032_checkin_wake_receipts.sql
 -- A wake is distinct from acknowledgement. Do not advance recurring due dates here.
 CREATE TABLE personal_checkin_wakes (
   owner_id text NOT NULL,
@@ -702,6 +735,7 @@ CREATE TABLE personal_checkin_wakes (
 );
 
 
+-- Original migration 0033_custom_reports.sql
 CREATE TABLE custom_reports (
   owner_id text NOT NULL,
   id uuid NOT NULL,
@@ -713,6 +747,7 @@ CREATE TABLE custom_reports (
 CREATE INDEX custom_reports_recent_idx ON custom_reports(owner_id,created_at DESC,id);
 
 
+-- Original migration 0034_household_profiles.sql
 -- Local household personas share the instance; all existing personal records remain with the primary profile.
 CREATE TABLE household_profiles (
   id text PRIMARY KEY CHECK (id = 'self-hosted' OR id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'),
@@ -726,6 +761,7 @@ CREATE UNIQUE INDEX household_name_ci ON household_profiles(lower(name));
 CREATE INDEX household_checkins_due_idx ON personal_checkins(due_at,owner_id) WHERE completed_at IS NULL;
 
 
+-- Original migration 0035_forecast_change_watches.sql
 -- Explicit opt-in, one Weather.gov hourly target per watch.
 CREATE TABLE forecast_change_watches (
   owner_id text NOT NULL REFERENCES household_profiles(id) ON DELETE RESTRICT,
@@ -770,6 +806,7 @@ CREATE TABLE forecast_change_notices (
 CREATE INDEX forecast_change_notices_owner_idx ON forecast_change_notices(owner_id,detected_at DESC,id);
 
 
+-- Original migration 0036_verified_daily_highs.sql
 -- Explicit owner-verified full-local-day air-temperature maxima, not model output, spot readings or apparent temperature.
 CREATE TABLE IF NOT EXISTS verified_daily_highs (
   id uuid PRIMARY KEY,
@@ -791,6 +828,7 @@ CREATE TABLE IF NOT EXISTS verified_daily_highs (
 );
 
 
+-- Original migration 0037_forecast_trust_policies.sql
 -- One reviewed ordered trust policy per household profile; no default source is rewarded by storage.
 CREATE TABLE forecast_trust_policies (
   owner_id text PRIMARY KEY REFERENCES household_profiles(id),
@@ -801,6 +839,7 @@ CREATE TABLE forecast_trust_policies (
 );
 
 
+-- Original migration 0038_installed_ai_approvals.sql
 -- A local operator's explicit decision, bound to the selected executable identity.
 CREATE TABLE installed_ai_approvals (
   tool_id text PRIMARY KEY CHECK (tool_id IN ('codex', 'claude', 'gemini')),
@@ -811,6 +850,7 @@ CREATE TABLE installed_ai_approvals (
 );
 
 
+-- Original migration 0039_local_browser_admin.sql
 -- One self-hosted operator enrollment; no browser cookie token is stored in plaintext.
 CREATE TABLE local_browser_admin (
   singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
@@ -820,6 +860,7 @@ CREATE TABLE local_browser_admin (
 );
 
 
+-- Original migration 0040_weather_report_references.sql
 -- Public evidence references are separate from observations, forecasts and measurements.
 CREATE TABLE weather_report_references (
   owner_id text NOT NULL REFERENCES household_profiles(id) ON DELETE CASCADE,
@@ -837,6 +878,7 @@ CREATE TABLE weather_report_references (
 CREATE INDEX weather_report_references_recent ON weather_report_references(owner_id,saved_at DESC);
 
 
+-- Original migration 0041_personal_home_layout.sql
 -- Profile-owned preferences. The HTTP boundary validates exact catalog IDs and safe static bookmark routes.
 CREATE TABLE personal_home_layouts (
   owner_id text PRIMARY KEY REFERENCES household_profiles(id) ON DELETE CASCADE,
@@ -853,6 +895,7 @@ CREATE TABLE personal_home_layouts (
 );
 
 
+-- Original migration 0042_home_assets.sql
 CREATE TABLE personal_home_assets (
   id uuid PRIMARY KEY,
   owner_id text NOT NULL REFERENCES household_profiles(id) ON DELETE CASCADE,
@@ -864,6 +907,7 @@ CREATE TABLE personal_home_assets (
 );
 
 
+-- Original migration 0043_web_push.sql
 -- Browser Web Push subscriptions are secrets. Only private owner-scoped server routes may access them.
 CREATE TABLE web_push_subscriptions (
   id uuid PRIMARY KEY,
@@ -879,6 +923,7 @@ CREATE TABLE web_push_subscriptions (
 CREATE INDEX web_push_subscriptions_owner_idx ON web_push_subscriptions(owner_id,updated_at DESC);
 
 
+-- Original migration 0044_radar_raster_metadata.sql
 -- Generic imagery remains unchanged; only explicitly imported, cataloged radar has radar metadata.
 ALTER TABLE raster_captures ADD COLUMN radar_metadata jsonb;
 ALTER TABLE raster_captures ADD CONSTRAINT raster_radar_metadata_shape CHECK (
@@ -920,7 +965,7 @@ CROSS JOIN LATERAL (
 COMMENT ON VIEW saved_public_weather_report_evidence IS
   'Latest 40 public report references per owner, always unverified and never measurements.';
 
--- Schema baseline marker; repeated setup checks it instead of replaying DDL.
+-- Initial baseline marker; repeated setup checks it instead of replaying DDL.
 CREATE TABLE regardless_schema_baseline (
   version integer PRIMARY KEY CHECK (version = 1)
 );
@@ -1021,207 +1066,3 @@ CREATE INDEX IF NOT EXISTS personal_calendar_events_recurring_idx
   ON personal_calendar_events (owner_id) WHERE event ? 'repeat';
 -- END PERSONAL CALENDAR EVENTS
 
-
--- Index existing immutable provider receipts by request parameters excluding the date interval.
--- Full request-key verification and actual payload coverage are checked before use.
-CREATE OR REPLACE FUNCTION weather_archive_range_shape(provider text)
-RETURNS text LANGUAGE sql IMMUTABLE STRICT PARALLEL SAFE AS $$
-  SELECT split_part(provider, '?', 1) || '?' || COALESCE((
-    SELECT string_agg(normalized, '&' ORDER BY normalized COLLATE "C")
-    FROM (
-      SELECT CASE WHEN split_part(part, '=', 1) IN ('daily', 'hourly')
-        THEN split_part(part, '=', 1) || '=' ELSE part END AS normalized
-      FROM regexp_split_to_table(split_part(provider, '?', 2), '&') AS p(part)
-      WHERE split_part(part, '=', 1) NOT IN ('start_date', 'end_date')
-    ) AS parts
-  ), '')
-$$;
-
-CREATE INDEX IF NOT EXISTS provider_response_range_shape
-  ON provider_response_receipts (md5(weather_archive_range_shape(provider_url)), retrieved_at DESC)
-  WHERE status = 200 AND (
-    provider_url LIKE 'https://archive-api.open-meteo.com/v1/archive?%'
-    OR provider_url LIKE 'https://previous-runs-api.open-meteo.com/v1/forecast?%'
-  );
-
--- Derived, replaceable daily readings. The raw provider receipts remain immutable.
-CREATE TABLE IF NOT EXISTS weather_day_blocks (
-  place_key text NOT NULL, series text NOT NULL, first_day date NOT NULL,
-  through_day date NOT NULL, checked_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz,
-  CHECK (first_day <= through_day),
-  PRIMARY KEY (place_key, series, first_day)
-);
-
-CREATE TABLE IF NOT EXISTS weather_day_readings (
-  place_key text NOT NULL, series text NOT NULL, first_day date NOT NULL,
-  ordinal integer NOT NULL, date date NOT NULL, reading jsonb NOT NULL,
-  snowfall_cm double precision GENERATED ALWAYS AS ((reading->>'snowfallCm')::double precision) STORED,
-  rain_mm double precision GENERATED ALWAYS AS ((reading->>'rainMm')::double precision) STORED,
-  precipitation_mm double precision GENERATED ALWAYS AS ((reading->>'precipitationMm')::double precision) STORED,
-  high_c double precision GENERATED ALWAYS AS ((reading->>'high')::double precision) STORED,
-  low_c double precision GENERATED ALWAYS AS ((reading->>'low')::double precision) STORED,
-  wind_kmh double precision GENERATED ALWAYS AS ((reading->>'windKmh')::double precision) STORED,
-  gust_kmh double precision GENERATED ALWAYS AS ((reading->>'gustKmh')::double precision) STORED,
-  PRIMARY KEY (place_key, series, first_day, ordinal),
-  FOREIGN KEY (place_key, series, first_day) REFERENCES weather_day_blocks ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS weather_day_search ON weather_day_readings (place_key, series, date DESC);
-CREATE INDEX IF NOT EXISTS weather_day_snow_search ON weather_day_readings (place_key, series, snowfall_cm, date DESC)
-  WHERE snowfall_cm IS NOT NULL;
-CREATE INDEX IF NOT EXISTS weather_day_rain_search ON weather_day_readings (place_key, series, rain_mm, date DESC)
-  WHERE rain_mm IS NOT NULL;
-CREATE INDEX IF NOT EXISTS weather_day_precip_search ON weather_day_readings (place_key, series, precipitation_mm, date DESC)
-  WHERE precipitation_mm IS NOT NULL;
-CREATE INDEX IF NOT EXISTS weather_day_high_search ON weather_day_readings (place_key, series, high_c, date DESC)
-  WHERE high_c IS NOT NULL;
-CREATE INDEX IF NOT EXISTS weather_day_low_search ON weather_day_readings (place_key, series, low_c, date DESC)
-  WHERE low_c IS NOT NULL;
-CREATE INDEX IF NOT EXISTS weather_day_wind_search ON weather_day_readings (place_key, series, wind_kmh, date DESC)
-  WHERE wind_kmh IS NOT NULL;
-CREATE INDEX IF NOT EXISTS weather_day_gust_search ON weather_day_readings (place_key, series, gust_kmh, date DESC)
-  WHERE gust_kmh IS NOT NULL;
-
-CREATE OR REPLACE VIEW weather_daily_history WITH (security_invoker = true) AS
-SELECT r.place_key, r.series, r.date, r.reading->>'kind' AS kind, r.reading->>'source' AS source,
-  r.reading->>'reportKind' AS report_kind, r.snowfall_cm, r.rain_mm, r.precipitation_mm,
-  r.high_c, r.low_c, r.wind_kmh, r.gust_kmh, b.checked_at, b.through_day
-FROM weather_day_readings r JOIN weather_day_blocks b USING (place_key, series, first_day);
-
--- Rebuildable per-value index. Keep original response bytes and receipt times.
-CREATE TABLE IF NOT EXISTS weather_archive_index_batches (
-  archive_kind text NOT NULL CHECK (archive_kind IN ('provider','forecast')),
-  context_key text NOT NULL, payload_hash text NOT NULL, parser_version smallint NOT NULL,
-  provider text NOT NULL, state text NOT NULL CHECK (state IN ('indexed','empty','unsupported','failed')),
-  value_count integer NOT NULL CHECK (value_count >= 0),
-  indexed_at timestamptz NOT NULL DEFAULT now(),
-  PRIMARY KEY (archive_kind,context_key,payload_hash,parser_version)
-);
-CREATE TABLE IF NOT EXISTS weather_archive_values (
-  archive_kind text NOT NULL, context_key text NOT NULL, payload_hash text NOT NULL, parser_version smallint NOT NULL,
-  ordinal integer NOT NULL, kind text NOT NULL CHECK (kind IN ('observed','forecast','estimate')),
-  subject text NOT NULL, metric text NOT NULL, unit text,
-  numeric_value double precision, text_value text, boolean_value boolean,
-  -- Wall-clock times with unknown UTC offsets are not stamped as UTC.
-  valid_time_text text NOT NULL, valid_day date NOT NULL, valid_at timestamptz, timezone text,
-  issued_at timestamptz, model text, lead_days smallint,
-  grain text NOT NULL CHECK (grain IN ('hourly','daily','instant')),
-  CHECK (num_nonnulls(numeric_value,text_value,boolean_value)=1),
-  PRIMARY KEY (archive_kind,context_key,payload_hash,parser_version,ordinal),
-  FOREIGN KEY (archive_kind,context_key,payload_hash,parser_version)
-    REFERENCES weather_archive_index_batches ON DELETE CASCADE
-);
-CREATE INDEX IF NOT EXISTS weather_archive_values_subject_date ON weather_archive_values (subject,kind,metric,valid_day);
-CREATE INDEX IF NOT EXISTS weather_archive_values_subject_hour ON weather_archive_values (subject,metric,valid_at) WHERE valid_at IS NOT NULL;
-CREATE INDEX IF NOT EXISTS weather_archive_values_threshold ON weather_archive_values (subject,kind,metric,numeric_value,valid_day)
-  WHERE numeric_value IS NOT NULL;
-
-CREATE OR REPLACE VIEW weather_structured_archive_progress WITH (security_invoker = true) AS
-SELECT provider,state, count(*) AS payloads,sum(value_count) AS readings
-FROM weather_archive_index_batches WHERE parser_version=1 GROUP BY provider,state;
-
-CREATE OR REPLACE VIEW weather_structured_archive_receipts WITH (security_invoker = true) AS
-SELECT b.archive_kind,b.context_key,b.payload_hash,b.parser_version,b.provider,b.state,r.id,r.retrieved_at
-FROM weather_archive_index_batches b JOIN provider_response_receipts r
-  ON b.archive_kind='provider' AND b.context_key=r.request_key AND b.payload_hash=r.payload_sha256
-WHERE b.parser_version=1
-UNION ALL
-SELECT b.archive_kind,b.context_key,b.payload_hash,b.parser_version,b.provider,b.state,f.id,f.retrieved_at
-FROM weather_archive_index_batches b JOIN forecast_captures f
-  ON b.archive_kind='forecast' AND b.context_key=f.owner_id||'/'||f.location_key||'/'||f.source_id AND b.payload_hash=f.source_sha256
-WHERE b.parser_version=1;
-
-CREATE OR REPLACE FUNCTION notify_structured_weather_archive() RETURNS trigger
-LANGUAGE plpgsql AS $$
-BEGIN
-  PERFORM pg_notify('regardless_weather_archive_saved', '');
-  RETURN NULL;
-END
-$$;
-CREATE OR REPLACE TRIGGER structured_weather_provider_saved
-AFTER INSERT ON provider_response_receipts FOR EACH STATEMENT EXECUTE FUNCTION notify_structured_weather_archive();
-CREATE OR REPLACE TRIGGER structured_weather_forecast_saved
-AFTER INSERT ON forecast_captures FOR EACH STATEMENT EXECUTE FUNCTION notify_structured_weather_archive();
-
--- A retrieved forecast is not an observation or a model run with a known issue time.
-CREATE TABLE surf_series (
-  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  dataset text NOT NULL CHECK (dataset IN ('offshore','atmosphere','tide','beach-break','buoy')),
-  site_key text NOT NULL,
-  source text NOT NULL,
-  kind text NOT NULL CHECK (kind IN ('offshore-model','weather-model','tide-prediction','beach-break','observation')),
-  latitude double precision NOT NULL CHECK (latitude BETWEEN -90 AND 90),
-  longitude double precision NOT NULL CHECK (longitude BETWEEN -180 AND 180),
-  station_name text,
-  station_id text,
-  datum text CHECK (datum IN ('MSL','MLLW')),
-  issued_at timestamptz,
-  receipt_id uuid NOT NULL REFERENCES provider_response_receipts(id),
-  UNIQUE(dataset,site_key,receipt_id)
-);
-CREATE INDEX surf_series_latest ON surf_series(dataset,site_key,id DESC);
-CREATE TABLE surf_readings (
-  series_id bigint NOT NULL REFERENCES surf_series(id) ON DELETE CASCADE,
-  valid_at timestamptz NOT NULL,
-  wave_height_m real,
-  wave_period_s real,
-  wave_direction_deg real,
-  swell_height_m real,
-  swell_period_s real,
-  swell_direction_deg real,
-  wind_wave_height_m real,
-  sea_surface_temperature_c real,
-  sea_level_msl_m real,
-  air_temperature_c real,
-  wind_speed_ms real,
-  wind_direction_deg real,
-  gust_ms real,
-  tide_height_m real,
-  tide_stage text CHECK (tide_stage IN ('high','low')),
-  break_min_m real,
-  break_max_m real,
-  PRIMARY KEY(series_id,valid_at),
-  CHECK (break_max_m IS NULL OR break_min_m IS NULL OR break_max_m >= break_min_m)
-);
-CREATE INDEX surf_wave_threshold ON surf_readings(wave_height_m,valid_at) WHERE wave_height_m IS NOT NULL;
-CREATE INDEX surf_tide_at ON surf_readings(valid_at,tide_stage) WHERE tide_stage IS NOT NULL;
-CREATE VIEW surf_readings_with_provenance WITH (security_invoker=true) AS
-SELECT s.dataset,s.site_key,s.source,s.kind,s.latitude,s.longitude,s.station_name,s.station_id,s.datum,s.issued_at,
-       p.retrieved_at,p.provider_url,s.receipt_id,r.*
-FROM surf_series s JOIN provider_response_receipts p ON p.id=s.receipt_id JOIN surf_readings r ON r.series_id=s.id;
-
--- Quality and visibility are samples of particular properties, not a surf forecast or safety verdict.
-CREATE TABLE surf_water_samples (
-  provider text NOT NULL,
-  station_id text NOT NULL,
-  sample_id text NOT NULL,
-  sampled_day date NOT NULL,
-  sampled_at timestamptz,
-  metric text NOT NULL,
-  unit text,
-  value double precision,
-  qualifier text,
-  receipt_id uuid NOT NULL REFERENCES provider_response_receipts(id),
-  PRIMARY KEY(provider,station_id,sample_id,metric,receipt_id),
-  CHECK (value IS NOT NULL OR qualifier IS NOT NULL)
-);
-CREATE INDEX surf_water_samples_by_station ON surf_water_samples(station_id,metric,sampled_day DESC);
-CREATE TABLE surf_water_batches (
-  receipt_id uuid PRIMARY KEY REFERENCES provider_response_receipts(id),
-  indexed_at timestamptz NOT NULL DEFAULT now()
-);
-
--- Derived, disposable homepage read model. Provider receipts remain authoritative.
-CREATE TABLE IF NOT EXISTS public.home_weather_snapshot_rows (
-  cache_key text PRIMARY KEY,
-  payload jsonb NOT NULL,
-  materialized_at timestamptz NOT NULL,
-  fresh_until timestamptz NOT NULL,
-  discard_after timestamptz NOT NULL,
-  CHECK (fresh_until <= discard_after),
-  CHECK (jsonb_typeof(payload) = 'object')
-);
-CREATE INDEX IF NOT EXISTS home_weather_snapshot_age ON public.home_weather_snapshot_rows (materialized_at DESC,cache_key);
-CREATE MATERIALIZED VIEW IF NOT EXISTS public.home_weather_snapshots AS
-  SELECT cache_key,payload,materialized_at,fresh_until,discard_after
-  FROM public.home_weather_snapshot_rows;
-CREATE UNIQUE INDEX IF NOT EXISTS home_weather_snapshots_key ON public.home_weather_snapshots (cache_key);

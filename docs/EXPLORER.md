@@ -1,5 +1,5 @@
 # Forecast explorer
-The read-only explorer uses the existing Plat controller for the weather and geocoding endpoints. There is no UI timer or account system, and the event/outbox scaffolding is unchanged. The browser reloads data on explicit actions. Upstream requests are deduplicated, cached in memory, bounded by concurrency/timeout/size, and budgeted per instance. This budget is conservative but is not an upstream quota guarantee; the host's public IP may be shared and Open-Meteo weights large requests.
+The read-only explorer uses the existing Plat controller for the weather and geocoding endpoints. There is no UI timer, new account system, or change to the existing event/outbox scaffolding. The browser reloads data on explicit actions. Upstream requests are deduplicated, cached in memory, bounded by concurrency/timeout/size, and budgeted per instance. This budget is conservative but is not an upstream quota guarantee; the host's public IP may be shared and Open-Meteo weights large requests.
 
 | Feed | What it supplies | Terms and provenance |
 | --- | --- | --- |

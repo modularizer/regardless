@@ -1,9 +1,14 @@
 // The finite Ask shortcuts and the editable families of exact weather paths.
 export const askSlashCommands = [
+  {name:"access", description:"Issue a one-time code or revoke a remote password", action:"access"},
   {name:"connect", description:"Create or revoke an agent credential", action:"connect"},
   {name:"pair", description:"Pair this weather tab with an agent", action:"pair"},
   {name:"model", description:"Choose the Ask model", action:"model"},
   {name:"clear", description:"Save this chat and return home", action:"clear"},
+  {name:"home", description:"Return to today’s weather without clearing the chat", action:"app", command:"home"},
+  {name:"knots", description:"Open the knot library", action:"app", command:"knots"},
+  {name:"calendar", description:"Open upcoming events", action:"app", command:"calendar"},
+  {name:"guide", description:"Open the forecast-grid walkthrough", action:"app", command:"guide"},
   {name:"forecast", description:"Show the regular weather grid", path:"forecast grid"},
   {name:"today", description:"Open today’s weather details", path:"/today/day-overview"},
   {name:"tomorrow", description:"Open tomorrow’s weather details", path:"/tomorrow/day-overview"},

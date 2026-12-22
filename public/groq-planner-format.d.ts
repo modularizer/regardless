@@ -8,6 +8,7 @@ export function groqPlannerWire(input: {
   response_format?:ReturnType<typeof groqPlannerFormat>;
   tools?:{function:{name:string}}[];
   tool_choice?:object;
+  max_completion_tokens?:number;
   parallel_tool_calls?:boolean;
 };
-export function groqDecisionOutput(choice:unknown,allowedTools?:{function:{name:string}}[]|null):string|null;
+export function groqDecisionOutput(choice:unknown,allowedTools?:{function:{name:string}}[]|null,format?:unknown,today?:unknown):string|null;

@@ -1,6 +1,6 @@
 # Development contract
 
-Read README.md and docs/DEVELOPMENT.md before changing code. This file is authoritative for all humans and agents; CLAUDE.md points here.
+Read README.md, docs/DEVELOPMENT.md, docs/DECISIONS.md, and tracking/roadmap.md before changing code. This file is authoritative for all humans and agents; CLAUDE.md points here.
 
 ## Non-negotiable invariants
 
@@ -23,15 +23,16 @@ Regardless. Don’t alter quotes, data, tool inputs, or code.
 
 ## Working method
 
+- Pick a scoped item from tracking/roadmap.md; read dependencies and define acceptance evidence first. Prefer small, demonstrable vertical slices.
 - For bugs, reproduce and add regression tests before fixing. Run all relevant checks and exercise real workflows. Distinguish mocked provider fixtures from real provider responses.
-- Keep docs and test evidence in the same change.
-- TypeScript strict, type-aware lint, formatting, bounded modules, dependency boundaries, meaningful purpose comments and tests are mandatory. No `any`, unsafe casts, `@ts-ignore`, blanket lint disables, skipped tests or broad catch-and-ignore without a documented, narrowly justified exception.
+- Keep docs, architecture decisions, roadmap status, and actual evidence in the same change. Record meaningful design discussions and corrections in the repository.
+- TypeScript strict, type-aware lint, formatting, bounded modules, dependency boundaries, meaningful purpose comments and tests are mandatory once scaffolding exists. No `any`, unsafe casts, `@ts-ignore`, blanket lint disables, skipped tests or broad catch-and-ignore without a documented, narrowly justified exception.
 - Never use `--no-verify`, weaken coverage or CI thresholds, force push, reset destructively, commit secrets, or overwrite collaborators' work. Use focused conventional commits.
 - A feature is not done until implementation, tests, real verification, documentation and acceptance criteria are satisfied. State unresolved blockers explicitly.
 
 ## Language policy
 
-Default to TypeScript/Node.js for the implementation, but **do not treat TypeScript as mandatory for every future component**. Continuously assess whether Python would materially improve weather-model processing, historical analysis, specialized data ingestion or scientific workflows. Record evidence and tradeoffs before adding a second runtime; preserve clear service boundaries.
+Default to TypeScript/Node.js for the initial implementation, but **do not treat TypeScript as mandatory for every future component**. Continuously assess whether Python would materially improve weather-model processing, historical analysis, specialized data ingestion or scientific workflows. Record evidence and tradeoffs in docs/DECISIONS.md before adding a second runtime; preserve clear service boundaries.
 
 ## Universal AI and autonomous execution
 

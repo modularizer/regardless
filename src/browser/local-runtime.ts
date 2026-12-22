@@ -9,6 +9,7 @@ import { trailSyncRoute } from "../sync/trails.js";
 import { wardrobeSyncRoute } from "../sync/wardrobe.js";
 import { personalLogSyncRoute } from "../sync/personal-log.js";
 import { weatherSyncRoute } from "../sync/archive-sync.js";
+import { cloudflareAskPath } from "./cloudflare-question-model.js";
 import { homeAskModels } from "./history-plan-platform.js";
 import { planHomeAsk } from "../answer-tools/home-ask-plan.js";
 import { historicalAnswer } from "../answer-tools/history.js";
@@ -28,6 +29,7 @@ import { handleBrowserWebcam } from "./webcam-routes.js";
 import { handleBrowserRaster } from "./raster-archive.js";
 import { handleBrowserSports } from "./sports-routes.js";
 import { localPersonal } from "./personal-store.js";
+import { browserSurfCatalog,browserSurfForecast } from "./surf-forecast.js";
 import { installBrowserModelSettings } from "./question-model-settings.js";
 
 document.documentElement.dataset.runtime = "browser";
@@ -38,6 +40,7 @@ const nativeFetch = globalThis.fetch.bind(globalThis);
 const entry = document.currentScript;
 if (!(entry instanceof HTMLScriptElement)) throw new Error("Initialize the local weather runtime from its script.");
 const base = new URL("./", entry.src);
+const surfCatalog = browserSurfCatalog(base,nativeFetch);
 configureBrowserWeatherSql(new URL("local-weather-sql/worker.js", base));
 const assets = new Set(__BROWSER_BUILD_ASSETS__);
 const defaults: Record<string, unknown> = {
@@ -50,11 +53,8 @@ const json = (data: unknown, status = 200) => Response.json(data, { status, head
 async function readJSON(request: Request): Promise<unknown> {
   if (!request.body || request.headers.get("content-type")?.split(";")[0]?.trim().toLowerCase() !== "application/json")
     throw Object.assign(new Error("Expected JSON."), { status: 415 });
-  try {
-    return JSON.parse(new TextDecoder().decode(await boundedBytes(request.body, 128_000)));
-  } catch {
-    throw Object.assign(new Error("This request is too large or is not valid JSON."), { status: 400 });
-  }
+  try { return JSON.parse(new TextDecoder().decode(await boundedBytes(request.body, 128_000))); }
+  catch { throw Object.assign(new Error("This request is too large or is not valid JSON."), { status: 400 }); }
 }
 
 async function draft(input: unknown, owner: string) {
@@ -74,33 +74,15 @@ const browserPosts = new Map<string, (input: unknown, owner: string, signal?: Ab
   ["listCalendarEvents", (_input, owner) => localPersonal.calendarEvents(owner)],
   ["saveCalendarEvent", (input, owner) => localPersonal.saveCalendarEvent(owner, input)],
   ["deleteCalendarEvent", (input, owner) => localPersonal.deleteCalendarEvent(owner, input)],
-  [
-    "askOutfit",
-    (input, owner) =>
-      outfitAnswerWith(input, async (value) => {
-        const target = parseOutfitInput(value);
-        return evaluateOutfit(target, await localPersonal.outfitObservations(owner, target));
-      }),
-  ],
+  ["askOutfit", (input, owner) => outfitAnswerWith(input, async value => {
+    const target = parseOutfitInput(value);
+    return evaluateOutfit(target, await localPersonal.outfitObservations(owner, target));
+  })],
 ]);
 
 globalThis.fetch = async (input, options) => {
   const url = new URL(input instanceof Request ? input.url : input.toString(), document.baseURI);
-  if (
-    url.origin !== base.origin ||
-    !url.pathname.startsWith(base.pathname) ||
-    [
-      weatherSyncRoute,
-      rasterSyncRoute,
-      homeLayoutSyncRoute,
-      personalLogSyncRoute,
-      wardrobeSyncRoute,
-      trailSyncRoute,
-      webcamSyncRoute,
-      reportSyncRoute,
-      checkinSyncRoute,
-    ].some((route) => url.pathname === route)
-  )
+  if (url.pathname === cloudflareAskPath || url.origin !== base.origin || !url.pathname.startsWith(base.pathname) || [weatherSyncRoute, rasterSyncRoute, homeLayoutSyncRoute, personalLogSyncRoute, wardrobeSyncRoute, trailSyncRoute, webcamSyncRoute, reportSyncRoute, checkinSyncRoute].some(route => url.pathname === route))
     return nativeFetch(input, options);
   const route = url.pathname.slice(base.pathname.length);
   if (assets.has(route) || !route || route.endsWith("/")) return nativeFetch(input, options);
@@ -121,11 +103,13 @@ globalThis.fetch = async (input, options) => {
   const home = await handleBrowserHomeLayout(route, request);
   if (home) return home;
   if (method === "GET" && route === "homeAskModels") {
-    const models = (await homeAskModels()).map((model) => ({ ...model, local: model.id === "browser-device" }));
-    return json({ models, preferred: models.find((model) => model.local)?.id, superuser: false, runners: [] });
+    const models = (await homeAskModels()).map(model => ({ ...model, local: model.id === "browser-device" }));
+    return json({ models, preferred: models.find(model => model.local)?.id });
   }
   if (method === "GET" && Object.hasOwn(defaults, route)) return json(defaults[route]);
-  const handler = method === "GET" ? handlers.get(route) : undefined;
+  const handler = method === "GET" ? (
+    route === "homeSurfForecast" ? (query: Record<string, string>) => browserSurfForecast(query, surfCatalog) : handlers.get(route)
+  ) : undefined;
   const post = method === "POST" ? browserPosts.get(route) : undefined;
   const additional = browserAdditionalHandler(route, method, request.headers.get("x-regardless-profile") ?? primaryProfileId);
   if (!handler && !post && !additional)
@@ -148,10 +132,10 @@ globalThis.fetch = async (input, options) => {
     const rawStatus = cause && typeof cause === "object" && "status" in cause ? cause.status : null;
     const status = typeof rawStatus === "number" && rawStatus >= 400 && rawStatus <= 599 ? rawStatus : 503;
     const code = cause && typeof cause === "object" && "code" in cause ? cause.code : undefined;
-    const error =
-      (status < 500 || route === "askOutfit" || typeof code === "string") && cause instanceof Error
-        ? cause.message
-        : "The provider could not be reached directly and there is no usable saved result for this request.";
+    const error = ((status < 500 || route === "askOutfit" || typeof code === "string") && cause instanceof Error)
+      ? cause.message : "The provider could not be reached directly and there is no usable saved result for this request.";
     return json({ error, code: typeof code === "string" ? code : "weather_archive_browser_unavailable" }, status);
   }
 };
+
+

@@ -26,9 +26,9 @@ export function normalizeAskClarification(raw,{allowEstimate=false}={}) {
 }
 
 /** One interruption per request, never for an ordinary subjective ranking. */
-export function shouldAskClarification(raw,question,{answered=false,estimateMissing=false}={}) {
+export function shouldAskClarification(raw,question,{answered=false,estimateMissing=false,placeKnown=false}={}) {
   const ask=normalizeAskClarification(raw,{allowEstimate:estimateMissing});
-  if (!ask || answered) return null;
+  if (!ask || answered || (ask.reason==="place" && placeKnown)) return null;
   if (ask.reason==="estimate" && /\b(?:only (?:station|observed|measured)|(?:station|observed|measured|measurements) only|no estimates|not estimates|without estimates)\b/i.test(question))
     return null;
   if (ask.reason==="incompatible-scope" && /\b(?:biggest|worst|best|hottest|snowiest|wettest|rainiest|coldest|strongest|most intense|stormiest)\b/i.test(question))

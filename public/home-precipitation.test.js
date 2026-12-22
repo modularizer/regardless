@@ -1,4 +1,4 @@
-import { precipitationMarkCount } from "./weather-icon.js";
+import { hourlyPrecipitationCount, precipitationMarkCount } from "./weather-icon.js";
 import { expect, it } from "vitest";
 import { forecastPrecipitation, homeForecastIconReading } from "./home-precipitation.js";
 import { weatherAmountDetails } from "./home-weather-preview.js";
@@ -31,4 +31,16 @@ it("uses independent snow and rain amounts for their visible mark counts", () =>
   expect(precipitationMarkCount("snow", 4)).toBeGreaterThan(precipitationMarkCount("snow", 0.3));
   expect(precipitationMarkCount("rain", 12)).toBeGreaterThan(precipitationMarkCount("rain", 1));
   expect(precipitationMarkCount("snow", null)).toBe(1);
+});
+
+
+it("uses three hourly tiers without inventing a rate for zero or missing data", () => {
+  expect([null, 0, .8, 2, 9].map(mm => hourlyPrecipitationCount("rain", mm))).toEqual([0, 0, 1, 2, 3]);
+  expect([null, 0, .2, 1, 2].map(cm => hourlyPrecipitationCount("snow", cm))).toEqual([0, 0, 1, 2, 3]);
+});
+
+
+it("keeps the known overcast meaning of older cloudy records", () => {
+  expect(homeForecastIconReading({condition: "cloudy", temperature: 3}).condition).toBe("overcast");
+  expect(homeForecastIconReading({temperature: 3}).condition).toBe("");
 });

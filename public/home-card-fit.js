@@ -21,7 +21,7 @@ export function fitHomeWeatherCard(card, scroll) {
   buttonRow.setAttribute("role","group");
   buttonRow.setAttribute("aria-label","Weather card view");
   buttonRow.hidden=true;
-  let splitChoice="answer", scheduled=false, overflowDetails=null;
+  let splitChoice="answer", chosePane=false, scheduled=false, overflowDetails=null;
   for(const [key,label] of [["answer","Overview"],["forecast","Forecast"]]) {
     const button=document.createElement("button");
     button.type="button";
@@ -29,6 +29,7 @@ export function fitHomeWeatherCard(card, scroll) {
     button.textContent=label;
     button.onclick=()=>{
       splitChoice=key;
+      chosePane=true;
       layout();
     };
     buttonRow.append(button);
@@ -43,7 +44,6 @@ export function fitHomeWeatherCard(card, scroll) {
       overflowDetails.element.classList.remove("home-card-fit-extra");
       overflowDetails.button.hidden=true;
     }
-    const previous=card.dataset.fitPane;
     delete card.dataset.fitPane;
     delete card.dataset.fitRows;
     card.classList.remove("home-card-compact");
@@ -53,11 +53,12 @@ export function fitHomeWeatherCard(card, scroll) {
     buttonRow.hidden=true;
     if(!visible(card) || card.dataset.homeMode==="knots" || document.body.classList.contains("home-knots-open")) return;
 
-    const viewport=scroll.getBoundingClientRect();
+    const activeScroll=card.closest("[data-ask-messages]") ?? scroll;
+    const viewport=activeScroll.getBoundingClientRect();
     const visual=window.visualViewport;
     // The scroll area excludes the masthead and the live mobile composer.
     const bottom=Math.min(viewport.bottom,visual ? visual.offsetTop+visual.height : window.innerHeight);
-    const top=card.getBoundingClientRect().top + scroll.scrollTop;
+    const top=card.getBoundingClientRect().top + activeScroll.scrollTop;
     const room=Math.floor(bottom-top-8);
     if(room<=0) return;
     card.style.setProperty("--fit-card-room",room+"px");
@@ -73,7 +74,7 @@ export function fitHomeWeatherCard(card, scroll) {
       card.style.setProperty("--fit-plot-room",plotRoom+"px");
     } else card.style.removeProperty("--fit-plot-room");
     const track=()=>[card.querySelector("#home-period-chart"),card.querySelector("#home-forecast-history")].find(visible);
-    if(card.getBoundingClientRect().height<=room+1) { splitChoice="answer"; return; }
+    if(card.getBoundingClientRect().height<=room+1) { splitChoice="answer"; chosePane=false; return; }
     card.classList.add("home-card-compact");
     const extra=answer?.querySelector(".weather-research-detail,.weather-web-sources,.weather-search-matches");
     if(extra && extra.getBoundingClientRect().height>95 && typeof extra.showPopover==="function" &&
@@ -104,17 +105,20 @@ export function fitHomeWeatherCard(card, scroll) {
       const heroHeight=visible(hero) ? hero.getBoundingClientRect().height : 0;
       const frame=chart?.closest("#home-period-view, #home-week");
       const rows=Number(frame && getComputedStyle(frame).getPropertyValue("--history-rows"))||1;
+      const awaiting=Number(frame && getComputedStyle(frame).getPropertyValue("--history-awaiting-rows"))||0;
       const overflow=Math.ceil(card.getBoundingClientRect().height-room);
-      const result=fitWeatherSurfaces({overflow,grid,hero:heroHeight,gridMin:Math.min(grid,rows*floor),
+      const rowFloor=(rows-awaiting)*floor+awaiting*Math.min(floor,13);
+      const result=fitWeatherSurfaces({overflow,grid,hero:heroHeight,gridMin:Math.min(grid,rowFloor),
         heroMin:Math.min(heroHeight,104)});
       if(grid && result.grid<grid) card.style.setProperty("--fit-history-height",result.grid+"px");
       if(heroHeight && result.hero<heroHeight) card.style.setProperty("--fit-hero-height",result.hero+"px");
       if(grid && result.grid/rows<35) card.dataset.fitRows=result.grid/rows<25 ? "mini" : "tight";
       return Math.max(result.left,card.getBoundingClientRect().height-room-1);
     }
-    const left=allocate(24);
+    const overview = visible(summary?.querySelector(".home-hourly-overview"));
+    const left=allocate(overview && !visible(answer) ? 21 : 24);
     if(left>1 && visible(week) && (visible(answer) || visible(summary))) {
-      if(!previous) splitChoice=visible(answer) ? "answer" : "forecast";
+      if(!chosePane) splitChoice=visible(answer) || visible(summary?.querySelector(".home-today-graphs")) ? "answer" : "forecast";
       buttonRow.hidden=false;
       buttonRow.children[0].textContent=hero ? "Sky" : visible(answer) ? "Overview" : "Now";
       for(const button of buttonRow.children) button.setAttribute("aria-pressed",String(button.dataset.cardPane===splitChoice));

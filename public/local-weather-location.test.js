@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from "vitest";
-import {initialWeatherPlace,rememberNearbyWeatherPlace,rememberWeatherPlace} from "./local-weather-location.js";
+import {detectedWeatherName,initialWeatherPlace,rememberNearbyWeatherPlace,rememberWeatherPlace} from "./local-weather-location.js";
 function browser(search=""){
   const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k),clear:()=>map.clear()};};
   const view={location:{search},sessionStorage:storage(),localStorage:storage()};
@@ -29,4 +29,17 @@ it("expires the device fallback on schedule and never overwrites explicit coordi
   vi.setSystemTime(Date.UTC(2026,11,9));
   expect(initialWeatherPlace({rememberedOnly:true})).toBeNull();
   expect(tab.localStorage.getItem("regardless.weather.nearby.v1")).toBeNull();
+});
+
+
+it("keeps the resolved locality for the rounded device point", async () => {
+  const tab=browser();
+  const point={name:"Near me",latitude:44.0522,longitude:-121.3115,timezone:"America/Los_Angeles"};
+  const name=await detectedWeatherName(point,Promise.resolve({locality:"Bend, OR"}));
+  expect(name).toBe("Bend, OR");
+  rememberNearbyWeatherPlace({...point,name});
+  tab.sessionStorage.clear();
+  expect(initialWeatherPlace()).toMatchObject({name:"Bend, OR",detected:true,latitude:44.05,longitude:-121.31});
+  expect(await detectedWeatherName({...point,name:"My cabin"},Promise.resolve({locality:"Bend, OR"}))).toBeNull();
+  expect(await detectedWeatherName(point,Promise.resolve({locality:""}))).toBeNull();
 });

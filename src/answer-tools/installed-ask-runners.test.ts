@@ -32,9 +32,7 @@ const options = {
   async invoke(_path: string, args: string[], _stdin: string, _credential?: string) {
     if (args[0] === "--version") return { stdout: "2.1.280 (Claude Code)" };
     if (args[0] === "--help") return { stdout: flags };
-    return {
-      stdout: JSON.stringify({ type: "result", subtype: "success", is_error: false, result: JSON.stringify({ component: "forecast" }) }),
-    };
+    return { stdout: JSON.stringify({ type: "result", subtype: "success", is_error: false, result: JSON.stringify({ component: "forecast" }) }) };
   },
 };
 
@@ -55,7 +53,7 @@ describe("installed Ask question providers", () => {
   it("keeps all clients except the explicitly approved, pinned tool-free path disabled", async () => {
     const results = await installedAskRunnerChoices(caller, options);
     expect(results.filter((row) => row.available).map((row) => row.id)).toEqual(["host-claude-code"]);
-    expect(results.filter((row) => !row.available)).toHaveLength(1);
+    expect(results.filter((row) => !row.available)).toHaveLength(4);
     expect((await installedAskRunnerChoices({ owner: true }, options)).every((row) => !row.available)).toBe(true);
     await expect(runInstalledAskQuestion("host-codex-cli", config, caller, options)).rejects.toThrow();
   });

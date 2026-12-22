@@ -1,6 +1,6 @@
 # Local sensors
 
-Open **Sensors & thermostat setup** in **My weather log**. Apply the local archive database migration and enable the local archive first. Run Regardless on a computer on the same trusted network as your devices. The setup pages never discover or scan networks, issue thermostat commands, or send the data to a weather provider. A browser visiting a cloud-hosted server does not give that server access to the LAN.
+Open **Sensors & thermostat setup** in **My weather log**. Apply migrations `0014`–`0016` and enable the local archive first. Run Regardless on a computer on the same trusted network as your devices. The setup pages never discover or scan networks, issue thermostat commands, or send the data to a weather provider. A browser visiting a cloud-hosted server does not give that server access to the LAN.
 
 ## Daikin / Skyport Home
 

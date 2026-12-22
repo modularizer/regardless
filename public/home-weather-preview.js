@@ -1,8 +1,9 @@
 /** One Home preview, outside the clipped day track, shared by forecast and observed cells. */
 import { forecastPrecipitation, homeForecastIconReading, relevantAirQuality } from "./home-precipitation.js";
+import { windFrom } from "./icon-style.js";
 import { dateText, temp } from "./same-date-weather.js";
 import { displayWeatherTemperature, readWeatherUnits, weatherTemperatureSuffix } from "./weather-units.js";
-import { weatherIcon, weatherIconLabels, weatherIconPaths } from "./weather-icon.js";
+import { drawHourlyPrecipitationMark, hourlyPrecipitationCount, hourlyPrecipitationIntensity, weatherIcon, weatherIconLabels, weatherIconPaths } from "./weather-icon.js";
 
 function node(tag, className, text) {
   const el = document.createElement(tag);
@@ -15,6 +16,7 @@ const cloud = (day) => day?.recap?.meanCloudPercent ?? day?.cloudPercent;
 const wind = (day) => day?.recap?.windKmh ?? day?.windKmh;
 const gust = (day) => day?.recap?.gustKmh ?? day?.gustKmh;
 const kmPerMile = 1.609344;
+const inchesToRainMm = 25.4, inchesToSnowCm = 2.54;
 const mph = (kmh) => Math.round(kmh / kmPerMile);
 export function forecastCellWind(day) {
   const speed = wind(day);
@@ -171,14 +173,14 @@ export function weatherPreviewName({ date, label, day, source }) {
 
 const chartMetrics = [
   { name: "Temp", key: "temperature", convert: displayWeatherTemperature, temperatureUnit: true, range: true },
-  { name: "Rain", key: "rain", convert: (mm) => mm / 25.4, unit: "″", bars: true },
-  { name: "Snow", key: "snow", convert: (cm) => cm / 2.54, unit: "″", bars: true },
+  { name: "Rain", key: "rain", convert: (mm) => mm / inchesToRainMm, unit: "″", bars: true },
+  { name: "Snow", key: "snow", convert: (cm) => cm / inchesToSnowCm, unit: "″", bars: true },
   { name: "Wind", key: "wind", convert: (kmh) => kmh / kmPerMile, unit: " mph" },
   { name: "Vis.", key: "visibility", convert: (km) => km / kmPerMile, unit: " mi", minimum: true, relevant: (value) => value <= .25 },
   { name: "AQI", key: "aqi", convert: (aqi) => aqi, unit: "", relevant: relevantAirQuality },
   { name: "Water", key: "water", convert: displayWeatherTemperature, temperatureUnit: true, range: true, relevant: () => true },
   { name: "Waves", key: "waves", convert: (m) => m / .3048, unit: " ft", precise: true, relevant: () => true },
-  { name: "Precip", key: "observed-precip", convert: (mm) => mm / 25.4, unit: "″", bars: true },
+  { name: "Precip", key: "observed-precip", convert: (mm) => mm / inchesToRainMm, unit: "″", bars: true },
 ];
 
 const hasHourlyMetric = (hours, index) => Array.isArray(hours) && hours.some((row) => finite(row?.[index]));
@@ -279,7 +281,7 @@ function eventClockTime(index, hours, astronomy) {
   return hours === 24 ? String(index).padStart(2, "0") + ":00" : undefined;
 }
 
-function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, right, width) {
+function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, right, width, { sourceAt, hourBins = false, includeMetricAt, showPrecipIntensity = false, viewport, cardHour, revealHour, timeAt } = {}) {
   const line = node("span", "weather-chart-crosshair");
   const band = node("span", "weather-chart-selection-band");
   const readout = node("div", "weather-chart-readout");
@@ -295,8 +297,9 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
   const values = visible.map((metric) => {
     const value = node("dd");
     value.dataset.hourlyValue = metric.key;
-    readings.append(node("dt", "", metric.name), value);
-    return value;
+    const label = node("dt", "", metric.name);
+    readings.append(label, value);
+    return { label, value };
   });
   chart.append(band, line, readout, announced);
   chart.tabIndex = 0;
@@ -307,6 +310,7 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
     selected = null;
     line.hidden = band.hidden = readout.hidden = true;
     delete chart.dataset.activeHour;
+    cardHour?.(null);
     announced.textContent = "";
   }
   function unlock() {
@@ -321,15 +325,42 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
     const endHour = span ? Math.max(span.start, span.end) : index;
     const range = startHour !== endHour;
     selected = index;
+    const location = viewport?.();
+    if (location && (location.center(index) < location.left || location.center(index) > location.right)) {
+      line.hidden = band.hidden = readout.hidden = true;
+      cardHour?.(null);
+      return;
+    }
     chart.dataset.activeHour = String(index);
-    const time = (hour) => hourTooltipText(hour, hours.length, astronomy);
-    heading.textContent = range ? time(startHour) + "–" + time(endHour) : time(index);
+    cardHour?.(index);
+    const time = timeAt ?? ((hour) => hourTooltipText(hour, hours.length, astronomy));
+    heading.textContent = range ? time(startHour) + "–" + time(endHour) : time(index) + (sourceAt ? " · " + sourceAt(index) : "");
     readings.hidden = range;
-    if (!range) visible.forEach((metric, i) => (values[i].textContent = hourlyReadingText(metric, metric.values[index])));
+    if (!range) visible.forEach((metric, i) => {
+      const { label, value } = values[i];
+      label.hidden = value.hidden = includeMetricAt?.(metric, index) === false;
+      const atHour = metric.values[index];
+      value.textContent = hourlyReadingText(metric, atHour);
+      const kind = metric.key;
+      const count = showPrecipIntensity && (kind === "rain" || kind === "snow") && finite(atHour)
+        ? hourlyPrecipitationCount(kind, atHour * (kind === "rain" ? inchesToRainMm : inchesToSnowCm))
+        : 0;
+      value.dataset.intensity = hourlyPrecipitationIntensity(count);
+      if (count) {
+        const marks = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+        marks.setAttribute("class", "weather-chart-intensity");
+        marks.setAttribute("aria-hidden", "true");
+        marks.setAttribute("viewBox", `0 0 ${count * 8} 9`);
+        marks.setAttribute("width", String(count * 8));
+        marks.setAttribute("height", "9");
+        for (let i = 0; i < count; i++) drawHourlyPrecipitationMark(marks, kind, i * 8 + 4, 4.5);
+        value.prepend(marks);
+      }
+    });
     const chartBox = chart.getBoundingClientRect();
     const start = plots[0].getBoundingClientRect();
     const end = plots.at(-1).getBoundingClientRect();
-    const at = (hour) => start.left - chartBox.left + ((left + hour * (right - left) / hours.length) / width) * start.width;
+    const at = (hour) => start.left - chartBox.left + ((location ? location.center(hour) : left + hour * (right - left) / hours.length) / width) * start.width;
     const top = start.top - chartBox.top;
     const height = end.bottom - start.top;
     const x = at(endHour);
@@ -338,8 +369,10 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
     line.style.height = height + "px";
     band.hidden = !range;
     if (range) {
-      band.style.left = at(startHour) + "px";
-      band.style.width = x - at(startHour) + "px";
+      const edge = location ? start.left - chartBox.left + location.left * start.width / width : 0;
+      const bandStart = Math.max(edge, at(startHour));
+      band.style.left = bandStart + "px";
+      band.style.width = Math.max(0, x - bandStart) + "px";
       band.style.top = top + "px";
       band.style.height = height + "px";
     }
@@ -348,8 +381,12 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
     const tipX = x + 10 + tipWidth <= chart.clientWidth ? x + 10 : at(startHour) - 10 - tipWidth;
     readout.style.left = Math.max(0, Math.min(chart.clientWidth - tipWidth, tipX)) + "px";
     readout.style.top = top + "px";
-    if (speak) announced.textContent = heading.textContent + (range ? "" : ". " + visible.map((metric, i) =>
-      metric.name + ": " + (finite(metric.values[index]) ? values[i].textContent : "no reading")).join(", "));
+    if (speak) {
+      const details = range ? [] : visible.flatMap((metric, i) => values[i].value.hidden ? [] : [
+        metric.name + ": " + [values[i].value.dataset.intensity, finite(metric.values[index]) ? values[i].value.textContent : "no reading"].filter(Boolean).join(", "),
+      ]);
+      announced.textContent = heading.textContent + (details.length ? ". " + details.join(", ") : "");
+    }
   }
   function lock(start, end, speak = false) {
     locked = { start, end };
@@ -373,7 +410,11 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
     const x = (event.clientX - start.left) * width / start.width;
     if (!finite(x) || (!clip && (x < left - 1 || x > right + 1 || event.clientY < start.top || event.clientY > end.bottom)))
       return null;
-    return clampHour(Math.round((x - left) * hours.length / (right - left)));
+    const location = viewport?.();
+    if (location && !clip && (x < location.left || x > location.right)) return null;
+    const hour = location ? (Math.max(location.left, Math.min(location.right, x)) - location.center(0)) / location.step
+      : (x - left) * hours.length / (right - left);
+    return clampHour(hourBins && !location ? Math.floor(hour) : Math.round(hour));
   }
   chart.addEventListener("pointermove", (event) => {
     if (pointerSelection?.id === event.pointerId) {
@@ -424,11 +465,22 @@ function bindHourlyCrosshair(chart, visible, plots, hours, astronomy, left, righ
     } else if (next !== null) {
       event.preventDefault();
       event.stopPropagation();
-      if (event.shiftKey) lock(locked?.start ?? selected ?? clampHour(next), clampHour(next), true);
-      else if (locked) lock(clampHour(next), clampHour(next), true);
-      else select(clampHour(next), null, true);
+      const hour = clampHour(next);
+      revealHour?.(hour);
+      if (event.shiftKey) lock(locked?.start ?? selected ?? hour, hour, true);
+      else if (locked) lock(hour, hour, true);
+      else select(hour, null, true);
     }
   });
+  return {
+    reposition() {
+      if (selected !== null) select(selected, pointerSelection ? { start: pointerSelection.start, end: selected } : locked);
+    },
+    activate(hour, pin) {
+      if (pin) lock(hour, hour);
+      else select(hour);
+    },
+  };
 }
 
 /** Keep station readings and future predictions distinct, with gaps where records are missing. */
@@ -456,6 +508,333 @@ export function todayWeatherTimeline(forecast, report, date, timezone, instant =
     hourly, nowHour,
     hasReadings: hourly.some((row, hour) => hour < nowHour && row?.some(finite)),
   };
+}
+
+/** One overview plot. Each encoding has its own scale; the detail chart keeps numeric axes. */
+export function inlineTodayWeatherChart(timeline, { astronomy, solarDays, readingsLoading, width = 320, cardHour, revealHour, currentObservation } = {}) {
+  const { hourly, nowHour, hoursStart = 0, initialLoading } = timeline;
+  const clockHour = hour => ((hour + hoursStart) % 24 + 24) % 24;
+  const timeAt = hour => {
+    const local = clockHour(hour);
+    const day = hour + hoursStart;
+    return (local % 12 || 12) + ":00 " + (local < 12 ? "AM" : "PM") +
+      (day < 0 ? " yesterday" : day >= 24 ? " tomorrow" : "");
+  };
+  const core = ["temperature", "wind", "rain", "snow", "observed-precip"];
+  const metrics = core.flatMap(key => {
+    const i = chartMetrics.findIndex(metric => metric.key === key);
+    const metric = chartMetrics[i];
+    const values = hourly.map(row => finite(row?.[i]) ? metric.convert(row[i]) : null);
+    const latest = key === "temperature" && finite(currentObservation?.temperature)
+      ? metric.convert(currentObservation.temperature) : null;
+    const present = values.filter(finite);
+    if (finite(latest)) present.push(latest);
+    return present.length ? [{ ...metric, latest, name: key === "observed-precip" ? "Station total (liquid)" : key === "snow" ? "Snowfall" : metric.name,
+      unit: metric.temperatureUnit ? "°" + weatherTemperatureSuffix() : metric.unit, values, present }] : [];
+  });
+  const status = readingsLoading ? "Loading readings" : timeline.hasReadings ? "Readings" : "No station readings";
+  const legend = node("div", "home-hourly-overview-legend");
+  const state = node("span", "weather-chart-announcement", status);
+  state.setAttribute("role", "status");
+  const keys = node("div", "home-hourly-overview-keys");
+  const bars = metrics.filter(metric => metric.bars);
+  const wet = bars.some(metric => metric.present.some(value => value > 0));
+  for (const metric of metrics.filter(metric => !metric.bars)) {
+    const label = node("span", "", metric.name);
+    label.dataset.overviewMetric = metric.key;
+    keys.append(label);
+  }
+  if (wet) {
+    const label = node("span", "", "Precip");
+    label.dataset.overviewMetric = "precipitation";
+    keys.append(label);
+  }
+  legend.append(keys);
+  if (initialLoading && !metrics.length) legend.setAttribute("data-graph-loading", "");
+  if (!metrics.length && !initialLoading) return [state, node("p", "weather-preview-missing", "No hourly data")];
+
+  const chart = node("div", "weather-preview-chart home-hourly-overview");
+  chart.toggleAttribute("data-graph-loading", Boolean(initialLoading));
+  chart.setAttribute("role", "group");
+  chart.setAttribute("aria-label", "Today’s hourly weather. Solid readings before Now; dashed or outlined forecast after Now. Faint dotted bridges connect known values across gaps or a source change. Temperature, wind and precipitation have separate scales.");
+  const temperature = metrics.find(metric => metric.key === "temperature");
+  const wind = metrics.find(metric => metric.key === "wind");
+  const plotWidth = Math.max(140, width), height = 68;
+  const windMax = wind ? Math.max(10, Math.ceil(Math.max(...wind.present) / 5) * 5) : 0;
+  const precipMax = weatherChartScale(0, Math.max(.01, ...bars.flatMap(metric => metric.present))).high;
+  const tempScale = temperature ? weatherChartScale(Math.min(...temperature.present) - 1, Math.max(...temperature.present) + 1, 1) : null;
+  const tempLabel = value => value + temperature.unit;
+  const windLabel = wind ? String(windMax) : "";
+  const windUnit = wind?.unit.trim() ?? "";
+  const precipLabel = wet ? Number(precipMax.toFixed(3)) + "″" : "";
+  // Keep gutters for the labels themselves, not for outer chart margins.
+  const labelSpace = label => label ? 6 + 6 * label.length : 3;
+  const left = Math.max(30, ...(tempScale?.ticks.map(tick => labelSpace(tempLabel(tick))) ?? []));
+  const right = plotWidth - Math.max(26, labelSpace(windLabel), labelSpace(precipLabel));
+  const top = 7, bottom = height - 6, span = right - left;
+  const x = i => left + i * span / hourly.length;
+  const anchor = hour => x(hour + .5);
+  function svg(name, attributes) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", name);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  }
+  const plot = svg("svg", { viewBox: `0 0 ${plotWidth} ${height}`, preserveAspectRatio: "none", "aria-hidden": "true" });
+  const futureShade = svg("rect", { y: 0, height: bottom, class: "home-hourly-overview-future" });
+  const lighting = svg("g", { "data-overview-solar": "" });
+  const solarTicks = svg("g", { "data-overview-solar-events": "" });
+  const lightBands = [], lightEvents = [];
+  for (const [start, day] of solarDays ?? [[0, astronomy]]) {
+    const light = hourlyLightPlan(day, 24);
+    if (!light) continue;
+    for (const { from, to, tone } of light.bands) {
+      const band = svg("rect", { y: 0, height: bottom, "data-chart-light": tone });
+      lighting.append(band);
+      lightBands.push({ band, from: start + from * 24 - hoursStart, to: start + to * 24 - hoursStart });
+    }
+    for (const event of light.events) {
+      const mark = svg("path", { "data-chart-light-event": event.kind });
+      const title = svg("title", {});
+      title.textContent = event.label + " · " + event.time;
+      mark.append(title);
+      solarTicks.append(mark);
+      lightEvents.push({ mark, at: start + event.at * 24 - hoursStart });
+    }
+  }
+  plot.append(svg("rect", { x: left, y: 0, width: span, height: bottom, class: "home-hourly-overview-plot" }), lighting, futureShade);
+  const waitingReadings = readingsLoading ? svg("rect", { y: 0, height: bottom, class: "home-hourly-overview-reading-loading" }) : null;
+  if (waitingReadings) plot.append(waitingReadings);
+  const axis = node("div", "weather-chart-axis home-hourly-overview-axis");
+  axis.setAttribute("aria-hidden", "true");
+  const vertical = svg("g", {});
+  plot.append(vertical);
+  const guides = Array.from({ length: hourly.length }, (_, hour) => {
+    const local = clockHour(hour);
+    const guide = svg("path", { class: "weather-chart-two-hour-guide", "data-overview-grid": "hour", "data-guide-hour": hour + hoursStart });
+    vertical.append(guide);
+    const tick = node("span", "", (local % 12 || 12) + (local < 12 ? "a" : "p"));
+    tick.style.transform = "translateX(-50%)";
+    axis.append(tick);
+    return { guide, tick };
+  });
+  const clipId = "overview-window-" + ++temperatureGradientSequence;
+  const clip = svg("clipPath", { id: clipId });
+  const clipRect = svg("rect", { y: 0, height });
+  clip.append(clipRect);
+  const clipDefs = svg("defs", {});
+  clipDefs.append(clip);
+  plot.append(clipDefs);
+  const clipped = svg("g", { "clip-path": `url(#${clipId})` });
+  const seriesLayer = svg("g", { "data-overview-series": "" });
+  clipped.append(seriesLayer);
+  const series = hour => hour < nowHour ? "reading" : "forecast";
+  const precipTop = top + (wind ? 23 : 17);
+  const windTop = top;
+  const useCelsius = readWeatherUnits().temperature === "c";
+  const toFahrenheit = value => useCelsius ? value * 1.8 + 32 : value;
+  const tempY = value => bottom - (bottom - top) * (value - tempScale.low) / (tempScale.high - tempScale.low);
+  function grid(y, kind, value, side, unit = "") {
+    plot.append(svg("path", { d: `M${left} ${y}H${right}`, class: "home-hourly-overview-guide", "data-overview-grid": kind }));
+    if (!value) return;
+    const labelX = side === "left" ? left - 4 : right + 4;
+    const label = svg("text", { x: labelX, y,
+      "text-anchor": side === "left" ? "end" : "start", "dominant-baseline": "central", "data-overview-axis": kind });
+    label.textContent = value;
+    if (unit) {
+      const suffix = svg("tspan", { x: labelX, y: y + 9, "data-overview-unit": "" });
+      suffix.textContent = " " + unit;
+      label.append(suffix);
+    }
+    plot.append(label);
+  }
+  if (tempScale) {
+    const ticks = tempScale.ticks.length > 4
+      ? [tempScale.low, tempScale.ticks[Math.floor(tempScale.ticks.length / 2)], tempScale.high] : tempScale.ticks;
+    for (const tick of ticks) grid(tempY(tick), "temperature", tempLabel(tick), "left");
+  } else grid(bottom, "baseline");
+  if (wind) grid(windTop, "wind", windLabel, "right", windUnit);
+  if (wet) grid(precipTop, "precip", precipLabel, "right");
+  if (wind || wet) grid(bottom, "baseline");
+  let temperatureStroke;
+  if (tempScale) {
+    const id = "hourly-temperature-" + ++temperatureGradientSequence;
+    const defs = svg("defs", {});
+    const gradient = svg("linearGradient", { id, x1: 0, x2: 0, y1: top, y2: bottom,
+      gradientUnits: "userSpaceOnUse", "data-overview-temperature-colors": "" });
+    const stop = (offset, color) => gradient.append(svg("stop", { offset, "stop-color": color }));
+    const highF = toFahrenheit(tempScale.high), lowF = toFahrenheit(tempScale.low);
+    stop(0, temperatureLineColor(highF));
+    for (let i = temperatureCuts.length - 1; i >= 0; i--) {
+      const cut = temperatureCuts[i];
+      if (cut < lowF || cut > highF) continue;
+      const offset = (highF - cut) / (highF - lowF);
+      stop(offset, temperatureBands[i + 1]);
+      stop(offset, temperatureBands[i]);
+    }
+    stop(1, temperatureLineColor(lowF));
+    defs.append(gradient);
+    plot.prepend(defs);
+    temperatureStroke = `url(#${id})`;
+  }
+  const rainValues = bars.find(metric => metric.key === "rain")?.values;
+  const snowValues = bars.find(metric => metric.key === "snow")?.values;
+  for (const metric of [...bars, ...metrics.filter(metric => !metric.bars).reverse()]) {
+    const group = svg("g", { "data-hourly-metric": metric.key, "data-overview-metric": metric.key });
+    if (metric.bars) {
+      metric.values.forEach((value, i) => {
+        if (!(value > 0)) return;
+        // A measured total is not stacked with forecast rain or snowfall.
+        const barHeight = Math.max(1, (bottom - precipTop) * value / precipMax);
+        const hourWidth = span / hourly.length;
+        const width = hourWidth * .79;
+        const splitBar = rainValues?.[i] > 0 && snowValues?.[i] > 0 && metric.key !== "observed-precip";
+        group.append(svg("rect", { "data-overview-hour": i + hoursStart, x: x(i) + hourWidth * .1 + (splitBar && metric.key === "snow" ? width / 2 : 0),
+          y: bottom - barHeight, width: splitBar ? width / 2 - .7 : width, height: barHeight, rx: 1,
+          "data-hour-series": series(i) }));
+      });
+    } else {
+      const temp = metric.key === "temperature";
+      const y = temp ? tempY : value => bottom - (bottom - windTop) * value / windMax;
+      let last = -1;
+      metric.values.forEach((value, hour) => {
+        if (!finite(value)) return;
+        if (last >= 0 && (hour - last > 1 || series(last) !== series(hour))) {
+          // Join known endpoints without filling the missing slots or blending source values.
+          const bridge = svg("path", {
+            d: `M${anchor(last)} ${y(metric.values[last])}L${anchor(hour)} ${y(value)}`,
+            class: "home-hourly-overview-line",
+            "data-overview-gap": series(last) === series(hour) ? series(hour) : "handoff",
+          });
+          if (temp) bridge.style.stroke = temperatureStroke;
+          group.append(bridge);
+        }
+        last = hour;
+      });
+      for (const kind of ["reading", "forecast"]) {
+        const includes = i => finite(metric.values[i]) && series(i) === kind;
+        let d = "";
+        metric.values.forEach((value, i) => {
+          if (!includes(i)) return;
+          const starts = !includes(i - 1);
+          d += (starts ? "M" : "L") + anchor(i) + " " + y(value);
+          if (starts && !includes(i + 1)) {
+            const dot = svg("ellipse", { cx: anchor(i), cy: y(value), ry: temp ? 2.1 : 1.5, "data-hour-series": kind });
+            if (temp) dot.style.fill = temperatureLineColor(toFahrenheit(value));
+            group.append(dot);
+          }
+        });
+        if (d) {
+          const line = svg("path", { d, class: "home-hourly-overview-line", "data-hour-series": kind });
+          if (temp) line.style.stroke = temperatureStroke;
+          group.append(line);
+        }
+      }
+    }
+    seriesLayer.append(group);
+  }
+  const nowLine = svg("path", { "data-chart-now": "" });
+  const currentDot = finite(temperature?.latest) ? svg("circle", {
+    cy: tempY(temperature.latest), r: 2.65, fill: temperatureLineColor(toFahrenheit(temperature.latest)),
+    "data-overview-current-reading": currentObservation.hour + hoursStart,
+  }) : null;
+  if (currentDot) {
+    const explanation = svg("title", {});
+    explanation.textContent = "Station reading: " + hourlyReadingText(temperature, temperature.latest);
+    currentDot.append(explanation);
+  }
+  plot.append(solarTicks, clipped, nowLine);
+  if (currentDot) plot.append(currentDot);
+  const nowMark = node("span", "weather-chart-now-label", "Now");
+  nowMark.style.transform = "translateX(-50%)";
+  axis.append(nowMark);
+  chart.append(plot, axis);
+  const bin = span / hourly.length;
+  let window;
+  const observationHour = finite(temperature?.latest) ? Math.floor(currentObservation.hour) : -1;
+  const observationIsSupplemental = observationHour >= 0 && !finite(temperature.values[observationHour]);
+  const inspection = observationIsSupplemental ? metrics.map(metric => {
+    if (metric !== temperature) return metric;
+    const values = [...metric.values];
+    values[observationHour] = metric.latest;
+    return { ...metric, values };
+  }) : metrics;
+  const inspector = bindHourlyCrosshair(chart, inspection, [plot], hourly, astronomy, left, right, plotWidth, {
+    hourBins: true,
+    showPrecipIntensity: true,
+    viewport: () => window,
+    cardHour, revealHour, timeAt,
+    includeMetricAt(metric, hour) {
+      if (observationIsSupplemental && hour === observationHour && hour === Math.floor(nowHour)) return metric.key === "temperature";
+      if (!metric.bars || finite(metric.values[hour])) return true;
+      // Do not turn the station's undivided total into implied rain or snow amounts.
+      return (metric.key === "observed-precip") === (hour < nowHour);
+    },
+    sourceAt(hour) {
+      if (observationIsSupplemental && hour === observationHour) {
+        const clock = currentObservation.hour;
+        const minute = Math.round((clock - hour) * 60);
+        const local = clockHour(hour);
+        return "Station at " + (local % 12 || 12) + ":" + String(minute).padStart(2, "0") + (local < 12 ? " AM" : " PM");
+      }
+      const hasValue = hourly[hour]?.some(finite);
+      return hour >= nowHour ? (hasValue ? "Forecast" : "No forecast") : (hasValue ? "Reading" : "No reading");
+    },
+  });
+  const dots = [...seriesLayer.querySelectorAll("ellipse")];
+  function syncHourCards(cards = { center: anchor(0), step: bin, left, right, stride: 1, firstHour: 0 }) {
+    const start = Math.max(left, cards.left);
+    const finish = Math.max(start, Math.min(right, cards.right));
+    const step = cards.step / cards.stride;
+    const center = hour => cards.center + (hour - cards.firstHour) * step;
+    window = { center, step, left: start, right: finish };
+    const scale = step / bin;
+    seriesLayer.setAttribute("transform", `translate(${center(0) - anchor(0) * scale} 0) scale(${scale} 1)`);
+    for (const dot of dots) dot.setAttribute("rx", Number(dot.getAttribute("ry")) / scale);
+    clipRect.setAttribute("x", start);
+    clipRect.setAttribute("width", finish - start);
+    const nowX = center(nowHour);
+    const clipX = value => Math.max(start, Math.min(finish, value));
+    const forecastX = clipX(nowX);
+    for (const {band, from, to} of lightBands) {
+      const a = clipX(center(from)), b = clipX(center(to));
+      band.setAttribute("x", a);
+      band.setAttribute("width", Math.max(0, b - a));
+    }
+    for (const {mark, at} of lightEvents) {
+      const x = center(at);
+      mark.setAttribute("d", x >= start && x <= finish ? `M${x} 0V${bottom}` : "");
+    }
+    futureShade.setAttribute("x", forecastX);
+    futureShade.setAttribute("width", finish - forecastX);
+    if (waitingReadings) {
+      waitingReadings.setAttribute("x", start);
+      waitingReadings.setAttribute("width", forecastX - start);
+    }
+    nowLine.setAttribute("d", nowX >= start && nowX <= finish ? `M${nowX} 0V${bottom}` : "");
+    nowMark.hidden = nowX < start || nowX > finish;
+    if (currentDot) {
+      const px = center(currentObservation.hour);
+      currentDot.setAttribute("cx", px);
+      currentDot.style.display = px < start || px > finish ? "none" : "";
+    }
+    nowMark.style.left = Math.max(16, Math.min(plotWidth - 16, nowX)) * 100 / plotWidth + "%";
+    guides.forEach(({ guide, tick }, hour) => {
+      const px = center(hour);
+      const visible = px >= start && px <= finish;
+      const matchesCard = (hour - cards.firstHour) % cards.stride === 0;
+      guide.setAttribute("d", visible && matchesCard ? `M${px} 0V${bottom}` : "");
+      tick.hidden = !visible || !matchesCard || hour % 4 !== cards.firstHour % 2 || Math.abs(px - nowX) < 24;
+      tick.style.left = px * 100 / plotWidth + "%";
+    });
+    chart.dataset.cardWindow = Math.round(center(0) * 100) + "/" + Math.round(step * 100);
+    inspector.reposition();
+  }
+  if (lightBands.length) chart.setAttribute("aria-description",
+    "Gold is daylight, violet is twilight, and deep blue is darkness. " + chart.getAttribute("aria-description"));
+  chart.syncHourCards = syncHourCards;
+  chart.activateHour = inspector.activate;
+  syncHourCards();
+  return [state, legend, chart];
 }
 
 function hourlyChart(hours, observed = false, astronomy, requested, timeline) {
@@ -684,7 +1063,7 @@ function hourlyChart(hours, observed = false, astronomy, requested, timeline) {
   return chart;
 }
 
-function stationTemperatureIcon() {
+export function stationTemperatureIcon() {
   const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   icon.setAttribute("viewBox", "0 0 48 48");
   icon.setAttribute("aria-hidden", "true");
@@ -753,7 +1132,7 @@ export function renderWeatherPreview(model) {
   const key = conditionKey(day);
   const known = Object.hasOwn(weatherIconLabels, key);
   if (known || day?.denseFog || relevantAirQuality(day?.airQualityIndex) || finite(day?.waveHeightM) || finite(day?.waterTemperatureC)) {
-    const icon = weatherIcon(homeForecastIconReading(day), "us");
+    const icon = weatherIcon(homeForecastIconReading(day), "us", { windDisplay: "off" });
     icon.querySelector("title")?.remove();
     icon.setAttribute("aria-hidden", "true");
     icon.classList.add("weather-preview-icon");
@@ -817,7 +1196,13 @@ export function renderWeatherPreview(model) {
     const depthChange = (changeMm < 0 ? "−" : changeMm > 0 ? "+" : "") + amountText(Math.abs(changeMm), 1) + " in";
     display("Depth change", depthChange, "", "", true);
   } else if (!finite(day?.snowAccumulationMm) && hasSnow(day)) display("Snowpack", "—", "", "Forecast ground depth unavailable", true);
-  if (finite(wind(day))) display(day?.kind === "current" || day?.expectedHours === 1 ? "Wind" : "Max wind", mph(wind(day)) + " mph");
+  if (finite(wind(day))) {
+    const hourly = day?.kind === "current" || day?.expectedHours === 1;
+    const speed = mph(wind(day)) + " mph";
+    const direction = hourly && wind(day) > 0 ? windFrom(day.windFromDegrees) : "";
+    display(hourly ? "Wind" : "Max wind", speed + (direction ? " " + direction : ""), "",
+      direction ? "Wind: " + speed + " from " + direction : "");
+  }
   if (finite(gust(day))) display("Gusts", mph(gust(day)) + " mph");
   if (finite(day?.precipitationProbability)) display("Precip. chance", Math.round(day.precipitationProbability) + "%");
   if (finite(cloud(day))) display("Cloud", Math.round(cloud(day)) + "%");
@@ -1133,12 +1518,14 @@ export function forecastCellMark(day) {
   cell.setAttribute("aria-hidden", "true");
   const key = conditionKey(day);
   if (Object.hasOwn(weatherIconLabels, key) || day?.denseFog || relevantAirQuality(day?.airQualityIndex) || finite(day?.waveHeightM) || finite(day?.waterTemperatureC)) {
-    const icon = weatherIcon(homeForecastIconReading(day), "us");
+    const icon = weatherIcon(homeForecastIconReading(day), "us", { windDisplay: forecastCellWind(day) ? "stream" : "off" });
     fitForecastIcon(icon, day);
     icon.querySelector("title")?.remove();
     icon.setAttribute("aria-hidden", "true");
     cell.append(icon);
-  } else if (day?.observed && finite(day.temperature)) cell.append(stationTemperatureIcon());
+  } else if (finite(day?.temperature) || finite(day?.high) || finite(day?.low)) {
+    cell.append(stationTemperatureIcon());
+  }
   const temps = node("span", "revision-cell-temperatures");
   const mainTemperature = day?.temperature ?? day?.high;
   for (const [tag, temperature] of [
@@ -1187,7 +1574,7 @@ export function repaintWeatherPreview(container, replace) {
 export function applyFieldMarker(hit, mark, role) {
   if (!role) return;
   hit.dataset.fieldRole = role;
-  // The gap is in the storm artwork, not in the newer forecast's actual reading.
+  // Field roles style the background, without removing the per-cell reading.
   const sharedArtwork = ["anchor", "member", "trace", "stale-group"].includes(role);
   if (sharedArtwork && mark.querySelector(".revision-cell-temperatures"))
     mark.querySelector(":scope > svg")?.classList.add("revision-shared-icon");

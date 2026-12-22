@@ -375,3 +375,108 @@ it("sends ordinary future advice requests to evidence tools rather than merely o
   expect(wantsAskWorkflow("Is tomorrow around 2 p.m. a good time for a picnic?")).toBe(true);
   expect(wantsAskWorkflow("Show tomorrow's forecast.")).toBe(false);
 });
+
+it("does not show a weather number when every checked source lacked data",async()=>{
+  const result=await executeAskWorkflow({...base,question:"What was the coldest observed temperature here last winter?",
+    read:async()=>({days:[]}),
+    decide:async({evidence})=>decide(evidence.length ?
+      {action:"finish",message:"It was −12°F on January 15.",citations:[]} :
+      {action:"tool",tool:"weather-day",args:{date:"2026-01-15",source:"observed"}})});
+  expect(result.steps[0].status).toBe("missing");
+  expect(result.message).toContain("couldn’t verify");
+  expect(result.message).not.toContain("12°F");
+});
+
+it("never substitutes forecasts from an adjacent weekday for specifically requested weekdays",async()=>{
+  const question="Would Tuesday or Wednesday be better for a short swim, based on the wind forecast?";
+  const today="2026-07-06";
+  const plan=vi.fn(async({evidence})=>decide(evidence.length ?
+    {action:"finish",message:"Tuesday is better.",citations:["s1"]} :
+    {action:"tool",tool:"weather-day",args:{date:"2026-07-09",source:"forecast"}}));
+  const answer=await executeAskWorkflow({...base,question,today,selected:today,decide:plan,read:async()=>({days:[{date:"2026-07-09",high:22}]})});
+  expect(answer.steps[0]).toMatchObject({date:"2026-07-09",status:"found"});
+  expect(plan.mock.calls.at(-1)[0].feedback).toBe("check-requested-dates");
+  expect(answer.message).toContain("2026-07-07, 2026-07-08");
+  expect(answer.message).not.toContain("Tuesday is better");
+});
+
+it("routes natural dated weather comparisons to a tool instead of a view-only plan",()=>{
+  expect(wantsAskWorkflow("Which is windier on Monday or Tuesday at 4 pm? Check any rain at the same hours.")).toBe(true);
+  expect(wantsAskWorkflow("Why is falling snow white?")).toBe(false);
+});
+
+it("batches explicit local forecast dates once the model chooses the weather tool",async()=>{
+  const today="2026-07-06";
+  const q="Which of Tuesday and Friday will be more pleasant here at 4 p.m.? Compare the weather forecast.";
+  const dates=["2026-07-07","2026-07-10"];
+  const planner=vi.fn(async({evidence,finishOnly})=>{
+    if(!evidence.length)return decide({action:"tool",tool:"weather-day",args:{date:dates[0],source:"forecast"}});
+    expect(finishOnly).toBe(true);
+    expect(evidence.map(row=>row.result.date)).toEqual(dates);
+    return decide({action:"finish",message:"The two afternoon forecasts were checked.",citations:evidence.map(row=>row.id)});
+  });
+  const read=vi.fn(async()=>({days:dates.map((date,i)=>({date,hourly:[{time:date+"T16:00",temperature:20+i,snowfallCm:0,gustKmh:21+i}]}))}));
+  const result=await executeAskWorkflow({...base,question:q,today,selected:today,decide:planner,read});
+  expect(read).toHaveBeenCalledTimes(1);
+  expect(planner).toHaveBeenCalledTimes(2);
+  expect(result.steps.map(step=>step.reading)).toEqual([expect.stringMatching(/16:00.*68°F.*gusts/),expect.stringMatching(/16:00.*69.8°F.*gusts/)]);
+  expect(result.message).toContain("two afternoon forecasts");
+});
+
+it("keeps live stamped gusts when daily hourly data is stored as anonymous tuples",async()=>{
+  const date="2026-07-08";
+  const result=await executeAskWorkflow({...base,today:"2026-07-06",question:"What is the wind gust forecast on Wednesday at 4 p.m. here?",
+    read:async()=>({days:[{date,high:25,hourly:Array.from({length:24},(_,i)=>i===16?[23,2.54,0,32,999]:[null,null,null,null])}],
+      hours:[{time:date+"T16:00:00.000",temperature:23,gustKmh:48.28032,rainMm:0,snowfallCm:0}]}),
+    decide:async({evidence})=>{
+      if(!evidence.length)return decide({action:"tool",tool:"weather-day",args:{date,source:"forecast"}});
+      expect(evidence[0].result.hours).toEqual([[date+"T16:00","",23,2.54,0,32,48.28]]);
+      return decide({action:"finish",message:"Gusts of 30 mph are forecast at 4 p.m.",citations:[evidence[0].id]});
+    }});
+  expect(result.steps[0].reading).toMatch(/16:00.*73.4°F.*0.1 in rain.*gusts 30 mph/);
+  expect(result.message).toContain("30 mph");
+});
+
+it("uses separate strict Groq schemas for a dated lookup and cited synthesis",async()=>{
+  const {groqPlannerWire}=await import("./groq-planner-format.js");
+  const {homeAskWorkflowInput}=await import("./home-ask-workflow-plan.js");
+  const request={question:"Is it better to go here on Tuesday or Thursday at 5 p.m., judging by the forecast?",today:"2026-07-06",selected:"2026-07-06",allowCloud:true,evidence:[]};
+  const first=groqPlannerWire(homeAskWorkflowInput(request));
+  expect(first.tools).toBeUndefined();
+  expect(first.response_format.json_schema).toMatchObject({strict:true,schema:{properties:{date:{enum:["2026-07-07","2026-07-09"]}}}});
+  const last=groqPlannerWire(homeAskWorkflowInput({...request,finishOnly:true,evidence:[{id:"s1",tool:"weather-day",result:{status:"found"}}]}));
+  expect(last.response_format.json_schema).toMatchObject({strict:true,schema:{properties:{references:{items:{enum:["s1"]}}}}});
+});
+
+it("keeps both sides and the recommendation in a normal-length weather answer",async()=>{
+  const first="Tuesday’s forecast has light drizzle and a cooler start. Winds stay steady through early afternoon and the hourly precipitation total is small. Temperatures slowly rise, but the stronger gusts still make the exposed portions less comfortable.";
+  const second="Thursday is milder with calmer gusts around midday and a smaller chance of rain in that hour. For that reason I would choose Thursday, while leaving the usual buffer for a forecast change.";
+  const result=await executeAskWorkflow({...base,question:"Compare forecasts as a weather summary.",
+    read:async()=>({days:[{date:"2026-12-19",high:6}]}),
+    decide:async({evidence})=>decide(evidence.length ?
+      {action:"finish",message:first+"\n\n"+second,citations:[evidence[0].id]} :
+      {action:"tool",tool:"weather-day",args:{date:"2026-12-19",source:"forecast"}})});
+  expect(result.message).toBe(first+"\n\n"+second);
+});
+
+it("uses the provider’s comparison criterion but computes the result and values from cited weather data", async()=>{
+  const {groqDecisionOutput}=await import("./groq-planner-format.js");
+  const date=["2026-07-07","2026-07-09"], today="2026-07-06";
+  const read=async()=>({days:date.map((d,i)=>({date:d,hourly:[{time:d+"T16:00",temperature:21+i,rainMm:0,snowfallCm:0,gustKmh:20-5*i}]}))});
+  const result=await executeAskWorkflow({...base,today,selected:today,read,question:"Should I walk here on Tuesday or Thursday at 4 p.m.? Which has lower gusts and what are the forecasts?",
+    decide:async({evidence})=>decide(evidence.length ? JSON.parse(groqDecisionOutput({finish_reason:"stop",message:{role:"assistant",content:'{"criterion":"lowest_gusts","references":["s1","s2"]}'}},null,{json_schema:{name:"dated_hour_comparison"}})) :
+      {action:"tool",tool:"weather-day",args:{date:date[0],source:"forecast"}})});
+  expect(result.comparison).toBe(true);
+  expect(result.message).toMatch(/Thursday, Jul 9 has the lower gusts/);
+  expect(result.message).toMatch(/Tuesday, Jul 7.*69.8°F.*gusts 12.43 mph/);
+  expect(result.message).toMatch(/Thursday, Jul 9.*71.6°F.*gusts 9.32 mph/);
+  expect(result.tiles).toEqual([
+    expect.objectContaining({date:date[0],value:"12.43",unit:"mph",label:"4:00 PM · gusts"}),
+    expect.objectContaining({date:date[1],value:"9.32",unit:"mph",card:{view:"forecast",date:date[1]}}),
+  ]);
+});
+
+it("does not allow prose-only answers to natural comparative weather language",()=>{
+  expect(wantsAskWorkflow("Would a wet and windy afternoon here on Tuesday be worse than Wednesday?")).toBe(true);
+  expect(wantsAskWorkflow("Explain why gusts can suddenly get stronger.")).toBe(false);
+});

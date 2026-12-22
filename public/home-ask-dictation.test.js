@@ -15,18 +15,20 @@ function fixture(base="",{nav={},local,install}={}) {
  const input=new EventTarget();
  input.value=base;
  const mic={dataset:{},setAttribute:vi.fn(),querySelectorAll:()=>[]};
- const win={SpeechRecognition:Speech,Event,addEventListener:vi.fn()};
- const status=vi.fn();
- return {mic,input,status,passes,dictation:bindWeatherDictation({input,mic,status,win,nav:{language:"en-US",...nav}})};
+ const notice={textContent:"",hidden:true,setAttribute:vi.fn()};
+ const win={SpeechRecognition:Speech,Event,addEventListener:vi.fn(),document:{createElement:()=>notice}};
+ return {mic,input,notice,passes,dictation:bindWeatherDictation({input,mic,win,nav:{language:"en-US",...nav}})};
 }
 afterEach(()=>vi.useRealTimers());
 it("renders interim words, accepts corrections, and preserves all results when Chrome ends a pass",()=>{
  vi.useFakeTimers();
- const {mic,input,passes,dictation}=fixture("Weather:");
+ const {mic,input,passes,notice,dictation}=fixture("Weather:");
  mic.onclick();
  expect(passes[0]).toMatchObject({continuous:true,interimResults:true});
+ expect(notice.hidden).toBe(true);
  passes[0].onresult({results:[response("how many snow")]});
  expect(input.value).toBe("Weather: how many snow");
+ expect(notice.hidden).toBe(true);
  passes[0].onresult({results:[response("how many snowfall days",true),response("this fear")]});
  expect(input.value).toBe("Weather: how many snowfall days this fear");
  passes[0].onresult({results:[response("how many snowfall days",true),response("this year",true)]});
@@ -44,7 +46,7 @@ it("renders interim words, accepts corrections, and preserves all results when C
 });
 it("keeps the draft on a manual stop and never retries a blocked microphone",()=>{
  vi.useFakeTimers();
- const {mic,input,status,passes,dictation}=fixture();
+ const {mic,input,notice,passes,dictation}=fixture();
  mic.onclick();
  passes[0].onresult({results:[response("Sunset")]});
  mic.onclick();
@@ -54,11 +56,13 @@ it("keeps the draft on a manual stop and never retries a blocked microphone",()=
  expect(input.value).toBe("Sunset tomorrow");
  expect(mic.dataset.dictation).toBe("idle");
  expect(dictation.takeDictation()).toBe(true);
+ expect(notice.hidden).toBe(true);
  mic.onclick();
  passes[1].onerror({error:"not-allowed"});
  passes[1].onend();
  vi.advanceTimersByTime(2000);
- expect(status.mock.lastCall[0]).toContain("Microphone access is blocked");
+ expect(notice.hidden).toBe(false);
+ expect(notice.textContent).toBe("Allow microphone access to dictate.");
  expect(passes).toHaveLength(2);
 });
 it("allows the exact dictation marker in addition to a full-length draft",()=>{
@@ -106,23 +110,24 @@ it("releases the waveform track before trying the browser's default mic if direc
 it("offers local language installation on service failure and waits for a separate tap",async()=>{
  vi.useFakeTimers();
  const install=vi.fn(async()=>true);
- const {mic,passes,status}=fixture("",{local:"downloadable",install});
+ const {mic,passes,notice}=fixture("",{local:"downloadable",install});
  mic.onclick();
+ await vi.advanceTimersByTimeAsync(0);
  passes[0].onerror({error:"network"});
  passes[0].onend();
  await vi.advanceTimersByTimeAsync(0);
- expect(status.mock.lastCall[0]).toContain("Tap the mic to download on-device dictation");
+ expect(notice.textContent).toBe("Tap the mic to download offline dictation.");
  expect(install).not.toHaveBeenCalled();
  mic.onclick();
  await vi.advanceTimersByTimeAsync(0);
  expect(install).toHaveBeenCalledWith({langs:["en-US"],processLocally:true,quality:"dictation"});
- expect(status.mock.lastCall[0]).toContain("Speech pack ready");
+ expect(notice.hidden).toBe(true);
 });
 
 it("starts Android speech on the tap without allocating a competing waveform microphone",()=>{
  vi.useFakeTimers();
  const getUserMedia=vi.fn();
- const {mic,input,passes,status,dictation}=fixture("Weather:",{nav:{userAgent:"Mozilla/5.0 (Linux; Android 16)",mediaDevices:{getUserMedia}}});
+ const {mic,input,passes,notice,dictation}=fixture("Weather:",{nav:{userAgent:"Mozilla/5.0 (Linux; Android 16)",mediaDevices:{getUserMedia}}});
  mic.onclick();
  expect(getUserMedia).not.toHaveBeenCalled();
  expect(passes[0]).toMatchObject({track:undefined,continuous:false,interimResults:true});
@@ -136,6 +141,40 @@ it("starts Android speech on the tap without allocating a competing waveform mic
  passes[2].onsoundstart();
  mic.onclick();
  passes[2].onend();
- expect(status.mock.lastCall[0]).toContain("Try the microphone on your keyboard");
+ expect(notice.hidden).toBe(true);
  expect(input.value).toBe("Weather: snow tomorrow after 6am");
+});
+
+it("does not probe for on-device speech until the user taps the mic",async()=>{
+ const input=new EventTarget(); input.value="";
+ const mic={dataset:{},setAttribute:vi.fn(),querySelectorAll:()=>[]};
+ class Speech {
+   static available=vi.fn(async()=>"available");
+   start=vi.fn();
+ }
+ const win={SpeechRecognition:Speech,Event,addEventListener:vi.fn()};
+ const dictation=bindWeatherDictation({input,mic,win,nav:{language:"en-US"}});
+ expect(Speech.available).not.toHaveBeenCalled();
+ mic.onclick();
+ await Promise.resolve(); await Promise.resolve();
+ expect(Speech.available).toHaveBeenCalledOnce();
+ dictation.stop();
+});
+
+
+it("stops silently on edit and only offers help after a no-speech timeout",()=>{
+ vi.useFakeTimers();
+ const {mic,input,notice,passes}=fixture();
+ mic.onclick();
+ passes[0].onresult({results:[response("Snow tomorrow")]});
+ input.value="Snow on Friday";
+ input.dispatchEvent(new Event("input"));
+ expect(mic.dataset.dictation).toBe("idle");
+ expect(input.value).toBe("Snow on Friday");
+ expect(notice.hidden).toBe(true);
+ mic.onclick();
+ vi.advanceTimersByTime(30_000);
+ expect(mic.dataset.dictation).toBe("idle");
+ expect(notice.textContent).toBe("No speech detected.");
+ expect(input.value).toBe("Snow on Friday");
 });

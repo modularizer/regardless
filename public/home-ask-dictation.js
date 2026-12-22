@@ -1,11 +1,11 @@
 const MAX_DRAFT = 600;
 const joinWords=(...parts)=>parts.map(part=>String(part??"").trim()).filter(Boolean).join(" ");
 const errorText={
-  "not-allowed":"Microphone access is blocked. Allow it for this site, then tap the mic again.",
-  "service-not-allowed":"This browser blocked speech recognition. Check its microphone and speech settings.",
-  "audio-capture":"The browser couldn’t open a microphone. Check your input device.",
-  "language-not-supported":"The browser doesn’t support dictation in your current language.",
-  network:"The browser’s speech service couldn’t connect. Your draft is still here.",
+  "not-allowed":"Allow microphone access to dictate.",
+  "service-not-allowed":"Speech recognition is blocked in this browser.",
+  "audio-capture":"Microphone unavailable.",
+  "language-not-supported":"Dictation isn’t available in this language.",
+  network:"Speech service unavailable. Try the keyboard mic.",
 };
 
 function stopTracks(stream) {
@@ -53,7 +53,7 @@ function startMeter(win,audio,stream,onLevels,stillOpen) {
 }
 
 /** Continuous dictation in the normal, editable composer. It never sends a message. */
-export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}) {
+export function bindWeatherDictation({input,mic,win=window,nav=navigator}) {
   const Speech=win.SpeechRecognition ?? win.webkitSpeechRecognition;
   mic.hidden=!Speech;
   // Mobile speech engines own the mic; do not start a competing capture.
@@ -66,10 +66,10 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
   if(notice){
     notice.hidden=true;
     notice.className="home-ask-dictation-notice";
+    notice.setAttribute("role","status");
     mic.closest?.("form")?.before(notice);
   }
   function report(text){
-    status(text);
     if(notice){notice.hidden=!text;notice.textContent=text;}
   }
   async function refreshLocal(){
@@ -78,15 +78,15 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
     } catch {}
     return localState;
   }
-  if(Speech)void refreshLocal();
   function ui(state) {
+    const active=state==="starting" || state==="listening" || state==="finishing";
+    const label=active ? "Stop dictation" : state==="installing" ? "Downloading on-device dictation" :
+      offerInstall ? "Download on-device dictation" : "Dictate";
     mic.dataset.dictation=state;
-    mic.setAttribute("aria-pressed",String(state!=="idle"));
-    mic.setAttribute("aria-label",state==="idle" ? "Dictate using browser speech recognition" : "Stop dictation");
-    if(state==="idle" && offerInstall){
-      mic.setAttribute("aria-label","Download on-device dictation");
-      mic.title="Download on-device dictation";
-    } else mic.title=state==="idle" ? "Dictate" : "Stop dictation";
+    mic.disabled=state==="installing";
+    mic.setAttribute("aria-pressed",String(active));
+    mic.setAttribute("aria-label",label);
+    mic.title=label;
   }
   function setDraft(current,recognized) {
     if(run!==current)return;
@@ -112,17 +112,10 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
     delete mic.dataset.wave;
     for(const bar of bars)bar.style.removeProperty("--ask-level");
   }
-  function finishMessage(current) {
-    if(current.hasText)return "Dictation stopped. Review your draft before sending.";
-    return current.heardAudio
-      ? "The mic heard sound, but no words came back. Try the microphone on your keyboard instead."
-      : "No words were captured. Check microphone access or try the microphone on your keyboard.";
-  }
-  function stop(current,{discardLate=false,message}={}) {
+  function stop(current,{discardLate=false,message=""}={}) {
     if(!current || run!==current)return;
     clearTimeout(current.restart);
     clearTimeout(current.finishTimer);
-    clearTimeout(current.captureCheck);
     clearTimeout(current.startup);
     clearTimeout(current.noText);
     current.stopping=true;
@@ -132,7 +125,7 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
       clearTimeout(current.finishTimer);
       run=null;
       ui("idle");
-      report(message??finishMessage(current));
+      report(message);
     }
     if(discardLate) {
       finish();
@@ -166,7 +159,6 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
         if(!live() || current.stopping)return;
         clearTimeout(current.startup);
         ui("listening");
-        report(current.local ? "Listening on this device… Tap the mic to stop." : "Listening… Tap the mic to stop.");
       };
       speech.onsoundstart=()=>{if(live())current.heardAudio=true;};
       speech.onresult=event=>{
@@ -186,10 +178,9 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
           clearTimeout(current.noText);
           current.emptyPasses=0;
           current.networkRetries=0;
-          report("Listening… Tap the mic to stop.");
         }
         setDraft(current,joinWords(finalText,interimText));
-        if(input.value.length>=MAX_DRAFT)stop(current,{discardLate:true,message:"Draft is full. Edit it or send it."});
+        if(input.value.length>=MAX_DRAFT)stop(current,{discardLate:true,message:"Draft limit reached."});
       };
       speech.onerror=event=>{
         if(!live() || current.stopping)return;
@@ -206,7 +197,7 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
           current.networkRetries++;
           return;
         }
-        stop(current,{discardLate:true,message:errorText[lastError] ?? "The browser stopped dictation. Your draft is still here."});
+        stop(current,{discardLate:true,message:errorText[lastError] ?? "Speech recognition failed. Try the keyboard mic."});
       };
       speech.onend=()=>{
         if(!live())return;
@@ -226,24 +217,20 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
               current.restart=setTimeout(()=>startPass(current),100);
             } else if(state==="downloadable" && typeof Speech.install==="function"){
               offerInstall=true;
-              stop(current,{discardLate:true,message:"Browser speech service unavailable. Tap the mic to download on-device dictation."});
+              stop(current,{discardLate:true,message:"Tap the mic to download offline dictation."});
             } else if(current.networkRetries<=3 && lastError!=="service-not-allowed"){
-              report((current.heardAudio ? "Mic hears sound. " : "")+"Reconnecting to the browser’s speech service…");
               current.restart=setTimeout(()=>startPass(current),1500*current.networkRetries);
             } else {
-              stop(current,{discardLate:true,message:(current.heardAudio ? "Mic hears sound, but " : "")+
-                "the browser’s speech service couldn’t connect. Your draft is still here."});
+              stop(current,{discardLate:true,message:errorText[lastError] ?? errorText.network});
             }
           });
           return;
         }
-        if(lastError==="no-speech" && !current.hasText)report(current.heardAudio
-          ? "The mic hears sound. Waiting for a transcript…" : "Listening… The mic hasn’t detected sound yet.");
         current.restart=setTimeout(()=>startPass(current),hadSpeech ? 100 : Math.min(1600,240+current.emptyPasses*160));
       };
       current.startup=setTimeout(()=>{
         if(live() && !current.stopping)stop(current,{discardLate:true,
-          message:"The browser did not start listening. Check microphone access or use the keyboard mic."});
+          message:"Speech recognition didn’t start. Try the keyboard mic."});
       },12000);
       if(current.track){
         try { speech.start(current.track); }
@@ -253,7 +240,7 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
         }
       } else speech.start();
     } catch {
-      stop(current,{discardLate:true,message:"The browser couldn’t start dictation. Your draft is still here."});
+      stop(current,{discardLate:true,message:"Speech recognition didn’t start. Try the keyboard mic."});
     }
   }
   if(Speech) {
@@ -265,24 +252,41 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
       }
       if(offerInstall) {
         offerInstall=false;
-        ui("idle");
-        report("Downloading the browser’s on-device speech pack…");
+        ui("installing");
+        report("");
         void Promise.resolve().then(()=>Speech.install(localOptions)).then(installed=>{
           if(installed)localState="available";
-          report(installed ? "Speech pack ready. Tap the mic to dictate on this device." :
-            "The speech pack didn’t install. You can still type in the composer.");
-        }).catch(()=>report("The speech pack didn’t install. Check your browser permissions."));
+          ui("idle");
+          if(!installed)report("Couldn’t download offline dictation.");
+        }).catch(()=>{
+          ui("idle");
+          report("Couldn’t download offline dictation.");
+        });
         return;
       }
       const current={base:input.value,kept:"",speech:null,emptyPasses:0,networkRetries:0,meterOpen:true,
         stopping:false,local:localState==="available",heardAudio:false,hasText:false};
       run=current;
       ui("starting");
-      report("Starting microphone…");
+      report("");
       current.noText=setTimeout(()=>{
-        if(run===current && !current.stopping && !current.hasText)stop(current,{discardLate:true});
+        if(run===current && !current.stopping && !current.hasText)stop(current,{discardLate:true,
+          message:current.heardAudio ? "No words recognized. Try the keyboard mic." : "No speech detected."});
       },30000);
-      if(mobile || !nav.mediaDevices?.getUserMedia){startPass(current);return;}
+      // Some Chromium builds expose the API but don't provide the on-device
+      // speech service. Only probe after intent to dictate, never on page load.
+      const local=typeof Speech.available==="function" && localState===undefined ? refreshLocal() : null;
+      const startRequested=()=>{
+        if(!local){startPass(current);return;}
+        const timeout=setTimeout(()=>{if(!current.speech)startPass(current);},350);
+        void local.then(()=>{
+          if(current.speech || run!==current || current.stopping)return;
+          clearTimeout(timeout);
+          current.local=localState==="available";
+          startPass(current);
+        });
+      };
+      if(mobile || !nav.mediaDevices?.getUserMedia){startRequested();return;}
       const Audio=win.AudioContext ?? win.webkitAudioContext;
       if(Audio)try {
         current.audio=new Audio();
@@ -294,7 +298,7 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
         current.stream=stream;
         current.track=stream.getAudioTracks()[0];
         if(!current.track){
-          stop(current,{discardLate:true,message:"No microphone audio track was available."});
+          stop(current,{discardLate:true,message:errorText["audio-capture"]});
           return;
         }
         current.closeMeter=startMeter(win,current.audio,stream,levels=>{
@@ -303,12 +307,7 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
           else delete mic.dataset.wave;
           bars.forEach((bar,i)=>bar.style.setProperty("--ask-level",String(levels?.[i] ?? 0)));
         },()=>run===current && current.meterOpen);
-        current.captureCheck=setTimeout(()=>{
-          if(run!==current || current.stopping || current.hasText)return;
-          if(current.heardAudio)report("The mic hears sound. The browser hasn’t returned a transcript yet.");
-          else if(mic.dataset.wave==="live")report("The selected microphone hasn’t registered sound. Check your input device.");
-        },6000);
-        startPass(current);
+        startRequested();
       }).catch(error=>{
         if(run!==current)return;
         stop(current,{discardLate:true,message:error?.name==="NotAllowedError" ? errorText["not-allowed"] : errorText["audio-capture"]});
@@ -317,8 +316,8 @@ export function bindWeatherDictation({input,mic,status,win=window,nav=navigator}
     input.addEventListener("input",()=>{
       if(synthetic)return;
       if(!input.value.trim())dictatedDraft=false;
-      if(run)stop(run,{discardLate:true,message:"Dictation paused while you edit."});
-      else if(!input.value.trim() && notice && !notice.hidden)report("");
+      if(run)stop(run,{discardLate:true});
+      else if(notice && !notice.hidden)report("");
     });
     win.addEventListener("pagehide",()=>stop(run,{discardLate:true,message:""}));
   }

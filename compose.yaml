@@ -18,6 +18,8 @@ services:
       HOST: 127.0.0.1
       PORT: ${PORT:-3000}
       REGARDLESS_AGENT_STATE_DIR: /var/lib/regardless-agents
+      REGARDLESS_REMOTE_ACCESS_DIR: /var/lib/regardless-access
+      REGARDLESS_REMOTE_ACCESS_SECRET: ${REGARDLESS_REMOTE_ACCESS_SECRET:-}
       ENABLE_LOCAL_ARCHIVE: "1"
       REGARDLESS_CLAUDE_ASK_BRIDGE: ${REGARDLESS_CLAUDE_ASK_BRIDGE:-}
       REGARDLESS_DETECTED_HOST_AI: ${REGARDLESS_DETECTED_HOST_AI:-}
@@ -33,6 +35,7 @@ services:
     volumes:
       - db-socket:/var/run/postgresql
       - agent-credentials:/var/lib/regardless-agents
+      - remote-access:/var/lib/regardless-access
     depends_on:
       db:
         condition: service_healthy
@@ -89,8 +92,11 @@ services:
     environment:
       REGARDLESS_APP_PORT: ${PORT:-3000}
       REGARDLESS_AGENT_STATE_DIR: /var/lib/regardless-agents
+      REGARDLESS_REMOTE_ACCESS_DIR: /var/lib/regardless-access
+      REGARDLESS_REMOTE_ACCESS_SECRET: ${REGARDLESS_REMOTE_ACCESS_SECRET:-}
     volumes:
       - agent-credentials:/var/lib/regardless-agents:ro
+      - remote-access:/var/lib/regardless-access
     command: ["node", "dist/answer-tools/agent-gateway.js"]
     depends_on:
       app:
@@ -107,5 +113,6 @@ services:
 
 volumes:
   agent-credentials:
+  remote-access:
   db-data:
   db-socket:

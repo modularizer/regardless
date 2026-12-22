@@ -74,7 +74,16 @@ export async function resolveLinkPlace(location, read, signal) {
       const q = normalized(value);
       return regions.some((region) => q === region || abbreviation[q] === region || (q.length >= 2 && q === initials(region)));
     });
-    if (normalized(match.name) === normalized(name) && disambiguated) {
+    const exact=normalized(name), returned=normalized(match.name);
+    const suffix=returned.startsWith(exact+" ") ? returned.slice(exact.length+1).replaceAll(" ","") : "";
+    // Providers sometimes append the administrative abbreviation to the city
+    // name itself (e.g. "Washington D.C."). Require the independently matched
+    // region and an exact suffix, never a partial city-name match.
+    const qualifiedName=suffix && qualifiers.some(value=>{
+      const q=normalized(value);
+      return [q,abbreviation[q]].some(alias=>alias?.replaceAll(" ","")===suffix);
+    });
+    if ((returned===exact || qualifiedName) && disambiguated) {
       const population = Number.isSafeInteger(raw.population) && raw.population > 0 ? raw.population : null;
       const featureCode = typeof raw.featureCode === "string" ? raw.featureCode : "";
       const key = match.latitude.toFixed(3) + "/" + match.longitude.toFixed(3);
@@ -92,6 +101,15 @@ export async function resolveLinkPlace(location, read, signal) {
 // verified nearby offshore coverage. A failed provider read is not evidence
 // that a candidate is inland, and explicit qualifiers are never overridden.
 export async function resolveMarineLinkPlace(location, read, signal, dateForPlace) {
+  if(location.kind==="in" && location.names.length<=2 && location.names[0]){
+    const [name,state]=location.names, stateCode=state && /^[a-z]{2}$/i.test(state) ? state : null;
+    if(!state || stateCode){
+      const result=await read("homeSurfForecast",{beachName:name,...(stateCode ? {beachState:stateCode} : {})},signal).catch(()=>null);
+      signal?.throwIfAborted();
+      const beaches=(Array.isArray(result?.beaches) ? result.beaches : []).map(validWeatherPlace).filter(Boolean);
+      if(beaches.length)return beaches;
+    }
+  }
   const choices=await resolveLinkPlace(location,read,signal);
   if(location.kind!=="in" || location.names.length!==1 || choices.length<2 || choices.length>4) return choices;
   const availability=await Promise.allSettled(choices.map(async place=>{

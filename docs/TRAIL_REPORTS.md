@@ -8,7 +8,7 @@ Open **My log → Trail reports**. The Conditions view records running, road or 
 
 Use **Grooming** to save a point or GPX line with a grooming time. The map colors locations and segments by how recently they were reported groomed; tap one for its exact time. It shows local route geometry and a coordinate grid, without a downloaded basemap. These are your archived reports, not automatic resort feeds, live tracking or a trail safety determination.
 
-Apply the local archive database migration.
+Apply migrations `0024` and `0025` after the preceding local archive migrations.
 
 ## Grooming feeds
 
@@ -33,7 +33,7 @@ Each export is an object like:
  "segments":[[{"latitude":44.01,"longitude":-121.54},{"latitude":44.012,"longitude":-121.541}]]}]}
 ```
 
-Use a stable event ID, include the **actual grooming time** with its offset, and provide a WGS84 point or separated route segments. Later edits retain older versions and retrieval receipts; repeated identical snapshots do not create additional map events. Empty feeds don't invent grooming events. Feed entries are labeled separately from personal reports. Apply the local archive database migration.
+Use a stable event ID, include the **actual grooming time** with its offset, and provide a WGS84 point or separated route segments. Later edits retain older versions and retrieval receipts; repeated identical snapshots do not create additional map events. Empty feeds don't invent grooming events. Feed entries are labeled separately from personal reports. Apply migration `0026`.
 
 ## Crowds and parking
 

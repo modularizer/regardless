@@ -1,6 +1,6 @@
 /** Warm only the daily archive series used by an ad-hoc PostgreSQL query. */
 import { fillDailyArchiveGap, fillEra5AggregateGaps } from "../answer-tools/home-weather.js";
-import { dailyAggregateGaps, parseDailyAggregate, type DailyPlace } from "../weather/daily-weather-index.js";
+import { dailyAggregateGaps, parseDailyAggregate, measuredDailySnowSeries, type DailyPlace } from "../weather/daily-weather-index.js";
 import { archiveSqlReads, type ArchiveField } from "../weather/archive-sql.js";
 import { shiftDay } from "../weather/model.js";
 import { enqueueSqlHistoryGaps } from "./prewarm.js";
@@ -8,7 +8,7 @@ import { providerDatabase } from "../weather/provider-archive.js";
 
 const stationSeries:Record<ArchiveField,string>={
   high:"station:temperature:high:v1",low:"station:temperature:low:v1",
-  snow:"station:precip:snow:storm:v1",rain:"station:precip:rain:v1",precip:"station:precip:precip:v1",
+  snow:measuredDailySnowSeries,rain:"station:precip:rain:v1",precip:"station:precip:precip:v1",
   wind:"station:wind:wind:v1",gust:"station:wind:gust:v1",
 };
 const fields:Record<ArchiveField,string>={

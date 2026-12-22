@@ -1,7 +1,7 @@
 import { forecastPrecipitation, homeForecastIconReading } from "./home-precipitation.js";
-import { bindWeatherPreview, fitForecastIcon, forecastCellWind, openWeatherDetails, weatherAmountDetails, weatherAmountMark } from "./home-weather-preview.js";
+import { bindWeatherPreview, fitForecastIcon, forecastCellWind, openWeatherDetails, stationTemperatureIcon, weatherAmountDetails, weatherAmountMark } from "./home-weather-preview.js";
 import { dateText, temp } from "./same-date-weather.js";
-import { weatherIcon, weatherIconLabels } from "./weather-icon.js";
+import { hourlyPrecipitationIntensity, weatherIcon, weatherIconLabels } from "./weather-icon.js";
 
 const make = (tag, text, className) => {
   const node = document.createElement(tag);
@@ -10,8 +10,8 @@ const make = (tag, text, className) => {
   return node;
 };
 
-const compactHourIcon = (reading) =>
-  weatherIcon(homeForecastIconReading(reading), "us", { windDisplay: forecastCellWind(reading) ? "stream" : "off" });
+const compactHourIcon = (reading, hourlyPrecipitation = false) =>
+  weatherIcon(homeForecastIconReading(reading), "us", { hourlyPrecipitation, windDisplay: forecastCellWind(reading) ? "stream" : "off" });
 
 export function renderHomeDayTile(item, { open, today, yesterday, preview }, historical = false) {
   const li = make("li"),
@@ -59,7 +59,7 @@ export function renderHomeDayTile(item, { open, today, yesterday, preview }, his
     }),
     { enabled: () => !a.closest(".timeline-open") },
   );
-  const icon = (item.condition || item.denseFog ? weatherIcon(homeForecastIconReading(item), "us") : null) ?? make("span", "", "week-icon-gap");
+  const icon = (item.condition || item.denseFog ? compactHourIcon(item) : null) ?? make("span", "", "week-icon-gap");
   if (icon.namespaceURI === "http://www.w3.org/2000/svg") fitForecastIcon(icon, item);
   icon.querySelector("title")?.remove();
   icon.setAttribute("aria-hidden", "true");
@@ -68,11 +68,6 @@ export function renderHomeDayTile(item, { open, today, yesterday, preview }, his
   const name = make("span", null, "week-day");
   const dayline = make("span", null, "week-dayline");
   dayline.append(make("span", dateText(item.date, { weekday: "short" }), "week-weekday"));
-  if (item.date === today) {
-    const dot = make("span", null, "week-today-mark");
-    dot.setAttribute("aria-hidden", "true");
-    dayline.append(dot);
-  }
   name.append(dayline, make("span", dateText(item.date, { month: "short", day: "numeric" }), "week-calendar-date"));
   a.append(name, icon, readings);
   const amounts = weatherAmountMark(item);
@@ -86,18 +81,19 @@ export function renderHomeDayTile(item, { open, today, yesterday, preview }, his
 }
 
 /** A narrow chronological strip; keep original hourly values, never interpolate observations. */
-export function homeHourlyStrip(samples, { date, timezone, current, past, stormTiming = [], focusTime, detail }) {
-  const rows = samples.flatMap((sample) => {
+export function homeHourlyStrip(samples, { date, timezone, current, past, stormTiming = [], focusTime, detail, hourWindow }) {
+  const alignToDay = Boolean(hourWindow);
+  let rows = samples.flatMap((sample) => {
     const condition = forecastPrecipitation(sample).condition;
     const temperature = sample.temperature ?? sample.high;
     return Number.isFinite(temperature) || Object.hasOwn(weatherIconLabels, condition) ? [{ ...sample, condition, temperature }] : [];
   });
-  if (!rows.length && (past || !stormTiming.length)) return null;
+  if (!rows.length && !alignToDay && (past || !stormTiming.length)) return null;
   const strip = make("section", null, "home-hourly");
   strip.tabIndex = 0;
   strip.setAttribute("role", "region");
   strip.setAttribute("aria-label", (past ? "Hourly readings and estimates for " : "Hourly forecast for ") + dateText(date) + ", temperatures in Fahrenheit");
-  if (!rows.length) {
+  if (!rows.length && !alignToDay) {
     for (const window of stormTiming) {
       if (!window?.starts || !window?.ends) continue;
       const kind = { rain: "Rain", snow: "Snow", thunder: "Thunder", ice: "Ice", precipitation: "Precipitation" }[window.kind];
@@ -109,6 +105,33 @@ export function homeHourlyStrip(samples, { date, timezone, current, past, stormT
     return strip.childElementCount ? strip : null;
   }
   const formatter = new Intl.DateTimeFormat("en-US", { timeZone: timezone, hour: "numeric" });
+  const nowSlot = hourWindow?.nowHour ?? -1;
+  if (hourWindow) {
+    const clock = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    const { firstHour, previousDate, nextDate } = hourWindow;
+    const seen = new Map();
+    for (const entry of rows) {
+      if (!entry.time) continue;
+      const offset = /Z$|[+-]\d\d:\d\d$/.test(entry.time);
+      const instant = offset ? Date.parse(entry.time) : NaN;
+      if (offset && !Number.isFinite(instant)) continue;
+      const local = offset ? clock.format(instant).replace(" ", "T") : entry.time;
+      const localDate = local.slice(0, 10);
+      const hour = Number(local.slice(11, 13));
+      if (!Number.isInteger(hour) || hour < 0 || hour > 23 || (localDate !== date && localDate !== nextDate)) continue;
+      const index = hour + (localDate === nextDate ? 24 : 0);
+      seen.set(index, seen.has(index) ? null : entry);
+    }
+    rows = Array.from({ length: 48 - firstHour }, (_, i) => {
+      const hour = firstHour + i;
+      const slotDate = hour < 0 ? previousDate : hour < 24 ? date : nextDate;
+      return { ...(seen.get(hour) ?? {
+        time: slotDate + "T" + String((hour + 24) % 24).padStart(2, "0") + ":00", missingHour: true,
+      }), hour, slotDate };
+    });
+  }
   const labels = rows.map(({ time }) => {
     if (!time) return "";
     if (time.endsWith("Z") || /[+-]\\d\\d:\\d\\d$/.test(time)) {
@@ -128,29 +151,50 @@ export function homeHourlyStrip(samples, { date, timezone, current, past, stormT
   for (const [i, sample] of rows.entries()) {
     const label = labels[i];
     if (!label) continue;
-    const here = currentHour && sample.time.slice(0, 13) === currentHour;
+    if (alignToDay && (sample.hour - nowSlot) % 2 !== 0) continue;
+    const here = alignToDay ? sample.hour === nowSlot : currentHour && sample.time.slice(0, 13) === currentHour;
     const reading = here ? { ...sample, ...current } : sample;
-    const condition = weatherIconLabels[forecastPrecipitation(reading).condition];
+    const following = alignToDay && !here && sample.hour > nowSlot ? rows[i + 1] : null;
+    const maxAmount = key => {
+      const known = [reading[key], following?.[key]].filter(Number.isFinite);
+      return known.length ? Math.max(...known) : undefined;
+    };
+    // The visual mark describes any rain or snow during the block; the
+    // individual hour and exact quantity stay in the graph and details.
+    const iconReading = following ? { ...reading, rainMm: maxAmount("rainMm"), snowfallCm: maxAmount("snowfallCm") } : reading;
+    let measured;
+    const condition = weatherIconLabels[forecastPrecipitation(iconReading).condition];
     const temperature = Number.isFinite(reading.temperature) ? temp(reading.temperature) : "";
     const item = make("button", null, "home-hour");
     item.type = "button";
-    item.setAttribute("aria-haspopup", "dialog");
+    if (alignToDay) item.dataset.hourIndex = String(sample.hour);
+    if (hourWindow?.loading || sample.missingHour && (!following || following.missingHour) && !here) item.disabled = true;
+    else item.setAttribute("aria-haspopup", "dialog");
     if (i === firstHour && !currentHour) item.dataset.hourStart = "";
     if (focusTime?.(sample.time)) item.dataset.calendarHour = "";
-    const time = make("time", here ? "Now" : label.toLowerCase().replace(" ", ""));
+    const compactHour = hour => {
+      const local = ((hour % 24) + 24) % 24;
+      return { number: local % 12 || 12, half: local < 12 ? "a" : "p" };
+    };
+    const from = compactHour(sample.hour);
+    const until = compactHour(sample.hour + 2);
+    const block = alignToDay ? from.number + (from.half === until.half ? "" : from.half) + "–" + until.number + until.half : "";
+    const time = make("time", here ? "Now" : block || label.toLowerCase().replace(" ", ""));
     time.dateTime = sample.time;
-    let longTime = label;
+    let longTime = sample.slotDate === hourWindow?.nextDate && alignToDay ? "Tomorrow, " + label
+      : sample.slotDate === hourWindow?.previousDate && alignToDay ? "Yesterday, " + label : label;
     if (duplicateLabels.has(label) && sample.time.endsWith("Z")) longTime = precise.format(Date.parse(sample.time));
     item.setAttribute(
       "aria-label",
-      [longTime, temperature, condition, sample.kind === "estimate" ? "Historical estimate" : ""].filter(Boolean).join(", "),
+      [longTime, temperature, condition, sample.missingHour ? "No hourly card" : "", sample.kind === "estimate" ? "Historical estimate" : ""].filter(Boolean).join(", "),
     );
     item.addEventListener("click", () => {
-      const label = here ? "Now · " + longTime : longTime + (past
-        ? sample.kind === "estimate" ? " · Estimate" : " · Reading" : " · Forecast");
+      const label = here ? measured?.label ?? "Now · " + longTime : longTime + (measured
+        ? " · " + measured.label : past ? sample.kind === "estimate" ? " · Estimate" : " · Reading" : " · Forecast");
       const model = {
-        day: { ...reading, kind: "current", high: undefined, low: undefined },
-        date, label, source: reading.source,
+        day: { ...(measured ? { temperature: measured.temperature, observed: true, condition: measured.condition } : reading),
+          kind: "current", high: undefined, low: undefined },
+        date: sample.slotDate ?? date, label, source: measured ? measured.source : reading.source,
         eventTime: !sample.time.endsWith("Z") ? sample.time.slice(11, 16) : undefined,
       };
       openWeatherDetails(detail ? detail(model) : model, item);
@@ -158,14 +202,62 @@ export function homeHourlyStrip(samples, { date, timezone, current, past, stormT
     item.classList.toggle("home-hour-estimate", sample.kind === "estimate");
     item.append(time);
     if (condition) {
-      const icon = compactHourIcon(reading);
-      fitForecastIcon(icon, reading);
+      const icon = compactHourIcon(iconReading, true);
+      const intensities = ["rain", "snow"].flatMap(kind => {
+        const count = icon.querySelectorAll(`[data-hourly-precip-mark="${kind}"]`).length;
+        return count ? [hourlyPrecipitationIntensity(count) + " " + kind] : [];
+      });
+      if (intensities.length) {
+        item.setAttribute("aria-label", [longTime, temperature, condition, ...intensities,
+          sample.kind === "estimate" ? "Historical estimate" : ""].filter(Boolean).join(", "));
+      }
+      fitForecastIcon(icon, iconReading);
       icon.querySelector("title")?.remove();
       icon.setAttribute("aria-hidden", "true");
       item.append(icon);
-    } else item.append(make("span", "", "home-hour-gap"));
-    item.append(make("span", temperature || "–", "home-hour-temp"));
-    if (here) item.setAttribute("aria-current", "time");
+    } else item.append(temperature ? stationTemperatureIcon() : make("span", "", "home-hour-gap"));
+    const measure = make("span", hourWindow?.loading ? "" : temperature || "–", "home-hour-temp");
+    if (hourWindow?.loading) measure.classList.add("home-loading-hour-temperature");
+    item.append(measure);
+    if (alignToDay) item.useStationReading = ({ temperature, source, label, condition }) => {
+      if (hourWindow?.loading && !Number.isFinite(temperature)) return;
+      measured = { temperature, source, label, condition };
+      measure.classList.remove("home-loading-hour-temperature");
+      if (Number.isFinite(temperature) && item.disabled) {
+        item.disabled = false;
+        item.setAttribute("aria-haspopup", "dialog");
+      }
+      measure.textContent = Number.isFinite(temperature) ? temp(temperature) : "–";
+      item.title = source ? label + " · " + source : label;
+      const icon = item.querySelector(":scope > svg, :scope > .home-hour-gap");
+      const stationSky = forecastPrecipitation({ condition }).condition;
+      const stationLabel = weatherIconLabels[stationSky];
+      let skyLabel = "";
+      if (stationLabel) {
+        const replacement = compactHourIcon({ condition: stationSky, daylight: reading.daylight }, true);
+        fitForecastIcon(replacement, { condition: stationSky });
+        replacement.querySelector("title")?.remove();
+        replacement.setAttribute("aria-hidden", "true");
+        icon?.replaceWith(replacement);
+        item.dataset.hourIconSource = "station";
+        skyLabel = stationLabel;
+      } else if (icon?.matches("svg:not([data-station-temperature-icon])")) {
+        item.dataset.hourIconSource = "estimate";
+        const estimateLabel = weatherIconLabels[forecastPrecipitation(iconReading).condition];
+        if (estimateLabel) skyLabel = "Estimated sky: " + estimateLabel;
+      } else if (Number.isFinite(temperature) && icon?.classList.contains("home-hour-gap")) {
+        icon.replaceWith(stationTemperatureIcon());
+      }
+      item.setAttribute("aria-label", [here ? "Now" : longTime, measure.textContent, item.title, skyLabel].filter(Boolean).join(", "));
+      if (here) item.dataset.nowSource = "station";
+    };
+    if (here) {
+      item.setAttribute("aria-current", "time");
+      if (alignToDay) {
+        item.dataset.nowSource = "forecast";
+        item.title = "Current forecast estimate";
+      }
+    }
     strip.append(item);
   }
   return strip.childElementCount ? strip : null;
@@ -183,7 +275,9 @@ export function mountHourlyTrack(strip) {
   if (!hours.length) return { panel, release() {} };
   panel.dataset.hourSlots = "";
   const calendarTarget = hours.findIndex(item => item.hasAttribute("data-calendar-hour"));
-  const target = calendarTarget >= 0 ? calendarTarget : hours.findIndex((item) => item.matches('[aria-current="time"], [data-hour-start]'));
+  const nowTarget = hours.findIndex(item => item.matches('[aria-current="time"]'));
+  const target = calendarTarget >= 0 ? calendarTarget : nowTarget >= 0 ? nowTarget
+    : hours.findIndex(item => item.hasAttribute("data-hour-start"));
   const earlier = make("button", null, "home-hour-nav");
   const later = make("button", null, "home-hour-nav");
   for (const [button, direction, label] of [[earlier, -1, "Earlier hours"], [later, 1, "Later hours"]]) {
@@ -225,7 +319,7 @@ export function mountHourlyTrack(strip) {
     columns = hourlyColumnCount(width, snug.matches ? 45 : 58, hours.length);
     strip.style.setProperty("--hour-columns", String(columns));
     slot = hours[0].getBoundingClientRect().width;
-    move(initial && target >= 0 ? target - (hours[target].matches('[aria-current="time"]') ? Math.floor(columns / 3) : 0) : previous);
+    move(initial && target >= 0 ? target - (calendarTarget < 0 && hours[target].matches('[aria-current="time"]') ? (strip.querySelector("[data-hour-index]") ? 1 : Math.floor(columns / 2)) : 0) : previous);
   };
   strip.addEventListener("keydown", (event) => {
     const at = first();

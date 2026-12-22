@@ -1,4 +1,4 @@
-import { nearestPublicBeach } from "../../marine/nearest-beach.js";
+import { findPublicBeaches, nearestPublicBeach } from "../../marine/nearest-beach.js";
 import { readHomeSurfForecast, readSurfScope } from "../../marine/surf.js";
 /** Saved ocean forecasts and NOAA gauge readings. */
 import { captureMarineForecast, captureNoaaMarine, getMarineCapture, listMarineCaptures } from "../../marine/archive.js";
@@ -29,16 +29,21 @@ function marineRequest(input: unknown) {
 
 export function mountMarineRoutes(app: HttpApp): void {
   app.get("/homeSurfForecast", async (req: {query:unknown},res:LogResponse) => {
+    const filter=Object(req.query);
+    if(filter.beachName!==undefined){
+      try {res.json({beaches:await findPublicBeaches(filter.beachName,filter.beachState)});}
+      catch (error) {logError(res,error);}
+      return;
+    }
     const point=readSurfScope(req.query), db=localDatabase();
     if (!point) { res.status(400).json({error:"Choose valid coastal coordinates and a timezone."}); return; }
     const fromBeach=Object(req.query).nearest==="1";
     try {
       const beach=fromBeach ? await nearestPublicBeach(point) : null;
-      if(fromBeach && !beach) { res.json({status:"no-indexed-beach",days:[]}); return; }
       if(!db) { res.json({status:"unavailable",days:[],beach}); return; }
       const target=beach ? readSurfScope(beach) : point;
       if(!target) { res.status(503).json({error:"The indexed beach has no usable location."}); return; }
-      res.json({...await readHomeSurfForecast(db,target),...(beach ? {beach} : {})});
+      res.json({...await readHomeSurfForecast(db,target,Object(req.query).details !== "0"),...(beach ? {beach} : {})});
     }
     catch (error) { logError(res,error); }
   });

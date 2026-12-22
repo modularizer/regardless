@@ -12,6 +12,6 @@ export function selectHistoryInterpreter(authorized: boolean, transport?: typeof
 
 export const homeAskModels = availableBrowserAskModels;
 export function selectHomeAskInterpreter(model: unknown, cancellation?: AbortSignal) {
-  if (typeof model !== "string" || !(model === "browser-device" || model === "browser-groq" || /^browser-remote:[\w./:-]{1,128}$/.test(model))) return null;
+  if (typeof model !== "string" || !(model === "browser-device" || model === "browser-groq" || model === "browser-cloudflare" || model === "browser-gemini" || /^browser-remote:[\w./:-]{1,128}$/.test(model))) return null;
   return (input: ParserRequest) => interpretBrowserQuestion(input, fetch, model, cancellation);
 }

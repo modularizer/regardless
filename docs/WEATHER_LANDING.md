@@ -63,3 +63,105 @@ A separate illustrated preview shows the selected weather episode at a
 readable size. Its landscape is illustrative, not a camera or map view.
 It does not share the chart's axes: the duration marks below still show
 the episode's actual hours.
+
+## Phone weather card visibility
+
+Keep the full Regardless wordmark beside the forecast controls on mobile.
+Weather fields keep their per-cell forecast icons visible even when a shared
+scene is drawn behind them. Older “cloudy” values show an overcast glyph.
+Hourly station temperatures retain the model's sky icon as an explicitly
+labeled estimate if no observed sky is known; a numeric-only reading gets a
+thermometer rather than an invented weather condition. The sunrise, sunset,
+moonrise and moonset row uses the selected place's local times. A dash with an
+accessible explanation distinguishes no lunar crossing from missing data.
+
+## Today's graphs on the main card
+
+Today shows one full-width plot immediately below the weather tiles. Temperature
+and wind use lines; a single precipitation key covers the bars. Inspect an
+hour to see forecast rain and snowfall separately, or the station's observed
+liquid-equivalent total where available. No empty fields from the other source
+type are shown. Hourly tiles and the graph's hour inspector use one, two, or
+three drops/flakes to show increasing rain/snowfall amounts. They use separate
+rain and falling-snow scales, retain exact amounts, and never infer a type or
+intensity for the undivided station total.
+Solid marks are station measurements; dashed lines and outlined bars are
+forecasts. The Now line uses the selected place's local clock. Missing measurements stay blank in the readout. Faint dotted bridges connect known endpoints across missing hours or the readings-to-forecast transition, but do not create additional measurements. Observed precipitation is liquid
+equivalent; it is not assumed to be rain or compared with forecast snowfall
+depth. Tap or use the arrow keys on the graph to read the exact values.
+
+Today opens with exactly one two-hour block before Now and the remaining
+visible blocks ahead, including the next day when needed. Swiping left or
+right slides the plotted data under the same hour centers; the axes stay fixed.
+Taps still inspect individual hours. A past block uses its newest available
+station temperature; a future block's icon reflects rain or snowfall
+anywhere in that block, while its temperature is the first hour's forecast. Now prefers a timestamped nearby-station reading if it is at
+most three hours old, with the forecast estimate as a fallback.
+
+The overview uses independent visual scales and one time axis; the full-size
+numeric scales remain in the hour/day details. Both share the time selection,
+unit formatting, and location-scoped observation request. Predictions can render from a saved
+forecast before the readings return. When a short viewport needs the existing
+two-pane layout, the Now pane opens first; the forecast grid remains available
+in the other pane. No new periodic requests are made.
+
+`scripts/qa-home-today-graphs.mjs` exercises the actual home UI with controlled
+HTTP fixtures: delayed and missing readings, the Now line, exact hour values,
+modal reuse, date changes and narrow-screen fit. This does not verify live
+station coverage.
+
+On refresh, the home shell waits for its render-critical styles. The summary
+reserves the same slots when loading and when populated. The sun and moon
+icons, neutral terrain, date headers, local hour labels and Now marker are
+visible before the first weather reply. Saved or fresh weather, observations,
+astronomical times and forecast history fill their own slots as they arrive.
+If there's no location or the forecast is unavailable, the shell shows the
+location picker or Retry. The first-paint test delays these replies
+independently and checks that the location and sky row stay in place.
+
+Wind direction in the selected hour's detail is shown with the wind speed
+(for example, 17 mph SW), not as a circular arrow on the weather glyph.
+Mobile Ask shows the sent text and real workflow status above the composer
+without reserving space in the forecast. A finished result, question, or error
+stays visible until dismissed. The mobile Ask browser test holds both a model
+reply and an exact-search tool reply to verify that neither loading state moves
+the forecast, and covers success, error, missing configuration, and stop.
+
+The overview labels its temperature ticks on the left and the wind and
+precipitation scales on the right. The same temperature bands as the detailed
+chart color the line. The plot uses the detail chart's background bands for
+darkness, dawn, daylight and dusk, following sunrise and sunset as the
+hourly strip scrolls. The Now line and stroke styles mark the split without
+a separate label row. The hour readout names the source type rather than treating
+unavailable station data as a forecast.
+
+The date strip keeps a light outline around today even when a different date
+is selected. Selecting a date still uses the existing filled highlight.
+
+On a narrow screen, a smaller location heading and compact HI/LO labels leave
+more room for the full place name. Longer names wrap rather than hiding their
+end. The overview plot spans the card edge to edge. The scales include their
+units next to their values. The wind unit sits below its scale value so it
+does not widen the scale gutter, and the zero baseline is unlabeled. The key
+identifies each series without repeating the units. The plot tint stops at
+the data bounds and leaves the axis labels on the card background.
+
+The overview uses hourly bins for pointing and touch: both halves of a mixed
+rain/snow bar select that same hour and report the original values. The
+detail plots retain their existing point selection.
+
+## Progressive first load
+
+The full-card skeleton is used only until a current forecast is available.
+After that, real day headers, forecast tiles and the forecast half of the graph
+stay usable. Pending station readings and lunar times have their own small
+placeholders. The history grid uses placeholders only for visible dates with
+an outstanding archive or observation read; impossible forecast vintages
+remain blank, available readings render immediately, and finished or failed
+reads do not leave those placeholders in place.
+
+Browser location starts with a rounded device point. When the existing
+nearby-weather lookup returns a locality, the heading updates from “Near me”
+without restarting the forecast or moving the point. The label is remembered
+with that device point; a late lookup cannot rename a city selected in the
+meantime. If the source has no locality, “Near me” remains the fallback.

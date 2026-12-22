@@ -54,3 +54,14 @@ it("forces the local Groq decision tool for workflow turns but preserves strict 
   await expect(interpretBrowserQuestion(input, transport, "browser-groq")).resolves.toEqual({ ok: true });
   configureBrowserModel({ provider: "off" });
 });
+
+it("keeps separate provider connections and does not invent a Groq rate limit across serial decisions", async () => {
+  configureBrowserModel({provider:"groq",key:"fixture-groq-no-production-key"});
+  configureBrowserModel({provider:"custom",endpoint:"https://example.test/v1/chat/completions",model:"another-model"});
+  try {
+    const transport=vi.fn(async(_url: RequestInfo|URL)=>Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:'{"view":"forecast"}'}}]}));
+    for(let i=0;i<10;i++)await expect(interpretBrowserQuestion(input,transport,"browser-groq")).resolves.toEqual({view:"forecast"});
+    expect(transport).toHaveBeenCalledTimes(10);
+    expect(transport.mock.calls.every(call=>String(call[0]).startsWith("https://api.groq.com/"))).toBe(true);
+  } finally {configureBrowserModel({provider:"off"});}
+});

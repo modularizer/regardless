@@ -88,7 +88,10 @@ body.weather-home {
   isolation: isolate;
   position: relative;
   overflow: hidden;
-  padding: clamp(1.25rem, 4.5vw, 3.4rem);
+  --sky-inline-start: clamp(1.25rem, 4.5vw, 3.4rem);
+  --sky-inline-end: var(--sky-inline-start);
+  padding-block: clamp(1.25rem, 4.5vw, 3.4rem);
+  padding-inline: var(--sky-inline-start) var(--sky-inline-end);
   border: 1px solid var(--home-border);
   border-radius: clamp(1.25rem, 4vw, 2.6rem);
   background:
@@ -463,7 +466,7 @@ body.weather-home {
     min-height: 83px;
   }
   .home-sky {
-    padding-inline: 14px;
+    --sky-inline-start: 14px;
   }
 }
 
@@ -744,3 +747,107 @@ undefined
   .weather-search-matches a { grid-template-columns: minmax(0,1fr) auto; }
   .weather-search-matches small { grid-column: 1 / -1; }
 }
+
+/* A single quiet, noninteractive first paint. Use the actual card surface,
+   breakpoints and forecast-grid height instead of placeholder text or spinners. */
+#home-forecast-loading { display: none; }
+.home-sky[data-forecast-loading]:not([data-surf], [data-home-mode="knots"], [data-ask-face="detail"], .home-calendar-grid-open) > #home-forecast-loading {
+  display: block;
+}
+.home-sky[data-forecast-loading]:not([data-weather-clock], [data-surf], [data-home-mode="knots"], .home-calendar-grid-open) > #home-now,
+.home-sky[data-forecast-loading]:not([data-weather-dates], [data-surf], [data-home-mode="knots"], .home-calendar-grid-open) > #home-week {
+  /* The carousel needs real column geometry before it can paint its first dates. */
+  position: absolute;
+  inset: 0 0 auto;
+  visibility: hidden;
+  pointer-events: none;
+}
+.home-search-open #home-forecast-loading { display: none !important; }
+#home-forecast-loading {
+  --skeleton-fill: #b9d8f126;
+  --skeleton-rule: #b9d8f128;
+  --skeleton-columns: 8;
+}
+.home-skeleton-week .home-day-track {
+  --skeleton-columns: var(--carousel-columns);
+}
+@media (min-width: 561px) {
+  .home-skeleton-week { padding-inline: 33px; }
+}
+.home-skeleton-summary {
+  min-height: clamp(66px, 10dvh, 104px);
+  display: grid;
+  grid-template-columns: clamp(74px, 20vw, 132px) minmax(64px, 150px);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 4px clamp(10px, 3vw, 24px);
+  padding-block: 8px;
+}
+.home-skeleton-summary i {
+  height: 11px;
+  width: 72%;
+  border-radius: 6px;
+  background: var(--skeleton-fill);
+  align-self: end;
+}
+.home-skeleton-summary i:first-child {
+  width: 100%;
+  height: clamp(43px, 8dvh, 72px);
+  grid-row: 1 / 3;
+  align-self: center;
+  border-radius: 13px;
+}
+.home-skeleton-summary i:last-child { width: 48%; align-self: start; }
+.home-skeleton-hours, .home-skeleton-dates {
+  border-radius: 9px;
+  background-image: linear-gradient(90deg, transparent 5%, var(--skeleton-fill) 5% 95%, transparent 95%);
+  background-size: calc(100% / var(--skeleton-columns)) 100%;
+}
+.home-skeleton-hours { height: clamp(44px, 8dvh, 58px); margin-top: 5px; }
+.home-skeleton-charts {
+  block-size: 98px;
+  margin-block: 4px;
+  border-radius: 6px;
+  background:
+    linear-gradient(90deg, transparent calc(100% - 1px), var(--skeleton-rule) 0)
+      left center / calc(100% / 6) 68px repeat-x,
+    linear-gradient(var(--skeleton-fill), var(--skeleton-fill)) left center / 100% 68px no-repeat;
+}
+.home-skeleton-dates { height: clamp(27px, 5dvh, 38px); margin-bottom: 3px; }
+.home-skeleton-grid {
+  /* The actual history view uses eight to ten rows against a shared set of date columns. */
+  height: min(var(--chart-height), max(135px, calc(100dvh - 419px)));
+  border: 1px solid var(--skeleton-rule);
+  border-radius: 5px;
+  background:
+    linear-gradient(90deg, transparent calc(100% - 1px), var(--skeleton-rule) 0)
+      left top / calc(100% / var(--skeleton-columns)) 100%,
+    linear-gradient(transparent calc(100% - 1px), var(--skeleton-rule) 0)
+      left top / 100% calc(100% / 10),
+    #101d2c2b;
+}
+@media (width < 390px) {
+  #home-forecast-loading { --skeleton-columns: 7; }
+}
+
+/* Once the local clock and calendar are initialized, those real components
+   take over from the no-script first-paint silhouette, not from forecast data. */
+.home-sky[data-weather-clock] > #home-forecast-loading :is(.home-skeleton-summary,.home-skeleton-hours,.home-skeleton-charts),
+.home-sky[data-weather-dates] > #home-forecast-loading .home-skeleton-week {
+  display: none;
+}
+.home-sky[data-forecast-loading][data-weather-clock][data-weather-dates] > #home-forecast-loading {
+  display: contents;
+  pointer-events: none;
+}
+.home-no-place #home-sun-moon { display: none; }
+.home-loading-summary i, .home-loading-hour-temperature {
+  display: block;
+  border-radius: 6px;
+  background: #b9d8f126;
+}
+.home-loading-temperature { inline-size: min(91%, 132px); block-size: 48px; }
+.home-loading-condition { inline-size: 62%; block-size: 10px; }
+.home-loading-facts { inline-size: 45%; block-size: 9px; }
+.home-loading-hour-temperature { inline-size: 19px; block-size: 9px; margin-block: 3px; }
+.home-hourly-overview-legend[data-graph-loading] { min-block-size: 17px; }

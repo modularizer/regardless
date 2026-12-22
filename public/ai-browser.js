@@ -150,9 +150,7 @@ async function mountTools(mount) {
       void refresh(true);
     });
   }
-  let ready = false,
-    tools = [],
-    busy = false;
+  let ready = false, tools = [], busy = false;
   function render() {
     const pending = tools.filter((row) => !row.decidedAt);
     if (!standalone) {

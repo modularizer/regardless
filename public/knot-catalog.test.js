@@ -3,18 +3,23 @@ import { categories, findKnots, knots } from "./knot-catalog.js";
 
 describe("Weather or Knot field guide", () => {
   it("gives every knot an individually addressable, fully illustrated lesson", () => {
-    expect(knots).toHaveLength(12);
+    expect(knots.length).toBeGreaterThanOrEqual(12);
     expect(new Set(knots.map(knot => knot.id)).size).toBe(knots.length);
     for (const knot of knots) {
       expect(knot.id).toMatch(/^[a-z]+(?:-[a-z]+)*$/);
       expect(categories[knot.group]).toBeTruthy();
       expect(knot.steps.length).toBeGreaterThanOrEqual(3);
-      expect(knot.steps.at(-1).title).toBe("Check your knot");
+      if (!knot.steps.some(step=>step.drawing.fabric)) expect(knot.steps.at(-1).title).toBe("Check your knot");
       for (const step of knot.steps) {
         expect(step.title.trim()).toBeTruthy();
         expect(step.text.trim()).toBeTruthy();
-        expect(step.drawing.rope).toMatch(/^M\d/);
-        expect(step.drawing.tip === null || step.drawing.tip.every(Number.isFinite)).toBe(true);
+        if (step.drawing.fabric) {
+          expect(["bow","necktie"]).toContain(step.drawing.fabric.kind);
+          expect(Number.isInteger(step.drawing.fabric.i)).toBe(true);
+        } else {
+          expect(step.drawing.rope).toMatch(/^M\d/);
+          expect(step.drawing.tip === null || step.drawing.tip.every(Number.isFinite)).toBe(true);
+        }
       }
     }
   });

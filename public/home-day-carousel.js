@@ -1,4 +1,5 @@
-/** Native horizontal scroll, keyed day tiles, and bounded on-demand archive chunks. */
+/** Native horizontal scroll, keyed day tiles, and a bounded archive runway. */
+import { createDatePreload } from "./home-date-preload.js";
 import { repaintWeatherPreview } from "./home-weather-preview.js";
 import { dateText } from "./same-date-weather.js";
 import { renderHomeDayTile } from "./home-day-tile.js";
@@ -38,7 +39,27 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
   };
   const entries = new Map();
   const nodes = new Map();
-  const requested = new Map();
+  const preload = createDatePreload({
+    has: date => ["station", "estimate"].includes(entries.get(date)?.kind),
+    load: ({ end, count, priority }, signal) => read(end, count, signal, priority),
+    data({ days }, { dates, visible }) {
+      const byDate = new Map(days.map(day => [day.date, day]));
+      for (const date of dates) {
+        if (!byDate.has(date) && entries.has(date) && entries.get(date)?.kind !== "loading") continue;
+        if (byDate.has(date) || nodes.has(date)) replaceTile(date, byDate.get(date) ?? { date, kind: "missing" });
+      }
+      // The DOM owns navigated tiles; discard distant speculative-only rows.
+      const candidates = [...entries.keys()].filter(date => !nodes.has(date));
+      for (const date of candidates.slice(0, Math.max(0, candidates.length - 32))) entries.delete(date);
+      if (visible || dates.includes(selected)) updateStatus();
+    },
+    failed(_error, { dates, visible }) {
+      for (const date of dates) if (nodes.has(date) && entries.get(date)?.kind === "loading") {
+        replaceTile(date, { date, kind: "missing" });
+      }
+      if (visible) updateStatus();
+    },
+  });
   let today,
     yesterday,
     start,
@@ -47,8 +68,7 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
     selected,
     frame,
     timer,
-    viewPaused = false,
-    revision = 0;
+    viewPaused = false;
   const behavior = () => (window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth");
   function moveScroll(left, mode) {
     if (mode === "instant") track.classList.add("is-restoring");
@@ -124,33 +144,6 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
       track.classList.remove("is-restoring");
     }
   }
-  function requestDates(last) {
-    if (!last || requested.has(last)) return;
-    const count = Math.min(chunkSize, 1 + Math.round((Date.parse(last) - Date.parse(floor)) / 86_400_000));
-    if (count <= 0) return;
-    const req = new AbortController();
-    const stamp = revision;
-    requested.set(last, req);
-    void read(last, count, req.signal)
-      .then(({ days }) => {
-        if (stamp !== revision || req.signal.aborted) return;
-        const byDate = new Map(days.map((day) => [day.date, day]));
-        for (let i = 0; i < count; i++) {
-          const date = dateShift(last, i + 1 - count);
-          replaceTile(date, byDate.get(date) ?? { date, kind: "missing" });
-        }
-        updateStatus();
-      })
-      .catch(() => {
-        if (stamp !== revision || req.signal.aborted) return;
-        for (let i = 0; i < count; i++) {
-          const date = dateShift(last, i + 1 - count);
-          if (entries.get(date)?.kind === "loading") replaceTile(date, { date, kind: "missing" });
-        }
-        requested.delete(last);
-        updateStatus();
-      });
-  }
   function choose(date) {
     if (date === selected) return;
     selected = date;
@@ -172,6 +165,7 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
       if (node.firstElementChild.getAttribute("aria-pressed") !== value) node.firstElementChild.setAttribute("aria-pressed", value);
     }
     if (selected) showDay(tileItem(selected), today);
+    preload.view(left, visible.at(-1).date, floor, yesterday);
     const past = visible.filter((day) => day?.date < today);
     const observed = past.some((day) => day.kind === "station");
     const estimated = past.some((day) => day.kind === "estimate");
@@ -211,22 +205,12 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
     // Geometry stays on the same native scroll surface. Debounce only the remote read.
     showHistory(geometry);
   }
-  function requestVisiblePast() {
-    const { index, capacity } = viewport();
-    const latest = [...strip.children]
-      .slice(index, index + capacity)
-      .map((tile) => tile.dataset.date)
-      .filter((date) => date < today && entries.get(date)?.kind === "loading")
-      .at(-1);
-    if (latest) requestDates(latest);
-  }
   function ensureEarlier() {
     if (start <= floor) return;
     const last = dateShift(start, -1);
     const first = [floor, dateShift(last, 1 - chunkSize)].sort().at(-1);
     insert(first, last, true);
     start = first;
-    requestDates(last);
   }
   function shift(step) {
     let { index } = viewport();
@@ -251,8 +235,6 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
     nodes.clear();
     strip.replaceChildren();
     insert(start, fillThrough);
-    const latestPast = [yesterday, fillThrough].sort()[0];
-    for (let at = latestPast; at >= start; at = dateShift(at, -chunkSize)) requestDates(at);
     scrollToDate(first, "instant");
   }
   function ensureLater() {
@@ -261,7 +243,6 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
     const next = dateShift(currentEnd, 1);
     const last = [end, dateShift(currentEnd, chunkSize)].sort()[0];
     insert(next, last);
-    if (next <= yesterday) requestDates([last, yesterday].sort()[0]);
   }
   older.addEventListener("click", () => shift(-1));
   newer.addEventListener("click", () => shift(1));
@@ -300,7 +281,6 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
         const { index, capacity } = viewport();
         if (index < 2) ensureEarlier();
         if (index + capacity >= strip.children.length - 1) ensureLater();
-        requestVisiblePast();
         updateStatus(true);
       }, 100);
     },
@@ -315,6 +295,7 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
   return {
     pauseView() {
       viewPaused = true;
+      preload.pause();
       cancelAnimationFrame(frame);
       clearTimeout(timer);
     },
@@ -326,15 +307,13 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
       else updateStatus();
     },
     reset(date) {
-      revision++;
+      preload.reset();
       today = date;
       yesterday = dateShift(date, -1);
       end = dateShift(date, 6); // Keep a short skeleton until the source states its actual coverage.
       clearTimeout(timer);
       active = null;
       selected = date;
-      for (const req of requested.values()) req.abort();
-      requested.clear();
       entries.clear();
       refill(yesterday);
     },
@@ -343,12 +322,9 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
       updateStatus();
     },
     reloadPast() {
-      revision++;
-      for (const task of requested.values()) task.abort();
-      requested.clear();
+      preload.reset();
       for (const date of entries.keys()) if (date < today) replaceTile(date, { date, kind: "loading" });
       updateStatus();
-      requestVisiblePast();
     },
     restoreDate(date, from) {
       if (!today || date < floor || date > end) return false;

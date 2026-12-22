@@ -1,12 +1,5 @@
 /** Hosted model transport. The browser bundle supplies its own transport, not a hosted route. */
-import {
-  decodeHostOllamaModelId,
-  discoverHostWeatherModels,
-  hostOllamaModelId,
-  hostWeatherModelConfigured,
-  runHostWeatherModel,
-  selectedModel,
-} from "./host-weather-model.js";
+import { decodeHostOllamaModelId, discoverHostWeatherModels, hostOllamaModelId, hostWeatherModelConfigured, runHostWeatherModel, selectedModel } from "./host-weather-model.js";
 import { groqKey, groqModelLabel, requestGroqJSON } from "../../public/home-ask-groq.js";
 export { hostWeatherModelEnabled } from "./host-weather-model.js";
 const plainRecord = (value: unknown): Record<string, unknown> =>
@@ -88,33 +81,20 @@ export async function runPrivateQuestionParser(config: ParserRequest, fetchImpl:
     })
     .map(plainRecord)
     .filter((x) => x.type === "output_text");
-  if (
-    content.length !== 1 ||
-    typeof content[0]?.text !== "string" ||
-    content[0].text.length > (config.name === "weather_workflow_decision" ? 4096 : 1024)
-  )
+  if (content.length !== 1 || typeof content[0]?.text !== "string" || content[0].text.length > (config.name === "weather_workflow_decision" ? 4096 : 1024))
     throw new Error("Invalid interpreter output.");
   return JSON.parse(content[0].text);
 }
 
 export function selectHistoryInterpreter(allowCloud: boolean, transport?: typeof fetch) {
-  if (hostWeatherModelConfigured())
-    return (config: ParserRequest) =>
-      runHostWeatherModel(
-        {
-          name: config.name,
-          question: config.input.question,
-          today: config.input.today ?? "",
-          schema: config.schema,
-          instructions: config.instructions,
-          workflow: config.name === "weather_workflow_decision",
-        },
-        transport,
-      );
+  if (hostWeatherModelConfigured()) return (config: ParserRequest) => runHostWeatherModel({
+    name:config.name, question: config.input.question, today: config.input.today ?? "", schema: config.schema, instructions: config.instructions, workflow: config.name === "weather_workflow_decision",
+  }, transport);
   if (allowCloud && process.env.REGARDLESS_SEARCH_OPENAI_KEY?.trim())
     return (config: ParserRequest) => runPrivateQuestionParser(config, transport);
   return null;
 }
+
 
 let groqStarts: number[] = [];
 let groqActive = 0;
@@ -125,16 +105,13 @@ async function runHostedGroq(config: ParserRequest) {
   const key = hostedGroqKey();
   if (!key) return undefined;
   const now = Date.now();
-  groqStarts = groqStarts.filter((time) => time > now - 86_400_000);
-  if (groqActive >= 2 || groqStarts.length >= 100 || groqStarts.filter((time) => time > now - 60_000).length >= 8)
+  groqStarts = groqStarts.filter(time => time > now - 86_400_000);
+  if (groqActive >= 2 || groqStarts.length >= 100 || groqStarts.filter(time => time > now - 60_000).length >= 8)
     throw new Error("Groq request limit reached. Try again later.");
   groqStarts.push(now);
   groqActive++;
-  try {
-    return await requestGroqJSON(config, key);
-  } finally {
-    groqActive--;
-  }
+  try { return await requestGroqJSON(config, key); }
+  finally { groqActive--; }
 }
 
 export async function homeAskModels(transport?: typeof fetch) {
@@ -149,32 +126,12 @@ export async function homeAskModels(transport?: typeof fetch) {
   return { models, preferred: candidate ? hostOllamaModelId(candidate) : undefined };
 }
 
-/** Standard users get only Ollama and Groq. Host subscription and paid API models need a superuser. */
-export function allowedAskModels<T extends { id: string }>(models: readonly T[], superuser: boolean): T[] {
-  return models.filter((model) => {
-    if (model.id.startsWith("host-ollama") || model.id === "host-groq") return true;
-    return superuser && (model.id === "host-openai" || model.id.startsWith("host-claude-code") || model.id.startsWith("host-codex-cli"));
-  });
-}
-
-export function selectHomeAskInterpreter(model: unknown, cancellation?: AbortSignal) {
+export function selectHomeAskInterpreter(model: unknown, cancellation?:AbortSignal) {
   if (model === "host-groq" && hostedGroqKey()) return runHostedGroq;
   const local = model === "host-ollama" ? selectedModel() : decodeHostOllamaModelId(model);
-  if (local)
-    return (config: ParserRequest) =>
-      runHostWeatherModel(
-        {
-          name: config.name,
-          question: config.input.question,
-          today: config.input.today ?? "",
-          schema: config.schema,
-          instructions: config.instructions,
-          workflow: config.name === "weather_workflow_decision",
-        },
-        undefined,
-        local,
-        cancellation,
-      );
+  if (local) return (config: ParserRequest) => runHostWeatherModel({
+    name:config.name, question: config.input.question, today: config.input.today ?? "", schema: config.schema, instructions: config.instructions, workflow: config.name === "weather_workflow_decision",
+  }, undefined, local, cancellation);
   if (model === "host-openai" && process.env.REGARDLESS_SEARCH_OPENAI_KEY?.trim())
     return (config: ParserRequest) => runPrivateQuestionParser(config);
   return null;

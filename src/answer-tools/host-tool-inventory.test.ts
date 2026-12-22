@@ -29,14 +29,17 @@ it("accepts only known IDs and refuses files that are symlinks, missing, or over
 });
 
 it("carries only allowlisted IDs from the launcher, without requiring a readable bind mount", async () => {
-  expect([...(await detectedHostTools("/missing", "host-claude-code,host-codex-cli"))]).toEqual(["host-claude-code", "host-codex-cli"]);
+  expect([...(await detectedHostTools("/missing", "host-claude-code,host-codex-cli"))]).toEqual([
+    "host-claude-code",
+    "host-codex-cli",
+  ]);
   expect([...parseHostToolIds("-")]).toEqual([]);
   expect([...parseHostToolIds("host-codex-cli,/home/private")]).toEqual([]);
   expect([...parseHostToolIds("host-codex-cli,host-codex-cli")]).toEqual([]);
 });
 
 it("never makes launcher-host tools runnable or shows inventory before owner authentication", async () => {
-  const hostTools = vi.fn(async () => new Set(["host-claude-code", "host-codex-cli"]));
+  const hostTools = vi.fn(async () => new Set(["host-claude-code", "host-freepi"]));
   const find = vi.fn(async () => null);
   const invoke = vi.fn(async () => ({ stdout: "not invoked" }));
   const fixture = {
@@ -62,8 +65,8 @@ it("never makes launcher-host tools runnable or shows inventory before owner aut
       reason: "Found on the Docker host, but not runnable inside Regardless.",
     },
     {
-      id: "host-codex-cli",
-      label: "Codex CLI",
+      id: "host-freepi",
+      label: "Freepi",
       available: false,
       hostDetected: true,
       reason: "Found on the Docker host, but not runnable inside Regardless.",

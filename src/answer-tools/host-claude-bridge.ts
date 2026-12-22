@@ -2,11 +2,11 @@ import { record } from "../weather/model.js";
 /** Host launcher RPC. Never expose its address or secret to a browser. */
 import type { ParserRequest } from "./history-plan-platform.js";
 
-type HostProgram = "claude-code" | "codex-cli";
+type HostProgram = "claude-code" | "codex-cli" | "kilo" | "freepi";
 type HostProgramModel = `host-${HostProgram}:${string}`;
 
 export function isHostProgramModel(value: unknown): value is HostProgramModel {
-  return typeof value === "string" && /^host-(?:claude-code|codex-cli):[\w./:-]{1,120}$/.test(value);
+  return typeof value === "string" && /^host-(?:claude-code|codex-cli|kilo|freepi):[\w./:-]{1,120}$/.test(value);
 }
 
 function bridge(setting = process.env.REGARDLESS_CLAUDE_ASK_BRIDGE) {
@@ -123,7 +123,7 @@ export async function bridgeHostPrograms(fetcher = fetch, connection = bridge())
               : "The local Claude Code connection is not ready.",
     );
   const models = [...claudeModels];
-  for (const program of ["codex-cli"] as const) {
+  for (const program of ["codex-cli", "kilo", "freepi"] as const) {
     const result = others?.[program];
     if (result && typeof result === "object") {
       if ("models" in result) models.push(...rows(program, result.models));

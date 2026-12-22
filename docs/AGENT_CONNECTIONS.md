@@ -188,7 +188,7 @@ Type a lone `/` in Ask to browse and filter its slash shortcuts, including edita
 
 ### Edit the local development checkout
 
-Run the app with `npm run dev`. In Ask’s agent credential setup, explicitly enable **Allow editing the development checkout** for the new agent key and pair the agent with the open tab. Existing weather keys do not get code access. The remote gateway requires the configured password in `X-Regardless-Password` in addition to the bearer key; send these only over the trusted HTTPS connection.
+Run the app with `npm run dev`. In Ask’s agent credential setup, explicitly enable **Allow editing the development checkout** for the new agent key and pair the agent with the open tab. Existing weather keys do not get code access. The remote gateway requires a separate [remote access grant](#remote-access-grants) in addition to the bearer key; send these only over the trusted HTTPS connection.
 
 Use the `development_checkout` MCP tool with the same `action` and `input` shown below, or `POST /agentCheckout` with the bearer and the paired board’s `X-Regardless-Board-ID` and `X-Regardless-Board-Key` headers. The authenticated capabilities response advertises this endpoint when the connection can use it.
 
@@ -197,3 +197,25 @@ Use the `development_checkout` MCP tool with the same `action` and `input` shown
 - Apply an exact, unique replacement: `{"action":"edit","input":{"path":"public/example.js","revision":"<revision from read>","before":"<unique current snippet>","after":"<replacement>"}}`.
 
 If a revision changed, read again before editing. This updates existing tracked source in the local working tree, not a GitHub branch. Revoke the named key to remove access immediately. There is no shell, automatic commit/push, deploy, or production checkout access.
+
+### Remote access grants
+
+There is no shared admin password for remote connections. The host launcher generates a private
+`REGARDLESS_REMOTE_ACCESS_SECRET` in `.env`. Do not share that secret. Direct loopback remains
+exempt. A tunneled request is still remote even if the tunnel connects to a loopback socket.
+
+In the local admin browser, type `/access` in Ask. Issue a **Revocable password** for repeated
+access, or a **One-time code** that expires after five minutes. Copy the credential when issued;
+the app only stores a digest. Revoking an entry also disables any session redeemed from it.
+
+- For a remote browser viewing the app over HTTPS, enter the password or code at the access
+  prompt (the username is arbitrary). A redeemed code creates an eight-hour browser session.
+- For an agent, keep the existing `Authorization: Bearer <agent-key>`. Send the access password
+  in `X-Regardless-Access`. To use a one-time code instead, make a `GET /agentAccessExchange`
+  with the agent key and the code in `X-Regardless-Access`. Save the returned `session` and send
+  that value in `X-Regardless-Access` for the next eight hours. The grant never changes the
+  agent’s underlying permissions.
+
+Run the app and gateway in the same Compose deployment so they share the grant volume.
+When running both directly on the host, launch from the same checkout directory (the default
+store is `data/remote-access`) or give both the same absolute `REGARDLESS_REMOTE_ACCESS_DIR`.

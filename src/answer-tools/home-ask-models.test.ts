@@ -1,14 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { allowedAskModels, homeAskModels } from "./history-plan-platform.js";
+import { homeAskModels } from "./history-plan-platform.js";
 import { planHomeAsk } from "./home-ask-plan.js";
 
 const question = { question: "Choose the weather view.", today: "2026-12-18", selected: "2026-12-18", allowCloud: true };
 const card = { view: "day", date: "2026-12-18", source: "forecast", metric: "all" };
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
-});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("Home Ask model picker contract", () => {
   it("exposes a verified installed local option even with no model env, without exposing keys", async () => {
@@ -31,32 +28,11 @@ describe("Home Ask model picker contract", () => {
     });
   });
 
-  it("shows only Ollama and Groq to standard users, and Claude or Codex only to superusers", () => {
-    const models = [
-      { id: "host-ollama:qwen" },
-      { id: "host-groq" },
-      { id: "host-openai" },
-      { id: "host-claude-code:claude-haiku-5-5" },
-      { id: "host-codex-cli:gpt-6.2-luna" },
-    ];
-    expect(allowedAskModels(models, false).map((model) => model.id)).toEqual(["host-ollama:qwen", "host-groq"]);
-    expect(allowedAskModels(models, true).map((model) => model.id)).toEqual([
-      "host-ollama:qwen",
-      "host-groq",
-      "host-openai",
-      "host-claude-code:claude-haiku-5-5",
-      "host-codex-cli:gpt-6.2-luna",
-    ]);
-  });
-
   it("uses the chosen service, rather than silently falling back to another", async () => {
     vi.stubEnv("REGARDLESS_HOST_OLLAMA_MODEL", "qwen3:4b");
     vi.stubEnv("REGARDLESS_SEARCH_OPENAI_KEY", "test-secret");
     const fetch = vi.fn(async (_url: string, _options: RequestInit) =>
-      Response.json({
-        status: "completed",
-        output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(card) }] }],
-      }),
+      Response.json({ status: "completed", output: [{ type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(card) }] }] }),
     );
     vi.stubGlobal("fetch", fetch);
     await expect(planHomeAsk({ ...question, model: "host-openai" })).resolves.toMatchObject({ status: "ready", card });

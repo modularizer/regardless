@@ -92,3 +92,19 @@ it("uses measured temperatures when model feeds fail", async () => {
     source: report.source,
   });
 });
+
+
+it("returns the exact newest timestamped station temperature even between hourly slots", async () => {
+  vi.mocked(homeStationObservations).mockResolvedValue({
+    ...report,
+    temperatures: [
+      { time: "2026-12-17T03:00:00Z", value: 2 },
+      { time: "2026-12-17T03:32:00Z", value: 6.5 },
+    ],
+  });
+  vi.mocked(getSource).mockRejectedValue(new Error("No model report"));
+  const result = await homePastWeather({ ...place, end: "2026-12-16", observationSource: "station", todayObserved: "1" }, now);
+  expect(result.days[0]).toMatchObject({
+    kind: "station", source: report.source, temperature: 6.5, observedAt: "2026-12-17T03:32:00Z",
+  });
+});

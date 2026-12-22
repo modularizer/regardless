@@ -34,7 +34,7 @@
     "webcam:check": "node dist/webcam-classification/check-cli.js",
     "webcam:backtest": "node dist/webcam-classification/backtest-cli.js",
     "aurora:collect": "node dist/aurora/collect.js",
-    "agent:gateway": "node --env-file-if-exists=.env dist/answer-tools/agent-gateway.js",
+    "agent:gateway": "node scripts/start-agent-gateway.mjs",
     "forecast:verified-highs": "node dist/answer-tools/forecast-calibration-cli.js",
     "forecast:watches": "node --env-file-if-exists=.env dist/answer-tools/forecast-change-cli.js",
     "checkins:wake": "node dist/answer-tools/checkin-wake-cli.js",

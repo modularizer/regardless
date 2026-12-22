@@ -19,7 +19,7 @@ import { liveStormTiming, sharedStormTiming } from "./storm-timing.js";
 import { wmoCondition } from "../weather/conditions.js";
 import { dateInZone, items, record, sameDay, shiftDay, validDay } from "../weather/model.js";
 import { browserOfflineArchive, ProviderArchiveError } from "../weather/provider-archive.js";
-import { dailyAggregateGaps, parseDailyAggregate, runDailyAggregate, findIndexedDays, readWeatherDays, saveWeatherDays, snowSearchSeries, type DailyPlace } from "../weather/daily-weather-index.js";
+import { dailyAggregateGaps, parseDailyAggregate, runDailyAggregate, findIndexedDays, readWeatherDays, saveWeatherDays, measuredDailySnowSeries, snowSearchSeries, type DailyPlace } from "../weather/daily-weather-index.js";
 import { homeDailyTemperature, homeSnowMeasurements, searchDailyPrecipitation } from "./home-snow-measurements.js";
 import { homeStationObservations } from "./home-station-observations.js";
 import { readOpenMeteoRange } from "../weather/open-meteo-range.js";
@@ -429,8 +429,8 @@ export async function fillDailyArchiveGap(
       "station:" + (field === "wind" || field === "gust" ? "wind:" : "temperature:") + field + ":v1",now,
       async (first,through) => ({days:await homeDailyTemperature(place,first,through,field)}));
   return indexedStationDays(place,from,until,yesterday,
-    field === "snow" ? snowSearchSeries : "station:precip:" + field + ":v1",
-    now,(first,through)=>searchDailyPrecipitation(place,first,through,[field],field === "snow"));
+    field === "snow" ? measuredDailySnowSeries : "station:precip:" + field + ":v1",
+    now,(first,through)=>searchDailyPrecipitation(place,first,through,[field],false));
 }
 
 export async function homePastWeather(input: unknown, now = new Date()) {
@@ -588,7 +588,9 @@ export async function homePastWeather(input: unknown, now = new Date()) {
       const snowObserved = snowDetails && visibility.some(point => dateInZone(point.time, place.timezone) === date &&
         /\bsnow(?:fall|ing)?\b/i.test(point.condition ?? ""));
       const measured = hourly?.flatMap(slot => slot[0] === null ? [] : [slot[0]]) ?? [];
-      if (observations && (measured.length >= 18 || (isToday && hourly) || (searchDetails && source === "station" && hourly) || snowObserved)) {
+      const latest = isToday ? points.filter(point => point.value !== null &&
+        Date.parse(point.time) <= +now && dateInZone(point.time, place.timezone) === date).at(-1) : undefined;
+      if (observations && (measured.length >= 18 || (isToday && (hourly || latest)) || (searchDetails && source === "station" && hourly) || snowObserved)) {
         const weather = visibility.filter(point => point.condition && dateInZone(point.time, place.timezone) === date &&
           (!isToday || +now - Date.parse(point.time) <= 3 * 3_600_000)).at(-1);
         const speeds = hourly?.flatMap(slot => slot[3] === null ? [] : [slot[3]]) ?? [];
@@ -596,7 +598,7 @@ export async function homePastWeather(input: unknown, now = new Date()) {
           date,
           high: (measured.length >= 18 || isToday && measured.length) ? Math.max(...measured) : null,
           low: (measured.length >= 18 || isToday && measured.length) ? Math.min(...measured) : null,
-          temperature: isToday ? hourly?.flatMap((slot) => slot[0] === null ? [] : [slot[0]]).at(-1) : undefined,
+          ...(latest ? { temperature: latest.value, observedAt: latest.time } : {}),
           hourly,
           denseFog: detectedDenseFog(hourly),
           condition: weather?.condition ?? null,

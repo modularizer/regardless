@@ -93,7 +93,7 @@ more.addEventListener("click", () => {
   }
 });
 async function load() {
-  const res = await fetch("./report-art/index.json");
+  const res = await fetch("/report-art/index.json");
   if (!res.ok) throw new Error("Report art temporarily unavailable.");
   const data = await res.json();
   catalog = Object.fromEntries(

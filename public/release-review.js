@@ -9,7 +9,7 @@ const el = (tag, text, cls) => {
 };
 async function review(body) {
   try {
-    const r = await fetch("./api/admin/release-review", {
+    const r = await fetch("/api/admin/release-review", {
       cache: "no-store",
       credentials: "same-origin",
       ...(body

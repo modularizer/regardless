@@ -33,3 +33,10 @@ it("returns a grounded workflow answer before an optional follow-up and does not
   expect(await executeAskWorkflow(cfg)).toMatchObject({message:"Dec 15 reached 50°F at the station.",clarification:choice});
   expect(await executeAskWorkflow({...cfg,clarified:true})).not.toHaveProperty("clarification");
 });
+
+it("does not interrupt a weather question for a location already selected",()=>{
+  const question="Which city did you mean?";
+  const ask={reason:"place",question,choices:[]};
+  expect(shouldAskClarification(ask,"How much snow tomorrow?",{placeKnown:true})).toBeNull();
+  expect(shouldAskClarification(ask,"How much snow tomorrow?")).toEqual(ask);
+});

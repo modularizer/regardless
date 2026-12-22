@@ -8,8 +8,7 @@ COPY package.json package-lock.json ./
 RUN npm ci
 # The agent reference tool reads approved files from docs/, src/ and public/ at run time.
 COPY . .
-# A new Compose volume inherits the non-root app user ownership at this mount.
-RUN install -d -m 0700 -o node -g node /var/lib/regardless-agents
+RUN install -d -m 0700 -o node -g node /var/lib/regardless-access
 ENV NODE_ENV=development
 USER node
 CMD ["sh", "-c", "node scripts/docker-start.mjs --init-only && exec node --import tsx --watch src/server/main.ts"]
@@ -20,3 +19,4 @@ RUN npm run build && npm prune --omit=dev
 ENV NODE_ENV=production
 USER node
 CMD ["node", "scripts/docker-start.mjs"]
+

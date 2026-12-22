@@ -37,6 +37,7 @@ export const weatherIconPaths = Object.freeze({
   cloudFront: "M9 32a6 6 0 0 1 0-12c1.3 0 2.6.3 3.5.9a8.1 8.1 0 0 1 15.9-1 6.7 6.7 0 1 1 3.4 12.1Z",
   cloudBack: "M21 19a5 5 0 0 1 6-5 7 7 0 0 1 12 2 4 4 0 0 1 0 8H23a4 4 0 0 1-2-5Z",
   cloudHighlight: "M9 23a3.7 3.7 0 0 0-2 4M15 19a5.5 5.5 0 0 1 7-2",
+  raindrop: "M0-3.4C.7-2 2.5-.45 2.5 1a2.5 2.5 0 0 1-5 0C-2.5-.45-.7-2 0-3.4Z",
   snowflake: "M0 -3V3M-2.6 -1.5 2.6 1.5M2.6 -1.5 -2.6 1.5M0 -1.8 -1 -2.5M0 -1.8 1 -2.5",
   moon: "M22 7a10 10 0 1 0 9 15A10 10 0 0 1 22 7Z",
 });
@@ -147,6 +148,24 @@ export function precipitationMarkCount(kind, amount) {
   // Snow is falling depth in cm. The nine marks span a dusting through 18″+.
   const steps = kind === "snow" ? [0.25, 0.75, 1.5, 3, 5, 8, 12, 18].map((inches) => inches * 2.54) : [0.3, 0.9, 2, 4, 8, 16];
   return 1 + steps.filter(step => amount >= step).length;
+}
+
+/** One compact hour uses up to three marks, preserving the separate source units. */
+export function hourlyPrecipitationCount(kind, amount) {
+  if (!isNumber(amount) || amount <= 0) return 0;
+  const count = precipitationMarkCount(kind, amount);
+  return kind === "snow" ? Math.min(3, count) : count >= 5 ? 3 : count >= 3 ? 2 : 1;
+}
+
+export const hourlyPrecipitationIntensity = (count) => ["", "Light", "Moderate", "Heavy"][count] ?? "";
+
+export function drawHourlyPrecipitationMark(parent, kind, x, y, size = 1) {
+  const transform = `translate(${x} ${y}) scale(${size})`;
+  path(parent, kind === "rain" ? weatherIconPaths.raindrop : weatherIconPaths.snowflake, {
+    transform, "data-hourly-precip-mark": kind,
+    ...(kind === "rain" ? { fill: "var(--home-rain-mark, #92e3b0)" } :
+      { fill: "none", stroke: "var(--home-snow-mark, #e9f1ff)", "stroke-width": 1.35 }),
+  });
 }
 
 // Mix the same marks along one band. A light shower stays close to the middle.
@@ -387,14 +406,20 @@ export function weatherIcon(forecast = {}, units = "metric", options = {}) {
     const drop = (x, y, thickness = 1.45) => path(band, `M${x} ${y}l${-1 - lean} ${length}`, {
       fill: "none", stroke: `var(--home-rain-mark, ${palette.water})`, "stroke-width": thickness, "data-rain-mark": "",
     });
-    const rainDrop = (x, y, size) => path(band, "M0-3.4C.7-2 2.5-.45 2.5 1a2.5 2.5 0 0 1-5 0C-2.5-.45-.7-2 0-3.4Z", {
+    const rainDrop = (x, y, size) => path(band, weatherIconPaths.raindrop, {
       transform: `translate(${x} ${y}) scale(${size})`,
       fill: `var(--home-rain-mark, ${palette.water})`, "data-rain-mark": "",
     });
     const positions = (count) => precipitationBandPositions(count).map(({ x }) => x);
     // At high densities stagger neighboring marks inside the same band instead of stacking types.
     const stagger = (i) => [-1.55, 2.65, -.75, 3.1, -1.8, 1.8, -1.2, 2.85, -.4, 3.3, -1.6, 1.7][i % 12];
-    if (mixed) {
+    const hourlyRain = options.hourlyPrecipitation && (mixed || !cold && !thunder) ? hourlyPrecipitationCount("rain", rainfallMm) : 0;
+    const hourlySnow = options.hourlyPrecipitation && (mixed || snowShape && !thunder) ? hourlyPrecipitationCount("snow", snowfallCm) : 0;
+    if (hourlyRain || hourlySnow) {
+      for (const { kind, x } of precipitationBandPositions(hourlyRain, hourlySnow, 9, 35)) {
+        drawHourlyPrecipitationMark(band, kind, x, 34, hourlyRain + hourlySnow > 4 ? 1.23 : 1.42);
+      }
+    } else if (mixed) {
       band.setAttribute("data-mixed-precipitation", "");
       const marks = mixedPrecipitationMarks(rainAmount, snowfallCm);
       const flakeSize = marks.length <= 3 ? 1.42 : marks.length <= 5 ? 1.27 : marks.length <= 7 ? 1.11 : .97;

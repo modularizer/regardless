@@ -6,11 +6,10 @@
 #home-ask {
   display: none;
 }
-.weather-home:not(.home-knots-open):not(.home-search-open) #home-ask-return:not([hidden]) {
+.weather-home:not(.home-search-open) #home-ask-return:not([hidden]) {
   display: inline-grid;
   place-items: center;
 }
-.home-knots-open :is(#home-ask, #home-ask-mobile),
 .home-search-open :is(#home-ask, #home-ask-mobile) {
   display: none !important;
 }
@@ -461,6 +460,7 @@ button.home-ask-model-row:focus-visible {
   display: none;
 }
 #home-ask-mobile {
+  position: relative;
   grid-row: 3;
   min-height: 0;
   padding: 6px max(8px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
@@ -504,7 +504,7 @@ button.home-ask-model-row:focus-visible {
   width: min(295px, calc(100% - 48px));
 }
 @media (max-width: 1039px) {
-  body.weather-home:not(.home-knots-open):not(.home-search-open) {
+  body.weather-home:not(.home-search-open) {
     grid-template-rows: auto minmax(0, 1fr) auto;
   }
   .home-forecast-primary:has(#home-ask-return:not([hidden])) .home-location-heading {
@@ -515,7 +515,7 @@ button.home-ask-model-row:focus-visible {
   #home-ask-mobile {
     display: none;
   }
-  .weather-home:not(.home-knots-open):not(.home-search-open) .home-main {
+  .weather-home:not(.home-search-open) .home-main {
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(220px, 21vw, 340px);
     gap: 0 14px;
@@ -526,7 +526,7 @@ button.home-ask-model-row:focus-visible {
     grid-column: 1;
     min-width: 0;
   }
-  .weather-home:not(.home-knots-open):not(.home-search-open) #home-ask {
+  .weather-home:not(.home-search-open) #home-ask {
     grid-column: 2;
     grid-row: 1;
     align-self: stretch;
@@ -1761,65 +1761,45 @@ button.home-ask-model-row:focus-visible {
 .home-ask-dictation-notice {
   box-sizing: border-box;
   min-width: 0;
-  padding: .25rem .5rem;
-  color: var(--ask-muted, #b6cce0);
-  font: .75rem/1.3 system-ui, sans-serif;
+  padding: .18rem .48rem;
+  color: #ffc8b2;
+  font: .75rem/1.25 system-ui, sans-serif;
   overflow-wrap: anywhere;
 }
+#home-ask-composer [data-ask-mic][aria-pressed="true"] {
+  background: #386783;
+  color: #fff;
+}
+#home-ask-composer [data-ask-mic][aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 5px 5px auto auto;
+  inline-size: 7px;
+  block-size: 7px;
+  border-radius: 50%;
+  background: #ffc0ae;
+}
+#home-ask-composer [data-ask-mic][data-dictation="installing"] { opacity: .65; }
 
 /* The phone dock uses one row. Keep the original button, menu and focus behavior. */
 @media (width < 760px) {
   #home-ask-input-area {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
-    grid-template-rows: [plan] auto [question] auto [rejection] auto [reply] auto [dictation] auto [controls] auto;
+    grid-template-rows: [dictation] auto [controls] auto;
     align-items: end;
     column-gap: 4px;
   }
-  #home-ask-input-area > :is(.home-ask-mobile-action, .home-ask-mobile-clarification,
-      .home-ask-mobile-rejection, .home-ask-mobile-reply, .home-ask-dictation-notice) {
+  #home-ask-input-area > .home-ask-dictation-notice {
     grid-column: 1 / -1;
+    grid-row: dictation;
     min-width: 0;
   }
-  #home-ask-input-area > .home-ask-mobile-action { grid-row: plan; }
-  #home-ask-input-area > .home-ask-mobile-clarification { grid-row: question; }
-  #home-ask-input-area > .home-ask-mobile-rejection { grid-row: rejection; }
-  #home-ask-input-area > .home-ask-mobile-reply {
-    grid-row: reply;
-    margin: 0;
-    padding: .15rem .5rem .3rem;
-    border: 0;
-    background: none;
-  }
-  #home-ask-input-area > .home-ask-dictation-notice { grid-row: dictation; }
   #home-ask-input-area > .home-ask-model-picker { grid-area: controls / 1; }
   #home-ask-composer {
     grid-area: controls / 2;
     padding-inline: 3px;
   }
-  /* The retry status replaces duplicate plan text; its details remain one tap away. */
-  #home-ask-input-area:has([data-ask-send][type="button"]) > .home-ask-mobile-reply {
-    white-space: nowrap;
-    text-overflow: ellipsis;
-    overflow: hidden;
-    line-height: 20px;
-  }
-  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-action:not([hidden])) > .home-ask-mobile-reply {
-    line-height: 40px;
-    padding: 0 48px 0 .5rem;
-  }
-  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-reply:not([hidden])) > .home-ask-mobile-action {
-    grid-row: reply;
-    justify-self: end;
-    align-self: center;
-    position: relative;
-    grid-template-columns: auto;
-    padding: 0;
-  }
-  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-reply:not([hidden]))
-  .home-ask-mobile-action .home-ask-plan-preview { display: none; }
-  #home-ask-input-area:has([data-ask-send][type="button"]):has(> .home-ask-mobile-reply:not([hidden]))
-  .home-ask-mobile-action .home-ask-plan-icon { min-width: 44px; min-height: 44px; }
   #home-ask-composer textarea {
     flex: 1 1 0%;
     width: auto;
@@ -2024,3 +2004,157 @@ button.home-ask-model-row:focus-visible {
   position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;
 }
 #home-weather-search[data-chart-only] [data-weather-search-status]:empty {display:none;}
+
+/* Keep the request and the answer above the composer without moving the forecast. */
+.home-ask-mobile-turn {
+  position: absolute;
+  z-index: 9;
+  inset-inline-end: max(8px, env(safe-area-inset-right));
+  inset-block-end: calc(100% + 6px);
+  box-sizing: border-box;
+  inline-size: min(28rem, calc(100% - 16px));
+  max-block-size: min(19rem, 45dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid #96bbdb50;
+  border-radius: 14px;
+  background: #101e2e;
+  box-shadow: 0 5px 18px #06101b80;
+}
+.home-ask-mobile-turn[hidden],
+body:has(#home-ask-transcript-dialog[open]) .home-ask-mobile-turn { display: none; }
+.home-ask-mobile-turn-header { display: flex; align-items: start; gap: 4px; }
+.home-ask-mobile-question {
+  margin: 2px auto 4px 0;
+  padding: 6px 10px;
+  border-radius: 10px 10px 10px 3px;
+  background: #244963;
+  color: #eef7ff;
+  font: .84rem/1.3 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.home-ask-mobile-turn-controls { display: flex; flex: none; gap: 1px; }
+.home-ask-mobile-turn-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: #d2e7f8;
+}
+.home-ask-mobile-turn-button:is(:hover, :focus-visible) { background: #294359; }
+.home-ask-mobile-turn-button svg {
+  width: 18px; height: 18px;
+  fill: none; stroke: currentColor; stroke-width: 1.7;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.home-ask-mobile-turn .home-ask-mobile-reply { margin: 0; }
+.home-ask-mobile-turn[data-working] .home-ask-mobile-reply {
+  color: #b9d5ee;
+  padding-block: .4rem;
+}
+.home-ask-mobile-turn .home-ask-mobile-action { margin-block-start: 4px; }
+
+/* The tutorial is supplemental; it must not intercept Ask setup controls. */
+body:has(#home-ask-model-options:not([hidden]), #home-ask-connect[open], #home-ask-transcript-dialog[open]) .forecast-coach {
+  visibility: hidden;
+}
+
+/* On phones Ask is a whole screen. The same weather card is the final
+   conversation item, not an obscured view behind a bottom sheet. */
+.home-ask-wordmark { display: none; }
+@media (max-width: 1039px) {
+  #home-ask-transcript-dialog {
+    inset: 0;
+    margin: 0;
+    inline-size: 100%;
+    block-size: 100%;
+    max-block-size: none;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    overflow: hidden;
+    background: #101b29;
+  }
+  #home-ask-transcript-dialog > [data-ask-close] {
+    inset: calc(env(safe-area-inset-top) + 4px) auto auto max(6px,env(safe-area-inset-left));
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  #home-ask-transcript-dialog .home-ask-heading {
+    flex: none;
+    min-block-size: 53px;
+    padding: env(safe-area-inset-top) max(6px,env(safe-area-inset-right)) 0 max(56px,calc(env(safe-area-inset-left) + 52px));
+    background: #152336;
+    border-block-end: 1px solid #b8d9f424;
+    gap: 4px;
+  }
+  .home-ask-wordmark {
+    display: flex;
+    align-items: center;
+    white-space: nowrap;
+    gap: 4px;
+    color: #eef7ff;
+    font: 750 clamp(.82rem,4.1vw,1.12rem)/1 system-ui,sans-serif;
+    letter-spacing: -.038em;
+  }
+  .home-ask-wordmark img { display: block; flex: none; filter: invert(1); }
+  .home-ask-wordmark > span { color: #a1d5ff; margin-inline-start: -4px; }
+  #home-ask-transcript-dialog .home-ask-controls { flex: none; }
+  #home-ask-transcript-dialog .home-ask-controls > button,
+  #home-ask-transcript-dialog .home-ask-controls > details > summary {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+  }
+  #home-ask-transcript-dialog [data-ask-messages] {
+    margin: 0;
+    padding: 12px max(9px,env(safe-area-inset-right)) var(--ask-answer-tail,12px) max(9px,env(safe-area-inset-left));
+    scrollbar-width: none;
+  }
+  #home-ask-transcript-dialog .home-ask-answer-focused { overflow-anchor: none; }
+  #home-ask-transcript-dialog [data-ask-saved]:not([hidden]) {
+    margin: 0;
+    padding: .7rem;
+  }
+  #home-ask-transcript-dialog #home-ask-input-area {
+    flex: none;
+    padding: 5px max(8px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    border-block-start: 1px solid #b8d9f424;
+    background: #101e2e;
+  }
+  #home-ask-transcript-dialog #home-ask-input-area .home-ask-reset:not([hidden]) { display:none; }
+  .home-ask-chat-weather, .home-ask-inline-research { flex: none; min-inline-size: 0; }
+  #home-ask-transcript-dialog .home-ask-chat-weather > .home-sky {
+    inline-size: 100%;
+    margin: 0;
+    box-shadow: none;
+  }
+  #home-ask-transcript-dialog .home-ask-chat-weather [data-weather-search-back] { display:none; }
+  .home-ask-inline-research {
+    padding: .62rem;
+    border: 1px solid #94c7ee42;
+    border-radius: 1rem;
+    background: linear-gradient(150deg,#203a53,#17293c);
+  }
+  .home-ask-inline-place { margin: 0 .22rem .42rem; font-size: .86rem; font-weight: 650; }
+  .home-ask-inline-research .weather-research-grid {
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,8rem),1fr));
+    gap: .42rem;
+    margin: 0;
+  }
+  .home-ask-inline-research .weather-research-tile { min-block-size: 0; padding: .52rem .55rem; }
+  .home-ask-message:has(+ .home-ask-inline-research) > .home-ask-research-open { display:none; }
+}
+#home-ask-transcript-dialog .home-ask-settings [data-ask-saved-open] {
+  display: block;
+  text-align: start;
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding: .35rem .6rem;
+  font: inherit;
+}

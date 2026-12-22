@@ -113,10 +113,11 @@ function completedWinter(start) {
 export function weatherAggregatePeriod(text, today) {
   if (!valid(today)) return null;
   const q=text.trim().replace(/[?!.]+$/, "");
-  const period=/\s+(?:(?:in|during|of|for)\s+)?(?:the\s+)?(last winter|last week|last (?:calendar )?year|this (?:calendar )?year|the year|calendar year (?:19|20)\d{2}|(?:19|20)\d{2}|winter(?:\s+of)?\s+['’]?(?:\d{2}|(?:19|20)\d{2})\s*[-–—/]\s*['’]?(?:\d{2}|(?:19|20)\d{2}))(?: was)?$/i.exec(q);
+  const period=/\s+(?:(?:in|during|of|for|over)\s+)?(?:the\s+)?(last winter|last week|(?:past year|past 12 months|last 12 months)|last (?:calendar )?year|this (?:calendar )?year|the year|calendar year (?:19|20)\d{2}|(?:19|20)\d{2}|winter(?:\s+of)?\s+['’]?(?:\d{2}|(?:19|20)\d{2})\s*[-–—/]\s*['’]?(?:\d{2}|(?:19|20)\d{2}))(?: was)?$/i.exec(q);
   if (!period) return null;
   const token=period[1].toLowerCase(), current=Number(today.slice(0,4));
   const phrase=q.slice(0,period.index);
+  if (["past year","past 12 months","last 12 months"].includes(token)) return {phrase,window:"last-365-days"};
   if (token === "last week") {
     const weekday=new Date(today+"T00:00Z").getUTCDay();
     const monday=shift(today,-((weekday+6)%7));

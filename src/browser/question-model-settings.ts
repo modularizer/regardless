@@ -1,7 +1,7 @@
-import { configureBrowserModel, groqModel, prepareDeviceModel } from "./question-model.js";
+import { configureBrowserModel, connectBrowserCloudflare, groqModel, prepareDeviceModel } from "./question-model.js";
 
 export function installBrowserModelSettings() {
-  const mounting = document.querySelector("#ask-history-context, [data-home-ask-model]");
+  const mounting = document.querySelector("#home-ask-connect [data-home-ask-model], #ask-history-context");
   if (!mounting) return;
   const label = (text: string, name: string, placeholder: string, type = "text") => {
     const node = document.createElement("label");
@@ -24,6 +24,8 @@ export function installBrowserModelSettings() {
   open.textContent = "Choose AI";
   open.setAttribute("aria-controls", panel.id);
   open.setAttribute("aria-expanded", "false");
+  const home=mounting.matches("[data-home-ask-model]");
+  let connection: AbortController|undefined;
   open.onclick = () => { panel.hidden = !panel.hidden; open.setAttribute("aria-expanded", String(!panel.hidden)); };
   const buttons = document.createElement("div");
   buttons.className = "ask-lead-grid";
@@ -39,20 +41,34 @@ export function installBrowserModelSettings() {
   status.textContent = "Off";
   const description = document.createElement("p");
   description.className = "muted";
-  let provider: "off" | "device" | "groq" | "custom" = "off";
+  let provider: "off" | "device" | "groq" | "cloudflare" | "custom" = "off";
   const modes = [
-    ["Off", "off"], ["On-device", "device"], ["Groq", "groq"], ["Own endpoint", "custom"],
+    ["Off", "off"], ["On-device", "device"], ["Groq", "groq"], ["Cloudflare", "cloudflare"], ["Own endpoint", "custom"],
   ] as const;
   const update = () => {
-    endpoint.node.hidden = provider !== "custom";
-    model.node.hidden = key.node.hidden = provider !== "groq" && provider !== "custom";
-    connect.hidden = provider === "off";
-    connect.textContent = provider === "device" ? "Set up on-device AI" : "Connect for this tab";
+    endpoint.node.hidden = provider !== "custom" && provider !== "cloudflare";
+    endpoint.input.placeholder=provider==="cloudflare" ? "Same-origin Worker" : "https://example.com/v1/chat/completions";
+    model.node.hidden = key.node.hidden = !["groq","custom"].includes(provider);
+    model.input.placeholder=provider==="groq" ? groqModel : "Provider model ID";
+    connect.textContent = provider === "off" ? "Disconnect browser models" : provider === "device" ? "Set up on-device AI" : "Connect for this tab";
+    buttons.hidden=home;
     description.textContent = provider === "device"
       ? "Uses your browser’s model, if supported. It may need a one-time download."
       : provider === "off" ? "Exact search still works without a model."
-        : "Use a dedicated limited key. When you allow model help, your question goes directly to this provider.";
+        : provider === "cloudflare" ? "Leave the endpoint blank to use this site’s Worker."
+        : "This tab sends questions directly to the selected provider.";
     for (const control of buttons.querySelectorAll("button")) control.setAttribute("aria-pressed", String(control.value === provider));
+  };
+  const select=(value:typeof provider)=>{
+    if(provider!==value){
+      connection?.abort();
+      key.input.value="";
+      model.input.value="";
+      endpoint.input.value="";
+      status.textContent="";
+    }
+    provider=value;
+    update();
   };
   for (const [title, value] of modes) {
     const button = document.createElement("button");
@@ -60,34 +76,42 @@ export function installBrowserModelSettings() {
     button.value = value;
     button.className = "secondary";
     button.textContent = title;
-    button.onclick = () => {
-      if (provider !== value) {
-        key.input.value = "";
-        model.input.value = "";
-        status.textContent = configureBrowserModel({ provider: "off" });
-      }
-      provider = value;
-      update();
-    };
+    button.onclick = ()=>select(value);
     buttons.append(button);
   }
   connect.onclick = async () => {
-    const selected = provider;
-    if (selected === "off") return;
-    connect.disabled = true;
-    status.textContent = selected === "device" ? "Preparing the browser model…" : "";
+    const selected=provider;
+    connection?.abort();
+    const controller=new AbortController();
+    connection=controller;
+    const signal=AbortSignal.any([controller.signal,AbortSignal.timeout(18000)]);
+    connect.disabled=true;
+    status.textContent=selected==="device" ? "Preparing the browser model…" : "Checking access…";
+    const apiKey=key.input.value;
+    key.input.value="";
     try {
-      if (selected === "device") await prepareDeviceModel();
-      if (selected === provider) status.textContent = configureBrowserModel({
-        provider: selected, endpoint: endpoint.input.value, model: model.input.value, key: key.input.value,
-      });
+      if(selected==="cloudflare")status.textContent=await connectBrowserCloudflare(endpoint.input.value,signal);
+      else {
+        if(selected==="device")await prepareDeviceModel();
+        signal.throwIfAborted();
+        status.textContent=configureBrowserModel({provider:selected,endpoint:endpoint.input.value,model:model.input.value,key:apiKey});
+      }
+      if(home && !signal.aborted)mounting.dispatchEvent(new CustomEvent("regardless-browser-ai-connected",{bubbles:true,detail:selected}));
     } catch (error) {
-      if (selected === provider) status.textContent = error instanceof Error ? error.message : "Couldn’t configure this model.";
-    } finally { key.input.value = ""; connect.disabled = false; }
+      if(!controller.signal.aborted)status.textContent=error instanceof Error ? error.message : "Couldn’t configure this model.";
+    } finally { if(connection===controller)connect.disabled=false; }
   };
+  if(home){
+    open.hidden=true;
+    panel.hidden=false;
+    mounting.addEventListener("regardless-browser-ai-setup",event=>{
+      const kind=(event as CustomEvent<string>).detail;
+      if(kind==="cloudflare"){select(kind);endpoint.input.focus();}
+    });
+    mounting.closest("dialog")?.addEventListener("close",()=>{connection?.abort();key.input.value="";});
+  }
   update();
   panel.append(buttons, description, endpoint.node, model.node, key.node, connect, status);
-  if (mounting.matches("[data-home-ask-model]")) open.textContent = "Connect AI";
   mounting.append(open, panel);
 }
 

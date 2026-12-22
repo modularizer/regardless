@@ -23,3 +23,15 @@ Use PostgreSQL outbox + dedicated dispatcher with LISTEN/NOTIFY as a **wake-up o
 ## Security and operations
 Enforce tenant/user scope on subscribe, replay, webhook configuration and command execution. Limit connection counts, subscriptions, payload size, event rate, replay windows and webhook destinations; mitigate SSRF for outbound hooks. Trace events across provider ingestion -> rule -> automation -> agent -> notification with correlation IDs. Surface event lag, active streams, retries, dead letters and delivery receipts in an operator UI. Version event schemas and document compatibility.
 
+## Implementation milestones
+1. Shared typed event envelopes and subscription/replay contracts with tests.
+2. PostgreSQL outbox schema, transactional publish, dispatcher, lease/recovery and consumer deduplication tests.
+3. Authenticated WebSocket and SSE gateways with cursor replay, access isolation and reconnect tests.
+4. Browser event client with snapshot + stream, gap handling and **no polling**; test under disconnect/restart/backpressure.
+5. Hooks, signed webhooks, web push and event-driven automations with idempotency, security and delivery tests.
+
+**Current state:** typed event contracts and unit tests exist; no dispatcher, WebSocket, SSE, webhook or push infrastructure is running yet.
+
+## Implementation notes (2026-12-16)
+
+The baseline [database schema](../db/migrations/0001_initial.sql), `src/storage/database.ts`, `src/events/postgres.ts`, and `src/events/stream.ts`, along with their tests, provide initial tables, transaction boundaries, an append + outbox operation, scoped cursor replay, and a subscribe-before-replay transport-neutral stream. **Not yet implemented:** outbox dispatcher, durable LISTEN/NOTIFY listener, SSE/WebSocket HTTP gateways, client connection handling, authorization integration, cursor-expiry detection, webhook signing, browser push, and real PostgreSQL integration tests. In particular, the transport-neutral feed is an interface, not a working network stream. The current stream contract assumes numeric global event offsets and requires a trusted authenticated gateway. No UI polling has been introduced.

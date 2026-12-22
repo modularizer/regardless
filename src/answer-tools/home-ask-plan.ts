@@ -2,9 +2,9 @@ import { decideLocalWorkflow } from "./local-qwen-planner.js";
 import { searchHomePublic } from "./home-public-search.js";
 import { cleanAskLanguage, validAskPrompt } from "../../public/home-ask-language.js";
 /** A bounded presentation planner. It never receives weather rows, profile data or coordinates. */
-import { askCapabilityGap, askWording, validateAskCard } from "../../public/home-ask-intent.js";
+import { askCapabilityGap, askWording } from "../../public/home-ask-intent.js";
 import { homeAskWorkflowInput, validateWorkflowDecision, type WorkflowInput } from "../../public/home-ask-workflow-plan.js";
-import { homeAskModelInput } from "../../public/home-ask-model-input.js";
+import { homeAskModelInput, validateAskPlanningOutput } from "../../public/home-ask-model-input.js";
 import { isHostProgramModel } from "./host-claude-bridge.js";
 import { validDay } from "../weather/model.js";
 import { type ParserRequest, selectHomeAskInterpreter, selectHistoryInterpreter } from "./history-plan-platform.js";
@@ -43,8 +43,9 @@ export async function planHomeAsk(input: unknown, installed?: (config: ParserReq
   const interpret = (model === "host-claude-code" || isHostProgramModel(model)) ? installed
     : model === undefined ? selectHistoryInterpreter(true) : selectHomeAskInterpreter(model,cancellation);
   if (!interpret) return { status: "unconfigured" } as const;
-  const result = await interpret(homeAskModelInput(cleanAskLanguage(question), today, selected, previous, recent, typeof repair === "string" ? repair : undefined));
-  const card = validateAskCard(result, today);
+  const request=homeAskModelInput(cleanAskLanguage(question), today, selected, previous, recent, typeof repair === "string" ? repair : undefined);
+  const result=await interpret(request);
+  const card=validateAskPlanningOutput(result,request.name,today);
   const wording = askWording(result), capabilityGap = askCapabilityGap(result);
   return card ? ({ status: "ready", card, ...(wording ? { wording } : {}), ...(capabilityGap ? { capabilityGap } : {}) } as const) : ({ status: "invalid" } as const);
 }

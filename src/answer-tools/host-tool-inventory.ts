@@ -4,7 +4,7 @@ import { open } from "node:fs/promises";
 
 const mount = "/run/regardless-host-tool-inventory/tools.json";
 const max = 512;
-const accepted = new Set(["host-claude-code", "host-codex-cli"]);
+const accepted = new Set(["host-claude-code", "host-codex-cli", "host-freebuff", "host-kilo", "host-freepi"]);
 
 export function parseHostToolInventory(text: string): ReadonlySet<string> {
   if (Buffer.byteLength(text) > max) return new Set();

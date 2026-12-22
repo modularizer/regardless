@@ -382,6 +382,7 @@
 .weather-chart-readout dl[hidden] { display: none; }
 .weather-chart-readout dt { color: #bacfe3; }
 .weather-chart-readout dd { margin: 0; text-align: right; white-space: nowrap; }
+.weather-chart-intensity { vertical-align: .02em; margin-inline-end: 4px; }
 .weather-chart-announcement {
   position: absolute;
   inline-size: 1px;
@@ -423,12 +424,12 @@
   font-size: 10px;
   font-weight: 640;
 }
-.weather-chart-row [data-chart-light="night"] { fill: #101a34; }
-.weather-chart-row [data-chart-light="twilight"] { fill: #454866; }
-.weather-chart-row [data-chart-light="day"] { fill: #56564d; }
-.weather-chart-row [data-chart-light-event] { fill: none; stroke-width: 1; }
-.weather-chart-row :is([data-chart-light-event="rise"], [data-chart-light-event="set"]) { stroke: #eac58abf; }
-.weather-chart-row :is([data-chart-light-event="dawn"], [data-chart-light-event="dusk"]) { stroke: #c7c7eca3; stroke-dasharray: 2 2; }
+:is(.weather-chart-row, .home-hourly-overview) [data-chart-light="night"] { fill: #101a34; }
+:is(.weather-chart-row, .home-hourly-overview) [data-chart-light="twilight"] { fill: #454866; }
+:is(.weather-chart-row, .home-hourly-overview) [data-chart-light="day"] { fill: #56564d; }
+:is(.weather-chart-row, .home-hourly-overview) [data-chart-light-event] { fill: none; stroke-width: 1; }
+:is(.weather-chart-row, .home-hourly-overview) :is([data-chart-light-event="rise"], [data-chart-light-event="set"]) { stroke: #eac58abf; }
+:is(.weather-chart-row, .home-hourly-overview) :is([data-chart-light-event="dawn"], [data-chart-light-event="dusk"]) { stroke: #c7c7eca3; stroke-dasharray: 2 2; }
 .weather-chart-light-key {
   grid-column: 1 / -1;
   display: flex;
@@ -800,14 +801,18 @@
   font-weight: 670;
   letter-spacing: -0.018em;
 }
-.week-today-mark {
-  display: inline-block;
-  flex: 0 0 4px;
-  width: 4px;
-  height: 4px;
-  align-self: center;
-  border-radius: 50%;
-  background: #aee4ff;
+/* Today and the selected date are different states. Inset the today ring so it
+   stays inside the scroll track and needs no extra header space. */
+.home-day-track #home-days > li > button[aria-current="date"] {
+  position: relative;
+}
+.home-day-track #home-days > li > button[aria-current="date"]::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  border: 2px solid #e2eff9;
+  border-radius: 6px;
+  pointer-events: none;
 }
 @media (min-width: 760px) and (min-height: 740px) {
   .history-open.home-main {
@@ -969,8 +974,7 @@
 }
 
 /* The forecast icon belongs to the forecast, even when the illustration gets priority. */
-.revision-hits .revision-art-reveal:not(:is(:hover, :focus-visible, [data-preview-open])) > .revision-cell-mark,
-.revision-hits button:not(:is(:hover, :focus-visible, [data-preview-open])) .revision-shared-icon {
+.revision-hits .revision-art-reveal:not(:is(:hover, :focus-visible, [data-preview-open])) > .revision-cell-mark {
   display: none;
 }
 .revision-hits .revision-art-reveal:is(:hover, :focus-visible, [data-preview-open]) > .revision-cell-mark {
@@ -1034,9 +1038,7 @@
 .revision-storm-fields {
   pointer-events: none;
 }
-.revision-hits [data-field-role] .revision-cell-mark > .revision-cell-temperatures:only-child,
-.revision-hits [data-field-role]:not(:is(:hover, :focus-visible, [data-preview-open]))
-  .revision-cell-mark:has(> .revision-shared-icon) > .revision-cell-temperatures {
+.revision-hits [data-field-role] .revision-cell-mark > .revision-cell-temperatures:only-child {
   grid-column: 2;
   justify-self: end;
 }
@@ -1330,7 +1332,8 @@
     width: 100%;
   }
   .home-sky {
-    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+    --sky-inline-start: max(10px, env(safe-area-inset-left));
+    --sky-inline-end: max(10px, env(safe-area-inset-right));
     border-inline: 0;
     border-radius: 15px;
   }
@@ -1581,56 +1584,65 @@
 
 /* Let the temperature span the location and conditions, rather than stacking two full rows. */
 @media (max-width: 560px) {
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 41px;
+    /* Shared geometry for the cold skeleton and the live summary. */
+    grid-template-columns: clamp(132px, 40vw, 166px) minmax(0, 1fr);
+    grid-template-rows: minmax(23px, auto) minmax(35px, auto) minmax(19px, auto) minmax(15px, auto);
     column-gap: clamp(9px, 3vw, 13px);
     align-items: start;
     padding-block-start: 8px;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) :is(.home-now, .home-current-summary) {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) :is(.home-now, .home-current-summary) {
     display: contents;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) #home-place-name {
-    grid-column: 2;
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) #home-place-name {
+    grid-column: 2 / -1;
     grid-row: 2;
     padding: 0;
     margin: 0;
     min-width: 0;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) #home-places-open {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) #home-places-open {
     max-width: 100%;
     min-height: 35px;
+    font-size: clamp(1.08rem, 5.5vw, 1.32rem);
+    gap: 5px;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) #home-place {
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) #home-places-open svg {
+    inline-size: 14px;
+    flex-basis: 14px;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) .home-selected-values {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) #home-place {
+    min-inline-size: 0;
+    line-height: 1.12;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) .home-selected-values {
     grid-column: 1;
     grid-row: 2 / 5;
     align-self: center;
     padding-inline-start: 4px;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) .home-condition {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) .home-condition {
     grid-column: 2 / -1;
     grid-row: 3;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) .home-current-summary > small {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) .home-current-summary > small {
     grid-column: 2 / -1;
     grid-row: 4;
     align-self: start;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) .home-now > svg {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) .home-now > svg {
     display: none;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) .home-hourly-panel {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) .home-hourly-panel {
     grid-column: 1 / -1;
     grid-row: 5;
     margin-top: 13px;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) .home-week {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) .home-week {
     grid-column: 1 / -1;
     grid-row: 6;
     min-width: 0;
@@ -1719,7 +1731,7 @@
     min-height: 23px;
     font-size: 0.68rem;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) .home-sun-moon {
+  .home-sky:is([data-forecast-loading], :has(.home-current-summary .home-selected-values:not(:empty))) .home-sun-moon {
     grid-column: 1 / -1;
     grid-row: 1;
   }
@@ -2022,9 +2034,6 @@
   .weather-home .home-sun-moon {
     margin-inline-end: 0;
   }
-  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) {
-    grid-template-columns: auto minmax(0, 1fr);
-  }
   .home-sky:has(.home-current-summary .home-selected-values:not(:empty)) #home-place-name {
     grid-column: 2 / -1;
     max-inline-size: 100%;
@@ -2086,3 +2095,248 @@ button.home-hour {
 button.home-hour:hover { background: #abd9fc1b; }
 button.home-hour:focus-visible { outline: 1px solid #b8dbfa; outline-offset: -1px; }
 button.home-hour[aria-current="time"] { background: #abd9fc1b; }
+
+/* Keep both temperatures inside the cell even when multiple weather metrics
+   sit below them. A shrinkable first row centered the digits through the top
+   border whenever the footer wrapped (especially at ten forecast leads). */
+@media (max-width: 560px) {
+  .home-day-track .revision-cell-mark:has(.revision-cell-temperatures) {
+    grid-template-rows: minmax(max-content, 1fr);
+  }
+  .home-day-track .revision-cell-mark:has(.revision-cell-temperatures):has(.revision-cell-footer) {
+    grid-template-rows: minmax(max-content, 1fr) minmax(0, auto);
+    padding-bottom: 2px;
+  }
+  .home-day-track .revision-cell-mark:has(.revision-cell-temperatures) > svg {
+    /* The illustration fits the space left by the temperature, not vice versa. */
+    width: 100%;
+    height: 100%;
+    max-width: 36px;
+    max-height: 28px;
+  }
+  .home-day-track .revision-cell-temperatures {
+    line-height: 1;
+    gap: 0;
+    padding-block: 1px;
+    align-items: flex-end;
+  }
+  .home-day-track .revision-cell-mark > .revision-cell-footer {
+    align-self: start;
+    line-height: 1;
+  }
+  .home-week[data-history-depth="10"] .home-day-track .revision-cell-mark > .revision-cell-footer {
+    flex-wrap: nowrap;
+  }
+}
+
+
+/* Single edge-to-edge overview; exact values and separate axes remain in details. */
+.home-today-graphs {
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  margin-block-start: 3px;
+  margin-inline: calc(-1 * var(--sky-inline-start)) calc(-1 * var(--sky-inline-end));
+}
+.home-hourly-overview-legend, .home-hourly-overview-keys {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 9px;
+}
+.home-hourly-overview-legend {
+  justify-content: space-between;
+  padding-inline: 4px;
+  min-block-size: 17px;
+  font: 580 .68rem/1.3 system-ui, sans-serif;
+  color: #c1d8ed;
+}
+.home-hourly-overview-keys span { display: inline-flex; align-items: center; gap: 3px; }
+.home-hourly-overview-keys span::before {
+  content: "";
+  width: 8px;
+  height: 2px;
+  background: var(--overview-ink);
+}
+.home-hourly-overview-keys [data-overview-metric="precipitation"]::before {
+  width: 9px;
+  background: linear-gradient(90deg, #9ce7e6 33%, #92e3b0 33% 66%, #f0ebff 66%);
+  height: 7px;
+  border-radius: 1px;
+}
+[data-overview-metric="temperature"] { --overview-ink: #ffce91; }
+[data-overview-metric="wind"] { --overview-ink: #95d4ff; }
+[data-overview-metric="rain"] { --overview-ink: #92e3b0; }
+[data-overview-metric="snow"] { --overview-ink: #f0ebff; }
+[data-overview-metric="observed-precip"] { --overview-ink: #9ce7e6; }
+.home-today-graphs .home-hourly-overview {
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.home-hourly-overview > svg {
+  display: block;
+  inline-size: 100%;
+  block-size: 68px;
+}
+.home-hourly-overview-plot { fill: #0a172a58; }
+.home-hourly-overview-future { fill: #a1c8eb14; }
+.home-hourly-overview svg [data-overview-metric] { fill: var(--overview-ink); }
+.home-hourly-overview-line {
+  fill: none;
+  stroke: var(--overview-ink);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.home-hourly-overview [data-overview-metric="temperature"] .home-hourly-overview-line { stroke-width: 2.3; }
+.home-hourly-overview .home-hourly-overview-line[data-hour-series="forecast"] { stroke-dasharray: 4 2; }
+.home-hourly-overview .home-hourly-overview-line[data-overview-gap] {
+  stroke-width: 1.6;
+  stroke-dasharray: 1 3;
+  opacity: .58;
+}
+.home-hourly-overview rect[data-hour-series="forecast"] { fill-opacity: .38; stroke: var(--overview-ink); stroke-width: .75; }
+.home-hourly-overview path[data-chart-now] { stroke: #ffe0a3; stroke-width: 1.2; }
+.home-hourly-overview-axis { margin: 0; min-block-size: 13px; }
+.home-now > .home-today-graphs strong {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+  font-weight: 670;
+  letter-spacing: normal;
+}
+@media (max-width: 560px) {
+  .home-sky:has(.home-today-graphs) .home-today-graphs { grid-row: 6; }
+  .home-sky:has(.home-current-summary .home-selected-values:not(:empty)):has(.home-today-graphs) .home-week {
+    grid-row: 7;
+  }
+}
+
+.home-hourly-overview-guide { fill: none; stroke: #b5cde756; stroke-width: .7; }
+.home-hourly-overview-guide[data-overview-grid="precip"] { stroke: #aee8d37a; stroke-dasharray: 2 3; }
+.home-hourly-overview-guide[data-overview-grid="wind"] { stroke: #95d4ff59; }
+.home-hourly-overview text[data-overview-axis] {
+  fill: #c8dbef;
+  font: 600 10px system-ui, sans-serif;
+}
+.home-hourly-overview text[data-overview-axis="wind"] { fill: #95d4ff; }
+.home-hourly-overview tspan[data-overview-unit] { font-size: 8px; }
+.home-hourly-overview text[data-overview-axis="precip"] { fill: #afe7d2; }
+.home-hourly-overview-keys [data-overview-metric="temperature"]::before {
+  background: linear-gradient(90deg, #8cd7ff, #9fe8ca, #ffd388);
+}
+
+/* Scroll moves the data, not the ruler or the length of the strokes. */
+.home-hourly-overview [data-overview-series] :is(path, rect) { vector-effect: non-scaling-stroke; }
+.home-hour[data-graph-hour] { box-shadow: inset 0 0 0 1px #9fe3ff; }
+.home-hour[data-graph-hour]:focus-visible { outline-offset: -2px; }
+.home-hour:disabled { opacity: .6; }
+
+.home-hourly-overview [data-overview-current-reading] { stroke: #122238; stroke-width: 1px; }
+
+/* A known model sky may accompany a station temperature; keep the icon readable. */
+.home-hour[data-hour-icon-source="estimate"] > svg { opacity: .78; }
+
+/* Archived runs fill the vacant cells on the real date/lead grid. */
+.revision-loading-cell {
+  display: grid;
+  align-items: center;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+.revision-loading-cell::after {
+  content: "";
+  display: block;
+  block-size: min(14px, 60%);
+  margin-inline: 6px;
+  border-radius: 5px;
+  background: #b9d8f126;
+}
+.home-sun-moon-item[data-sky-loading] span {
+  display: block;
+  inline-size: 21px;
+  block-size: 7px;
+  border-radius: 4px;
+  background: #b9d8f145;
+}
+.home-hourly-overview-reading-loading { fill: #a6d0ed20; }
+
+@media (max-width: 560px) {
+  .home-sky[data-forecast-loading]:not([data-surf], [data-home-mode="knots"], [data-ask-face="detail"], .home-calendar-grid-open) > #home-forecast-loading {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-row: 2 / 8;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+  }
+  #home-forecast-loading .home-skeleton-summary {
+    grid-column: 1 / -1;
+    grid-row: 1 / 4;
+    grid-template-columns: subgrid;
+    grid-template-rows: subgrid;
+    min-height: 0;
+    padding: 0;
+    gap: 0;
+  }
+  #home-forecast-loading .home-skeleton-summary i:first-child {
+    grid-column: 1;
+    grid-row: 1 / 4;
+    align-self: center;
+    inline-size: min(92%, 132px);
+    block-size: 48px;
+  }
+  #home-forecast-loading .home-skeleton-summary i:nth-child(2) {
+    grid-column: 2;
+    grid-row: 2;
+    align-self: center;
+    inline-size: 62%;
+  }
+  #home-forecast-loading .home-skeleton-summary i:last-child {
+    grid-column: 2;
+    grid-row: 3;
+    align-self: center;
+    inline-size: 45%;
+  }
+  #home-forecast-loading .home-skeleton-hours {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    margin-block: 13px 0;
+    block-size: 59px;
+  }
+  #home-forecast-loading .home-skeleton-charts {
+    grid-column: 1 / -1;
+    grid-row: 5;
+    margin-block: 3px 0;
+    block-size: 98px;
+  }
+  #home-forecast-loading .home-skeleton-week {
+    grid-column: 1 / -1;
+    grid-row: 6;
+    min-inline-size: 0;
+  }
+}
+
+/* Clock icons and values share one footprint through partial astronomy. */
+.home-sun-moon-item[data-sky-event] > span {
+  display: inline-block;
+  inline-size: 5.6ch;
+  font-variant-numeric: tabular-nums;
+}
+.home-sun-moon-item[data-sky-event][data-sky-loading] > span {
+  background: linear-gradient(90deg, #b9d8f145 75%, transparent 75%);
+}
+.home-sun-moon-item.home-moon-phase {
+  inline-size: 30px;
+  block-size: 21px;
+  flex: 0 0 30px;
+}
+.home-moon-phase[data-phase-pending] > i {
+  display: block;
+  inline-size: 14px;
+  block-size: 14px;
+  margin-inline-start: 3px;
+  border-radius: 50%;
+  background: #b9d8f126;
+}

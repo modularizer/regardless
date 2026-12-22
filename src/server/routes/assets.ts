@@ -55,6 +55,8 @@ export function mountAssetRoutes(app: HttpApp): void {
       res.sendFile(fileURLToPath(new URL("../../../public/" + file, import.meta.url)));
     };
     app.get(staticRoute(file), serve);
+    if (file.endsWith(".html") && file !== "home.html" && file !== "index.html") app.get("/" + file, serve);
+    if (file === "index.html") app.get("/explore.html", serve);
     if (file === "home.html") {
       app.get(appPagePath, serve);
       app.get(unknownWeatherPath, (

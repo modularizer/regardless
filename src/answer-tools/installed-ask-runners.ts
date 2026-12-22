@@ -12,6 +12,9 @@ import type { ParserRequest } from "./history-plan-platform.js";
 const known = [
   { id: "host-claude-code", label: "Claude Code", executables: ["claude"] },
   { id: "host-codex-cli", label: "Codex CLI", executables: ["codex"] },
+  { id: "host-freebuff", label: "Freebuff", executables: ["freebuff"] },
+  { id: "host-kilo", label: "Kilo Code", executables: ["kilo", "kilocode"] },
+  { id: "host-freepi", label: "Freepi", executables: ["freepi", "free-pi-cli"] },
 ] as const;
 export type AskRunnerId = (typeof known)[number]["id"];
 export type AskRunnerAccess = { owner: boolean; approvedClaudeFingerprint?: string };
@@ -175,7 +178,8 @@ async function verify(binary: Executable, invoke: ProcessRead) {
   return check;
 }
 
-const validCredential = (value: string | undefined): value is string => typeof value === "string" && /^[!-~]{20,512}$/.test(value);
+const validCredential = (value: string | undefined): value is string =>
+  typeof value === "string" && /^[!-~]{20,512}$/.test(value);
 async function approvalReason(binary: Executable, context: AskRunnerAccess, options: Options) {
   const env = options.env ?? process.env;
   if (env.REGARDLESS_ASK_CLAUDE_ENABLED !== "1" || !validCredential(env.REGARDLESS_ASK_CLAUDE_API_KEY))
@@ -207,7 +211,9 @@ export async function installedAskRunnerChoices(context: AskRunnerAccess, option
             }
           : null;
       const reason =
-        item.id === claudeId ? await approvalReason(binary, context, options) : "No verified tool-free question mode is integrated.";
+        item.id === claudeId
+          ? await approvalReason(binary, context, options)
+          : "No verified tool-free question mode is integrated.";
       return {
         id: item.id,
         label: item.label,
@@ -250,7 +256,12 @@ export function claudeQuestionArgs(config: ParserRequest) {
 let active = false;
 const starts: number[] = [];
 /** Caller must already have verified the local browser administrator and approved installation fingerprint. */
-export async function runInstalledAskQuestion(id: unknown, config: ParserRequest, context: AskRunnerAccess, options: Options = {}) {
+export async function runInstalledAskQuestion(
+  id: unknown,
+  config: ParserRequest,
+  context: AskRunnerAccess,
+  options: Options = {},
+) {
   if (id !== claudeId || !context.owner) throw new Error("This installed interpreter is not available.");
   const env = options.env ?? process.env;
   const binary = await (options.find ?? findKnown)(["claude"], env.PATH);
@@ -261,11 +272,7 @@ export async function runInstalledAskQuestion(id: unknown, config: ParserRequest
   if (input.length > (config.name === "weather_workflow_decision" ? 17_000 : 2_000)) throw new Error("Question exceeded its limit.");
   const now = Date.now();
   while (starts.length && starts[0]! <= now - 86_400_000) starts.shift();
-  if (
-    active ||
-    starts.length >= 30 ||
-    starts.filter((stamp) => stamp > now - 60_000).length >= (config.name === "weather_workflow_decision" ? 16 : 6)
-  )
+  if (active || starts.length >= 30 || starts.filter((stamp) => stamp > now - 60_000).length >= (config.name === "weather_workflow_decision" ? 16 : 6))
     throw new Error("The installed interpreter is busy.");
   starts.push(now);
   active = true;

@@ -4,7 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { agentIdentityConfigured, authenticateAgent } from "./agent-identity.js";
 import { agentCredentialDirectory } from "./agent-live-credentials.js";
 import { visualGetMaxBytes } from "./visual-get.js";
-import { allowedRemotePassword } from "../server/remote-password.js";
+import { requestRemoteAccess } from "../server/remote-password.js";
 import { outfitBotGrant } from "./bot-outfit-auth.js";
 
 if (!agentCredentialDirectory() && !agentIdentityConfigured()) throw new Error("Configure valid named agent credentials or a distinct strong legacy agent token.");
@@ -17,6 +17,7 @@ const paths = new Map([
   ["/agentCapabilities", "GET"],
   ["/agentTool", "POST"],
   ["/agentCheckout", "POST"],
+  ["/agentAccessExchange", "GET"],
   ["/agentBoardPublish", "POST"],
   ["/agentVisual", "POST"],
   ["/mcp", "POST"],
@@ -57,8 +58,16 @@ async function forward(req: IncomingMessage, res: ServerResponse): Promise<void>
     return;
   }
   // A tunnel connects to this server over loopback, so its socket cannot identify the real client.
-  if(!await allowedRemotePassword(req.headers)) {
-    fail(401, "Agent gateway requires the admin password in X-Regardless-Password as well as your agent token.");
+  const exchanging=req.url==="/agentAccessExchange";
+  const access=requestRemoteAccess(req.headers,exchanging);
+  if(!access.allowed || exchanging && !access.session) {
+    fail(401, exchanging ? "Send a valid unused one-time code in X-Regardless-Access." :
+      "Send an access password or redeemed session in X-Regardless-Access alongside your agent key.");
+    return;
+  }
+  if(exchanging){
+    res.writeHead(200,{"Cache-Control":"no-store","Content-Type":"application/json"});
+    res.end(JSON.stringify({session:access.session,expiresInSeconds:28_800}));
     return;
   }
   if (req.method === "POST" && req.headers["content-type"]?.split(";")[0]?.trim().toLowerCase() !== "application/json") {

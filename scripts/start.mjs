@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 import { readHostEnv } from "./host-env.mjs";
 import { ensurePushKeys } from "./push-keys.mjs";
+import { ensureRemoteAccessSecret } from "./remote-access-secret.mjs";
 import { installReg } from "./install-reg.mjs";
 import { maybeConfigureGroqAtStartup } from "./configure-groq.mjs";
 import { discoverHostToolPaths } from "./host-tool-inventory.mjs";
@@ -13,7 +14,14 @@ import { chooseOllamaPort, managedPort, prepareQwen, usesLocalDocker, withQwenLo
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 export function composeFiles(mode) {
-  return ["compose", "--project-name", "regardless", "--file", "compose.yaml", ...(mode === "dev" ? ["--file", "compose.dev.yaml"] : [])];
+  return [
+    "compose",
+    "--project-name",
+    "regardless",
+    "--file",
+    "compose.yaml",
+    ...(mode === "dev" ? ["--file", "compose.dev.yaml"] : []),
+  ];
 }
 const managedFiles = ["compose", "--project-name", "regardless-qwen", "--file", "compose.ollama.yaml"];
 const child = (args, options = {}) => spawn("docker", args, { cwd: root, stdio: "inherit", ...options });
@@ -24,6 +32,8 @@ const wait = (process) =>
   });
 
 function localSetup() {
+  try { ensureRemoteAccessSecret(root); }
+  catch { console.warn("Remote access setup was skipped; check the private .env file."); }
   try {
     ensurePushKeys(root);
   } catch (error) {
@@ -47,17 +57,13 @@ export async function launch(mode) {
   }
   localSetup();
   let file = {};
-  try {
-    await maybeConfigureGroqAtStartup({ cwd: root });
-  } catch (error) {
+  try { await maybeConfigureGroqAtStartup({ cwd: root }); }
+  catch (error) {
     if (error?.code === "GROQ_SETUP_CANCELLED") return 130;
     console.warn("Groq setup was skipped. Starting Regardless without a new key.");
   }
-  try {
-    file = readHostEnv(resolve(root, ".env"));
-  } catch {
-    console.warn("Unable to load optional host settings from .env. Check its syntax.");
-  }
+  try { file = readHostEnv(resolve(root, ".env")); }
+  catch { console.warn("Unable to load optional host settings from .env. Check its syntax."); }
   const setting = (key) => process.env[key] ?? file[key];
   const localDocker = usesLocalDocker();
   if (!localDocker) console.log("Remote Docker is selected; skipping host-local Qwen setup and tool inventory.");
@@ -65,14 +71,12 @@ export async function launch(mode) {
   const hostTools = [...installedTools.keys()];
   if (localDocker) {
     const toolNames = {
-      "host-claude-code": "Claude Code",
-      "host-codex-cli": "Codex CLI",
+      "host-claude-code": "Claude Code", "host-codex-cli": "Codex CLI",
+      "host-freebuff": "Freebuff", "host-kilo": "Kilo Code", "host-freepi": "Freepi",
     };
-    console.log(
-      hostTools.length
-        ? "AI CLIs found on this host: " + hostTools.map((id) => toolNames[id]).join(", ") + "."
-        : "No supported AI CLIs found on PATH or in common user bin directories.",
-    );
+    console.log(hostTools.length
+      ? "AI CLIs found on this host: " + hostTools.map(id => toolNames[id]).join(", ") + "."
+      : "No supported AI CLIs found on PATH or in common user bin directories.");
   }
   const controller = new AbortController();
   const { signal } = controller;
@@ -81,9 +85,11 @@ export async function launch(mode) {
   const claude = await (mode === "dev" ? watchHostAskBridge : startClaudeAskBridge)(
     setting("REGARDLESS_AUTO_CLAUDE") === "0" ? null : installedTools.get("host-claude-code"),
     {
-      appPort: Number(setting("PORT") ?? 3000),
+      appPort: Number(setting("PORT")??3000),
       editCheckout: mode === "dev" && localDocker,
       codexExecutable: setting("REGARDLESS_AUTO_CODEX") === "0" ? null : installedTools.get("host-codex-cli"),
+      kiloExecutable: setting("REGARDLESS_AUTO_KILO") === "0" ? null : installedTools.get("host-kilo"),
+      freepiExecutable: setting("REGARDLESS_AUTO_FREEPI") === "0" ? null : installedTools.get("host-freepi"),
     },
   ).catch(() => {
     console.warn("Could not start the private connection for host AI tools.");
@@ -125,7 +131,8 @@ export async function launch(mode) {
         ).catch((error) => {
           if (!signal.aborted)
             console.warn(
-              "Local Qwen was not prepared. Weather will still work. " + (error instanceof Error ? error.message : "Check Ollama."),
+              "Local Qwen was not prepared. Weather will still work. " +
+                (error instanceof Error ? error.message : "Check Ollama."),
             );
         });
   try {
@@ -144,7 +151,11 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   } catch (error) {
     console.error(
       "Start: " +
-        (error?.code === "ENOENT" ? "Install Docker with the Compose plugin." : error instanceof Error ? error.message : String(error)),
+        (error?.code === "ENOENT"
+          ? "Install Docker with the Compose plugin."
+          : error instanceof Error
+            ? error.message
+            : String(error)),
     );
     process.exitCode = 1;
   }

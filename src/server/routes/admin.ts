@@ -8,6 +8,7 @@ import { localDatabase } from "../../webcams/archive.js";
 import { hostMonitorSnapshot, observeHostAction } from "../host-monitor.js";
 import { sensorError } from "../http-errors.js";
 import type { LocalAdminRequest, LocalAdminResponse, HttpApp } from "../http-types.js";
+import { issueRemoteAccessGrant,listRemoteAccessGrants,remoteAccessConfigured,RemoteAccessGrantError,revokeRemoteAccessGrant } from "../remote-access-grants.js";
 import { browserAdminMutation, isLocalAiRequest } from "../installed-ai-routes.js";
 
 async function adminMonitor(req: LocalAdminRequest, res: LocalAdminResponse, write = false, unlockMessage = "Unlock the local admin browser before reviewing host activity.") {
@@ -41,12 +42,12 @@ async function connectionAdmin(req: LocalAdminRequest, res: LocalAdminResponse, 
   try {
     if (await adminMonitor(req, res, write, "Unlock the local admin browser before managing agent connections.")) action();
   } catch (error) {
-    if (error instanceof AgentCredentialError) res.status(error.status).json({ error: error.message });
+    if (error instanceof AgentCredentialError || error instanceof RemoteAccessGrantError) res.status(error.status).json({ error: error.message });
     else res.status(503).json({ error: "Agent connection setup is unavailable." });
   }
 }
 
-function field(body: unknown, prop: "id" | "name" | "codeEdit") {
+function field(body: unknown, prop: "id" | "name" | "codeEdit" | "kind") {
   return body && typeof body === "object" && Object.hasOwn(body, prop) ? (body as Record<string, unknown>)[prop] : undefined;
 }
 
@@ -62,6 +63,12 @@ export function mountAdminRoutes(app: HttpApp): void {
   app.post("/api/admin/agentConnectRevoke", (req: LocalAdminRequest, res: LocalAdminResponse) =>
     connectionAdmin(req, res, true, () => res.json(revokeLiveAgentCredential(field(req.body, "id")))),
   );
+  app.get("/api/admin/remoteAccessGrants", (req:LocalAdminRequest,res:LocalAdminResponse)=>
+    connectionAdmin(req,res,false,()=>res.json({grants:listRemoteAccessGrants(),configured:remoteAccessConfigured()})));
+  app.post("/api/admin/remoteAccessIssue", (req:LocalAdminRequest,res:LocalAdminResponse)=>
+    connectionAdmin(req,res,true,()=>res.status(201).json(issueRemoteAccessGrant(field(req.body,"name"),field(req.body,"kind")))));
+  app.post("/api/admin/remoteAccessRevoke", (req:LocalAdminRequest,res:LocalAdminResponse)=>
+    connectionAdmin(req,res,true,()=>res.json(revokeRemoteAccessGrant(field(req.body,"id")))));
   app.get("/api/admin/host-monitor", async (req: LocalAdminRequest, res: LocalAdminResponse) => {
     try {
       if (await adminMonitor(req, res)) res.json(hostMonitorSnapshot());

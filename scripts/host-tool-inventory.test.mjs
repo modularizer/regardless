@@ -13,10 +13,10 @@ test("collects known executable IDs only, without executing, reading config, or 
   mkdirSync(bin);
   mkdirSync(npmBin, { recursive: true });
   const cmd = process.platform === "win32" ? ".cmd" : "";
-  for (const name of ["claude", "codex"]) writeFileSync(join(bin, name + cmd), "#!not a valid interpreter\nDo not run\n", { mode: 0o755 });
-  for (const name of ["other", "freebuff", "kilocode", "free-pi-cli"])
-    writeFileSync(join(npmBin, name + cmd), "not a host CLI", { mode: 0o755 });
-  const ids = ["host-claude-code", "host-codex-cli"];
+  for (const name of ["claude", "codex", "freebuff", "kilocode", "free-pi-cli"])
+    writeFileSync(join(bin, name + cmd), "#!not a valid interpreter\nDo not run\n", { mode: 0o755 });
+  for (const name of ["other", "freepi"]) writeFileSync(join(npmBin, name + cmd), "not a host CLI", { mode: 0o755 });
+  const ids = ["host-claude-code", "host-codex-cli", "host-freebuff", "host-kilo", "host-freepi"];
   assert.deepEqual(discoverHostTools(npmBin, {}, checkout), []);
   assert.deepEqual(discoverHostTools([npmBin, bin, "./relative"].join(delimiter), {}, checkout), ids);
   assert.equal(refreshHostToolInventory({ checkout, path: bin }), true);
@@ -52,12 +52,14 @@ test("finds user and package-manager installs outside the npm launcher PATH", ({
   const locations = [
     [join(home, ".local", "bin"), "claude"],
     [join(home, ".volta", "bin"), "codex"],
+    [join(home, "custom-pnpm"), "kilo"],
   ];
   for (const [location, name] of locations) {
     mkdirSync(location, { recursive: true });
     writeFileSync(join(location, name + cmd), "not executed", { mode: 0o755 });
   }
-  assert.deepEqual(discoverHostTools("", {}, home), ["host-claude-code", "host-codex-cli"]);
+  assert.deepEqual(discoverHostTools("", { PNPM_HOME: locations[2][0] }, home),
+    ["host-claude-code", "host-codex-cli", "host-kilo"]);
 });
 
 test("finds Linux Codex from an editor extension or an inactive Node version", ({ onTestFinished }) => {
