@@ -851,3 +851,19 @@ undefined
 .home-loading-facts { inline-size: 45%; block-size: 9px; }
 .home-loading-hour-temperature { inline-size: 19px; block-size: 9px; margin-block: 3px; }
 .home-hourly-overview-legend[data-graph-loading] { min-block-size: 17px; }
+
+/* Device-local labels during GPS resolution: time and dates are already
+   known even though no weather reading or remote timezone is available. */
+.home-skeleton-hours:has(> span),
+.home-skeleton-dates:has(> span) {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  text-align: center;
+  font-size: clamp(9px, 2.6vw, 12px);
+  color: #c4d7e8;
+}
+.home-skeleton-hours > span { padding-top: 6px; white-space: nowrap; }
+.home-skeleton-dates > span { display: grid; align-content: center; }
+.home-skeleton-dates small { font-size: inherit; }
+.home-skeleton-today { outline: 1px solid #a3c8e5; outline-offset: -2px; border-radius: 6px; }
