@@ -9,6 +9,7 @@ These are **planned tasks, not completed features**. Update status only with evi
 | P0 | Design temporal data model | Migration and tests for provider, location, issuance time, target time, retrieval time, units, provenance, deduplication and immutable snapshots. |
 | P0 | Build first ingestion vertical slice | Optional operator watch file, live data, PostgreSQL append-only captures, deduplication, and transactional events. See [local archive](../docs/LOCAL_ARCHIVE.md). Per-user subscriptions and adaptive polling remain open. |
 | P0 | Build forecast-history UX | Implemented a browser explorer for cities, dates, metrics, fixed lead archives, and comparisons against separately labeled references. A separate exact-run view uses explicit model initialization timestamps; public release times are not inferred. See [evidence and remaining work](../docs/EXPLORER.md). |
+| P0 | Verify browser release and cache upgrade | Dec 22: confirmed actual custom-domain JS/CSS match public release; repaired GPS-loading collapse and oversized service-worker precache. Real mobile-size browser upgraded an old worker with optional asset unavailable and IndexedDB retained; private fixes await public release. |
 | P1 | Adaptive collection | Learn publication cadence; ETag/Last-Modified where available; rate limiting, retries, fallback checks and schedule/health tests. |
 | P1 | Historical backfill | Provenance-aware import; authentic forecasts distinct from observations and reanalysis; gap reporting and deduplication. |
 | P1 | Plat API and MCP surface | Shared documented functions for querying weather, forecast changes, subscriptions and provider accuracy; agent tests. |
@@ -151,6 +152,8 @@ CI is configured to run the same checks with PostgreSQL, but GitHub has not star
 
 
 ### Main-card Ask
+
+- Dec 24: the private/public sync dropped the previously public Groq browser initializer. Restore its original byte-identical public artifact and automatic connection, without rolling back browser skeleton, caching or other changes. Protect the exact restored artifact by blob hash in sync; all new private credentials remain excluded. Exact unqualified recent-snowfall question maps to the existing measured-data route and is tested separately; provider-dependent requests still use Groq.
 
 - Home Ask can select the daily overview, hourly charts, a forecast at a particular lead, the existing history and years views, and exact weather searches. The same card and URLs are used with or without a model.
 - Desktop conversation rail; mobile transcript sheet; locally saved chats can be ended and reopened. Model-backed intent selection remains opt-in.
