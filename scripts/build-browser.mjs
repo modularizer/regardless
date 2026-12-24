@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { tsImport } from "tsx/esm/api";
 
-import { browserServiceWorker } from "./browser-service-worker.mjs";
+import { browserServiceWorker, browserShellEntries } from "./browser-service-worker.mjs";
 import { emitBrowserWeatherSql } from "./browser-weather-sql.mjs";
 import { browserHomeShell } from "./browser-home-shell.mjs";
 import { emitBrowserReportArt } from "./browser-report-art.mjs";
@@ -185,8 +185,10 @@ await build({
   ],
 });
 const entries = assetList.filter((path) => path !== "regardless-sw.js");
+const coreEntries = await browserShellEntries(output, entries, runtime);
 const digest = createHash("sha256");
+digest.update(browserServiceWorker(entries, coreEntries, "revision"));
 for (const path of entries) digest.update(path).update(await readFile(join(output, path)));
 const revision = digest.digest("hex").slice(0, 16);
-await writeFile(join(output, "regardless-sw.js"), browserServiceWorker(entries, lazyAssets, revision));
+await writeFile(join(output, "regardless-sw.js"), browserServiceWorker(entries, coreEntries, revision));
 console.log("Browser-only app built in dist-browser/. Publish the static files; no app server or Postgres is required.");
