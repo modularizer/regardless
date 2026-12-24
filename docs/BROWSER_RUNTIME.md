@@ -209,12 +209,18 @@ the host. Matching frames are deduplicated; conflicting IDs are left alone.
 Only sync to a host you control and only transfer imagery you have permission
 to copy. If interrupted, already committed frames remain; retrying is safe.
 
+### Automatic shell updates that preserve local data
+
+Static URLs are mutable: Cloudflare Pages deploys revalidation headers rather than a four-hour browser freshness window. A generated release identifier is stamped into HTML and returned by the service worker. During installation the worker fetches required assets with release-specific URLs, checks the HTML release and SHA-256 of every required non-HTML asset, and activates only after the complete new core is cached. A stale or mixed release is rejected without deleting the working shell. Optional large downloads remain on demand.
+
+On ordinary navigation, returning to a visible tab, or reconnecting, the page checks for updates without periodic polling. An untouched page automatically restarts once when the active worker reports a different release, including when activation occurred before the update listener mounted. User interaction defers a restart until the next normal navigation. Weather records, preferences, saved chats, unrelated caches and origin storage are never cleared by upgrades; only older Regardless shell caches are retired. An older page that predates the new listener can need another ordinary refresh after its worker activates, but it must not need deletion of browser data.
+
+Dec 24: a real 390 × 844 Chromium session was served three different release generations on the *same origin*. A normal refresh updated the first, an active typed draft survived the next activation, the next normal navigation loaded the third, and offline navigation retained that version. IndexedDB, local storage and unrelated cache survived. Tests separately reject stale HTML and incorrect code digests. Cloudflare Pages custom response headers: https://developers.cloudflare.com/pages/configuration/headers/
+
 ### Normal reload fails while hard reload works
 
 Older static builds could cache Cloudflare Pages' redirects from `.html` assets
 and return those redirected responses during navigation. Chromium rejects them
 with `ERR_FAILED`, even when the server returns HTTP 200. Rebuild and publish the
-static client with the repaired service worker. Hard reload once to retrieve the
-update; it activates after the static shell is cached without reloading active
-drafts. Saved weather records remain in IndexedDB. Named pages such as
+static client with the repaired service worker. Use ordinary reload; the new shell is installed before activation and the page updates automatically when safe. Saved weather records remain in IndexedDB. Named pages such as
 `browser-weather-sync` also take precedence over the weather-route fallback.
