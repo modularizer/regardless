@@ -3,7 +3,11 @@ if (window.isSecureContext && "serviceWorker" in navigator) {
   const worker = new URL("./regardless-sw.js", import.meta.url);
   const scope = new URL("./", worker);
   navigator.serviceWorker
-    .register(worker, { scope: scope.pathname })
+    .register(worker, { scope: scope.pathname, updateViaCache: "none" })
+    .then((registration) => {
+      // Recheck on a normal navigation, even if an older worker supplied the page.
+      if (registration.active && !registration.installing && !registration.waiting) return registration.update();
+    })
     .catch((error) => console.warn("Regardless offline entry is unavailable", error));
 }
 
