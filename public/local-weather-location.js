@@ -133,7 +133,7 @@ export function bindWeatherLocation({
       return;
     }
     if (!navigator.geolocation) {
-      if (manual) onStatus("This browser doesn’t support location access.");
+      if (manual || retryPromptOnOpen) onStatus("This browser doesn’t support location access.");
       return;
     }
     // A browser can report "denied" for a page policy or embedded frame
@@ -145,6 +145,7 @@ export function bindWeatherLocation({
       );
       return;
     }
+    onStatus("Finding weather near you…", { pending: true });
     if (!manual) {
       let permission;
       try {
@@ -160,12 +161,13 @@ export function bindWeatherLocation({
       // A previous page can have set the flag even if no prompt appeared.
       // Trust the browser's current permission when it says it can ask.
       if ((permission === "granted" && suppressGrantedAuto) ||
-        (permission !== "granted" && !(retryPromptOnOpen && permission === "prompt") && read("localStorage", promptKey)))
+        (permission !== "granted" && !(retryPromptOnOpen && permission === "prompt") && read("localStorage", promptKey))) {
+        onStatus("");
         return;
+      }
     }
     if (token !== revision) return;
     write("localStorage", promptKey, "1");
-    onStatus("Finding weather near you…");
     let coords;
     try {
       coords = await new Promise((resolve, reject) =>
