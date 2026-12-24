@@ -1,7 +1,10 @@
 /** Static-host redirects must not poison later navigations served from the cache. */
 import { runInNewContext } from "node:vm";
 import { expect, test } from "vitest";
-import { browserServiceWorker } from "../scripts/browser-service-worker.mjs";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { browserServiceWorker, browserShellEntries } from "../scripts/browser-service-worker.mjs";
 
 function cachedNavigation(prior, path = "browser-weather-sync") {
   const listeners = new Map();
@@ -9,7 +12,7 @@ function cachedNavigation(prior, path = "browser-weather-sync") {
     registration: { scope: "https://weather.test/" },
     addEventListener: (type, listener) => listeners.set(type, listener),
   };
-  runInNewContext(browserServiceWorker(["index.html", "browser-weather-sync.html"], [], "fixture"), {
+  runInNewContext(browserServiceWorker(["index.html", "browser-weather-sync.html"], ["index.html"], "fixture"), {
     self,
     URL,
     Response,
@@ -52,7 +55,7 @@ test("maps the here weather route to the home shell", async () => {
   expect(await response.text()).toBe("https://weather.test/index.html");
 });
 
-test("activates an update only after every static asset is cached", async () => {
+test("activates an update after the required shell, not optional downloads", async () => {
   const listeners = new Map(),
     steps = [];
   const self = {
@@ -62,13 +65,14 @@ test("activates an update only after every static asset is cached", async () => 
       steps.push("activate");
     },
   };
-  runInNewContext(browserServiceWorker(["index.html"], [], "fixture"), {
+  runInNewContext(browserServiceWorker(["index.html","downloads/missing.tar.gz"], ["index.html"], "fixture"), {
     self,
     URL,
     Request,
     caches: {
       open: async () => ({
-        addAll: async () => {
+        addAll: async (requests) => {
+          expect(requests.map(request=>new URL(request.url).pathname)).toEqual(["/index.html"]);
           steps.push("cached");
         },
       }),
@@ -82,4 +86,44 @@ test("activates an update only after every static asset is cached", async () => 
   });
   await installed;
   expect(steps).toEqual(["cached", "activate"]);
+});
+
+test("uses only the new known static asset, never a private response or provider request", async () => {
+  const listeners = new Map(), put = [], fetches = [];
+  const self = { registration: { scope: "https://weather.test/" }, addEventListener: (type, listener) => listeners.set(type, listener) };
+  runInNewContext(browserServiceWorker(["index.html", "extra.js", "private.js"], ["index.html"], "fixture"), {
+    self, URL, Request, Response,
+    caches: {open: async () => ({match: async () => undefined, put: async (key) => put.push(key)})},
+    fetch: async request => {
+      fetches.push(request);
+      return new Response("static", {headers: {"cache-control": request.url.endsWith("private.js") ? "private" : "public"}});
+    },
+  });
+  const request = url => ({method:"GET", mode:"cors", headers:new Headers(), url});
+  async function read(url) {
+    let reply;
+    listeners.get("fetch")({request:request(url), respondWith:r=>{reply=r;}});
+    return reply;
+  }
+  expect(await (await read("https://weather.test/extra.js")).text()).toBe("static");
+  expect(fetches[0].credentials).toBe("omit");
+  expect(fetches[0].cache).toBe("reload");
+  await read("https://weather.test/private.js");
+  expect(await read("https://weather.test/api/forecast?latitude=1")).toBeUndefined();
+  expect(put).toEqual(["https://weather.test/extra.js"]);
+});
+
+test("discovers required transitive shell modules and refuses missing dependencies", async () => {
+  const root = await mkdtemp(join(tmpdir(),"regardless-shell-test-"));
+  try {
+    const content = {
+      "index.html": '<script>({ "href":"./home.css" })</script>',
+      "runtime.js": "", "pwa.js": "", "home-weather.js": 'import "./dep.js";',
+      "dep.js": 'export const value=1;', "home.css": "", "optional.js": "throw Error('optional');",
+    };
+    await Promise.all(Object.entries(content).map(([file, text])=>writeFile(join(root,file),text)));
+    const entries=Object.keys(content);
+    expect(await browserShellEntries(root,entries,"runtime.js")).toEqual(["dep.js","home-weather.js","home.css","index.html","pwa.js","runtime.js"]);
+    await expect(browserShellEntries(root,entries.filter(path=>path!=="dep.js"),"runtime.js")).rejects.toThrow("Missing required browser shell asset: dep.js");
+  } finally { await rm(root,{recursive:true,force:true}); }
 });
