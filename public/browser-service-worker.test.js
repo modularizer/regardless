@@ -55,37 +55,62 @@ test("maps the here weather route to the home shell", async () => {
   expect(await response.text()).toBe("https://weather.test/index.html");
 });
 
-test("activates an update after the required shell, not optional downloads", async () => {
-  const listeners = new Map(),
-    steps = [];
+test("activates only a matching release after its required shell, not optional downloads", async () => {
+  const listeners = new Map(), steps = [];
   const self = {
     registration: { scope: "https://weather.test/" },
     addEventListener: (type, listener) => listeners.set(type, listener),
-    skipWaiting: async () => {
-      steps.push("activate");
-    },
+    skipWaiting: async () => { steps.push("activate"); },
   };
   runInNewContext(browserServiceWorker(["index.html","downloads/missing.tar.gz"], ["index.html"], "fixture"), {
-    self,
-    URL,
-    Request,
+    self, URL, Request, Response,
+    fetch: async request => {
+      expect(request.url).toBe("https://weather.test/index.html?release=fixture");
+      return new Response('<meta name="regardless-release" content="fixture">');
+    },
     caches: {
-      open: async () => ({
-        addAll: async (requests) => {
-          expect(requests.map(request=>new URL(request.url).pathname)).toEqual(["/index.html"]);
-          steps.push("cached");
-        },
-      }),
+      open: async () => ({put: async (url) => {
+        expect(url).toBe("https://weather.test/index.html");
+        steps.push("cached");
+      }}),
+      delete: async () => steps.push("deleted"),
     },
   });
   let installed;
-  listeners.get("install")({
-    waitUntil: (result) => {
-      installed = result;
-    },
-  });
+  listeners.get("install")({waitUntil: result => {installed = result;}});
   await installed;
   expect(steps).toEqual(["cached", "activate"]);
+});
+
+test("refuses an older HTML shell and retains the previous working cache", async () => {
+  const listeners = new Map(), deleted = [];
+  let activated = false;
+  const self = {registration:{scope:"https://weather.test/"},addEventListener:(type,listener)=>listeners.set(type,listener),skipWaiting:async()=>{activated=true;}};
+  runInNewContext(browserServiceWorker(["index.html"],["index.html"],"new-release"), {
+    self,URL,Request,Response,
+    fetch:async()=>new Response('<meta name="regardless-release" content="old-release">'),
+    caches:{open:async()=>({put:async()=>{throw Error("must not cache stale shell");}}),delete:async key=>deleted.push(key)},
+  });
+  let install;
+  listeners.get("install")({waitUntil:promise=>{install=promise;}});
+  await expect(install).rejects.toThrow("release mismatch");
+  expect(activated).toBe(false);
+  expect(deleted).toEqual(["regardless-browser-shell:/:new-release"]);
+});
+
+test("rejects a mixed-generation script before activating", async () => {
+  const listeners = new Map();
+  let activated = false;
+  const self = {registration:{scope:"https://weather.test/"},addEventListener:(type,listener)=>listeners.set(type,listener),skipWaiting:async()=>{activated=true;}};
+  const digest = "0".repeat(64);
+  runInNewContext(browserServiceWorker(["runtime.js"],["runtime.js"],"new-release",{"runtime.js":digest}),{
+    self,URL,Request,Response,crypto,
+    fetch:async()=>new Response("old code"),
+    caches:{open:async()=>({put:async()=>{throw Error("must not cache mixed shell");}}),delete:async()=>{}},
+  });
+  let install;listeners.get("install")({waitUntil:promise=>{install=promise;}});
+  await expect(install).rejects.toThrow("asset release mismatch");
+  expect(activated).toBe(false);
 });
 
 test("uses only the new known static asset, never a private response or provider request", async () => {
