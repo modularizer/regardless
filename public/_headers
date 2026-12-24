@@ -1,0 +1,6 @@
+# Paths are mutable across releases. Cache Storage handles fast/offline reuse.
+/*
+  Cache-Control: public, max-age=0, must-revalidate
+/regardless-sw.js
+  ! Cache-Control
+  Cache-Control: no-cache, max-age=0, must-revalidate
