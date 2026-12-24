@@ -29,23 +29,54 @@ export async function browserShellEntries(output, entries, runtime) {
   return [...required].sort();
 }
 
-export function browserServiceWorker(entries, coreEntries, revision) {
+export function browserServiceWorker(entries, coreEntries, revision, coreHashes = {}) {
   return `/* Generated static-only offline shell. Weather data belongs exclusively in IndexedDB. */
 const root = new URL("./", self.registration.scope);
 const prefix = "regardless-browser-shell:" + root.pathname + ":";
 const name = prefix + ${JSON.stringify(revision)};
 const assets = new Set(${JSON.stringify(entries)}.map(path => new URL(path, root).href));
 const core = new Set(${JSON.stringify(coreEntries)}.map(path => new URL(path, root).href));
+const revision = ${JSON.stringify(revision)};
+const hashes = new Map(Object.entries(${JSON.stringify(coreHashes)}).map(([path, hash])=>[new URL(path,root).href,hash]));
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(name);
-  await cache.addAll([...core].map(url => new Request(url, { credentials: "omit", cache: "reload" })));
-  // Activate the repaired shell without reloading pages or discarding active drafts.
+  try {
+    // Unique installation URLs bypass an older CDN cache entry; store them
+    // under the canonical paths that the current release actually requests.
+    const installAsset = async url => {
+      const versioned = new URL(url);
+      versioned.searchParams.set("release", revision);
+      const response = await fetch(new Request(versioned, { credentials: "omit", cache: "reload" }));
+      if (!response.ok || new URL(response.url || versioned).origin !== root.origin) throw new Error("Shell asset unavailable");
+      if (url.endsWith(".html")) {
+        const html = await response.clone().text();
+        if (!html.includes('name="regardless-release" content="' + revision + '"')) throw new Error("Shell HTML release mismatch");
+      } else if (hashes.has(url)) {
+        const digest = await crypto.subtle.digest("SHA-256", await response.clone().arrayBuffer());
+        const actual = Array.from(new Uint8Array(digest), byte=>byte.toString(16).padStart(2,"0")).join("");
+        if (actual !== hashes.get(url)) throw new Error("Shell asset release mismatch");
+      }
+      await cache.put(url,response);
+    };
+    const pending = [...core];
+    for (let i = 0; i < pending.length; i += 8) {
+      const batch = await Promise.allSettled(pending.slice(i,i+8).map(installAsset));
+      const failed = batch.find(result=>result.status === "rejected");
+      if (failed) throw failed.reason;
+    }
+  } catch (error) {
+    await caches.delete(name);
+    throw error;
+  }
   await self.skipWaiting();
 })()));
 self.addEventListener("activate", event => event.waitUntil((async () => {
   for (const key of await caches.keys()) if (key.startsWith(prefix) && key !== name) await caches.delete(key);
   await self.clients.claim();
 })()));
+self.addEventListener("message", event => {
+  if (event.data?.type === "regardless:release" && event.ports?.[0]) event.ports[0].postMessage({type:"regardless:release",revision});
+});
 self.addEventListener("fetch", event => {
   const { request } = event;
   if (request.method !== "GET" || request.headers.has("authorization")) return;
