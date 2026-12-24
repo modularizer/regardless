@@ -33,7 +33,7 @@ async function copyAssets(relative = "") {
       await copyAssets(path);
       continue;
     }
-    if (!item.isFile() || item.name.startsWith(".") || /\.test\./.test(item.name) || item.name.endsWith(".d.ts")) continue;
+    if (!item.isFile() || path === "_headers" || item.name.startsWith(".") || /\.test\./.test(item.name) || item.name.endsWith(".d.ts")) continue;
     // The hosted app exposes public/index.html at /explore.html, with Home at /.
     const destination = path === "index.html" ? "explore.html" : path;
     let bytes = await readFile(join(source, path));
@@ -190,5 +190,16 @@ const digest = createHash("sha256");
 digest.update(browserServiceWorker(entries, coreEntries, "revision"));
 for (const path of entries) digest.update(path).update(await readFile(join(output, path)));
 const revision = digest.digest("hex").slice(0, 16);
-await writeFile(join(output, "regardless-sw.js"), browserServiceWorker(entries, coreEntries, revision));
+// Stamp the HTML after deriving its release identifier (no circular hash).
+// The client can detect a controller change even if it happened before pwa.js started.
+for (const path of entries.filter(name => name.endsWith(".html"))) {
+  const file = join(output, path);
+  const html = await readFile(file, "utf8");
+  if (/<\/head>/i.test(html)) await writeFile(file, html.replace(/<\/head>/i, `<meta name="regardless-release" content="${revision}">\n</head>`));
+}
+const coreHashes = Object.fromEntries(await Promise.all(coreEntries.filter(path=>!path.endsWith(".html")).map(async path=>[
+  path, createHash("sha256").update(await readFile(join(output,path))).digest("hex"),
+])));
+await writeFile(join(output, "regardless-sw.js"), browserServiceWorker(entries, coreEntries, revision, coreHashes));
+await writeFile(join(output, "_headers"), await readFile(join(source, "_headers")));
 console.log("Browser-only app built in dist-browser/. Publish the static files; no app server or Postgres is required.");
