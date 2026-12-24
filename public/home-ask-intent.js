@@ -362,6 +362,9 @@ export function exactSnowStreak(question, today) {
   return validateAskCard({ view: "search", path, ...(named ? { location: named.location } : {}) }, today);
 }
 
+// An unqualified request for the most recent snowfall maps to the existing
+// observation search. Compound questions, dates and thresholds are not covered.
+const lastSnowQuestion = /^(?:when did it (?:last snow|snow last)|(?:when was (?:the )?)?last (?:snowfall|snow)|when (?:was|is) the last (?:time|day) (?:(?:we|it) (?:got|had|saw|received) snow(?:fall)?|it snowed)|when did (?:we|it) last (?:get|have|see|receive) snow(?:fall)?)$/;
 /** The Ask fast path is opt-in per grammar, never "whatever the local parser returned." */
 export function automaticAskCard(question, context, { firstQuestion, explicitReferenceOnly = false, exact = false } = {}) {
   if(typeof question!=="string" || !question.trim())return null;
@@ -382,8 +385,7 @@ export function automaticAskCard(question, context, { firstQuestion, explicitRef
   if(card.view==="chart")return simpleHourlyRequest(q) ? card : null;
   if(card.view==="search" && /^how many (?:snow(?:fall)? days|days (?:with|of) snow(?:fall)?) (?:so far this year|this year so far)$/.test(q) &&
      exactSnowYearQuery(q,context.today)) return card;
-  if(card.view==="search" && card.path==="/last-snow" &&
-    /^(?:when did it (?:last snow|snow last)|when was (?:the )?last (?:snowfall|snow))$/.test(q))return card;
+  if(card.view==="search" && card.path==="/last-snow" && lastSnowQuestion.test(q))return card;
   return null;
 }
 
@@ -479,7 +481,7 @@ export function localAskCard(question, { today, selected = today, previous = nul
   }
   if (/^(?:back(?: to (?:the )?forecast)?|(?:show (?:me )?|go to )?(?:the )?(?:regular forecast|forecast grid)|reset view)$/.test(q))
     return { view: "forecast" };
-  if (/^(?:when did it (?:last snow|snow last)|(?:when was (?:the )?)?last (?:snowfall|snow))(?:[ ,]+(?:and )?how much(?: (?:snow|fell|did we get|did it snow))?)?$/.test(q))
+  if (lastSnowQuestion.test(q) || /^(?:when did it (?:last snow|snow last)|(?:when was (?:the )?)?last (?:snowfall|snow))(?:[ ,]+(?:and )?how much(?: (?:snow|fell|did we get|did it snow))?)?$/.test(q))
     return { view: "search", path: "/last-snow" };
   if (/^when (?:(?:is|was) the last (?:day|time) (?:we|it) (?:got|had|saw|received)|did (?:we|it) last (?:get|have|see|receive)) (?:over|more than|greater than) (?:a|one|1) (?:foot|ft) of snow(?:fall)?$/.test(q))
     return { view: "search", path: "/snow/gt/12/in/past" };
