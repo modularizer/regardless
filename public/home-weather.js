@@ -22,7 +22,7 @@ import { mountHomeForecastHistory } from "./home-forecast-history.js";
 import { homeForecastKey, raceHomeForecast, readHomeForecastCache, saveHomeForecastCache } from "./home-forecast-cache.js";
 import { mountHomeDayCarousel } from "./home-day-carousel.js";
 import { dismissWeatherPreviewWithin, inlineTodayWeatherChart, weatherAmountDetails, weatherAmountMark } from "./home-weather-preview.js";
-import { homeHourlyStrip, mountHourlyTrack } from "./home-day-tile.js";
+import { homeHourlyStrip, mountHourlyTrack, homeHourlyBlockLabel } from "./home-day-tile.js";
 import { mountPersonalHome } from "./ask-home.js";
 import { activeProfile, profileFetch } from "./household.js";
 import { readWeatherUnits, setWeatherTemperatureUnit, weatherTemperatureSuffix } from "./weather-units.js";
@@ -1425,6 +1425,7 @@ const places = mountHomePlaces({
 });
 function paintUnlocated(message) {
   if(spot || incomingPin) return;
+  document.body.classList.add("home-no-place");
   weatherCard.removeAttribute("data-forecast-loading");
   const note=make("p",message || "Find the weather near you, or choose a city.");
   const actions=make("div",null,"home-location-recovery");
@@ -1443,6 +1444,24 @@ function labelDetectedPlace(nearby, { remember = true } = {}) {
     places.locationChanged(active);
   });
 }
+function paintLocatingClock() {
+  const time = new Date(), hours = document.querySelector(".home-skeleton-hours"), dates = document.querySelector(".home-skeleton-dates");
+  if (!hours || !dates) return;
+  const columns = (element) => Number.parseInt(getComputedStyle(element).getPropertyValue("--skeleton-columns"), 10) || (innerWidth < 390 ? 7 : 8);
+  const weekday = new Intl.DateTimeFormat(undefined, { weekday: "short" });
+  const monthDay = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+  hours.replaceChildren(...Array.from({ length: columns(hours) }, (_, i) =>
+    make("span", i === 1 ? "Now" : homeHourlyBlockLabel(time.getHours() - 2 + i * 2))
+  ));
+  dates.replaceChildren(...Array.from({ length: columns(dates) }, (_, i) => {
+    const date = new Date(time); date.setDate(time.getDate() + i - 1);
+    const cell = make("span");
+    cell.append(make("b", weekday.format(date)), make("small", monthDay.format(date)));
+    if (i === 1) cell.classList.add("home-skeleton-today");
+    return cell;
+  }));
+}
+let locatingWeather = false;
 const localLocation = bindWeatherLocation({
   allowAuto: !incomingPin && !linkedCoast && !explicitCoordinates && !spot,
   retryPromptOnOpen: true,
@@ -1463,9 +1482,19 @@ const localLocation = bindWeatherLocation({
     }
     labelDetectedPlace(nearby, { remember: !details?.provisionalTimezone });
   },
-  onStatus: (message) => {
+  onStatus: (message, { pending = false } = {}) => {
+    locatingWeather = pending;
+    if (!spot && !incomingPin && pending && !placeDialog.open) {
+      // Keep the full-size loading card and the existing header while the
+      // browser permission/GPS/time-zone request is unresolved.
+      document.body.classList.remove("home-no-place");
+      weatherCard.setAttribute("data-forecast-loading", "");
+      paintLocatingClock();
+      status.textContent = "";
+      return;
+    }
     (placeDialog.open ? placeStatus : status).textContent = message;
-    if(!placeDialog.open && message) paintUnlocated(message);
+    if (!placeDialog.open && !pending && !spot) paintUnlocated(message);
   },
 });
 
@@ -2242,9 +2271,10 @@ async function startLinkedPlace() {
 }
 if (!spot || incomingPin) {
   if (incomingPin) spot = null; // An explicit shared place wins over preferences.
-  document.body.classList.add("home-no-place");
-  if (incomingPin) now.textContent = "Finding the location…";
-  else paintUnlocated();
+  if (incomingPin) {
+    document.body.classList.add("home-no-place");
+    now.textContent = "Finding the location…";
+  } else if (!locatingWeather) paintUnlocated();
   $("home-copy-place-link").hidden = true;
 }
 if (incomingPin) void startLinkedPlace();
