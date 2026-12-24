@@ -153,6 +153,8 @@ CI is configured to run the same checks with PostgreSQL, but GitHub has not star
 
 ### Main-card Ask
 
+- Dec 24: release-aware browser updates preserve the last verified offline shell and user data, activate only matching HTML and core asset hashes, revalidate mutable HTTP assets, and refresh untouched documents automatically. Actual three-release Chromium test preserved a draft, IndexedDB and localStorage, and reopened offline. Production header and release verification required.
+
 - Dec 24: the private/public sync dropped the previously public Groq browser initializer. Restore its original byte-identical public artifact and automatic connection, without rolling back browser skeleton, caching or other changes. Protect the exact restored artifact by blob hash in sync; all new private credentials remain excluded. Exact unqualified recent-snowfall question maps to the existing measured-data route and is tested separately; provider-dependent requests still use Groq.
 
 - Home Ask can select the daily overview, hourly charts, a forecast at a particular lead, the existing history and years views, and exact weather searches. The same card and URLs are used with or without a model.
