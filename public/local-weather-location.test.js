@@ -1,5 +1,5 @@
 import {afterEach,expect,it,vi} from "vitest";
-import {detectedWeatherName,initialWeatherPlace,rememberNearbyWeatherPlace,rememberWeatherPlace} from "./local-weather-location.js";
+import {bindWeatherLocation,detectedWeatherName,initialWeatherPlace,rememberNearbyWeatherPlace,rememberWeatherPlace} from "./local-weather-location.js";
 function browser(search=""){
   const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k),clear:()=>map.clear()};};
   const view={location:{search},sessionStorage:storage(),localStorage:storage()};
@@ -42,4 +42,23 @@ it("keeps the resolved locality for the rounded device point", async () => {
   expect(initialWeatherPlace()).toMatchObject({name:"Bend, OR",detected:true,latitude:44.05,longitude:-121.31});
   expect(await detectedWeatherName({...point,name:"My cabin"},Promise.resolve({locality:"Bend, OR"}))).toBeNull();
   expect(await detectedWeatherName(point,Promise.resolve({locality:""}))).toBeNull();
+});
+
+it("reports the unresolved device location as pending and releases the loading state on denial", async () => {
+  const tab = browser();
+  tab.isSecureContext = true;
+  vi.stubGlobal("document", {});
+  let rejectPosition;
+  vi.stubGlobal("navigator", {
+    permissions: { query: async () => ({state:"granted"}) },
+    geolocation: {getCurrentPosition: (_resolve, reject) => {rejectPosition=reject;}},
+  });
+  const status = vi.fn(), select = vi.fn();
+  bindWeatherLocation({allowAuto:true,retryPromptOnOpen:true,onSelect:select,onStatus:status});
+  expect(status).toHaveBeenCalledWith("Finding weather near you…",{pending:true});
+  await vi.waitFor(()=>expect(rejectPosition).toBeTypeOf("function"));
+  rejectPosition({code:1});
+  await vi.waitFor(()=>expect(status.mock.calls.length).toBe(2));
+  expect(status.mock.calls[1][1]).toBeUndefined();
+  expect(select).not.toHaveBeenCalled();
 });
