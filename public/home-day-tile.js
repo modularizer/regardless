@@ -80,6 +80,16 @@ export function renderHomeDayTile(item, { open, today, yesterday, preview }, his
   return li;
 }
 
+/** Same compact two-hour range for real readings and loading placeholders. */
+export function homeHourlyBlockLabel(hour) {
+  const compactHour = value => {
+    const local = ((value % 24) + 24) % 24;
+    return { number: local % 12 || 12, half: local < 12 ? "a" : "p" };
+  };
+  const from = compactHour(hour), until = compactHour(hour + 2);
+  return from.number + (from.half === until.half ? "" : from.half) + "–" + until.number + until.half;
+}
+
 /** A narrow chronological strip; keep original hourly values, never interpolate observations. */
 export function homeHourlyStrip(samples, { date, timezone, current, past, stormTiming = [], focusTime, detail, hourWindow }) {
   const alignToDay = Boolean(hourWindow);
@@ -172,13 +182,7 @@ export function homeHourlyStrip(samples, { date, timezone, current, past, stormT
     else item.setAttribute("aria-haspopup", "dialog");
     if (i === firstHour && !currentHour) item.dataset.hourStart = "";
     if (focusTime?.(sample.time)) item.dataset.calendarHour = "";
-    const compactHour = hour => {
-      const local = ((hour % 24) + 24) % 24;
-      return { number: local % 12 || 12, half: local < 12 ? "a" : "p" };
-    };
-    const from = compactHour(sample.hour);
-    const until = compactHour(sample.hour + 2);
-    const block = alignToDay ? from.number + (from.half === until.half ? "" : from.half) + "–" + until.number + until.half : "";
+    const block = alignToDay ? homeHourlyBlockLabel(sample.hour) : "";
     const time = make("time", here ? "Now" : block || label.toLowerCase().replace(" ", ""));
     time.dateTime = sample.time;
     let longTime = sample.slotDate === hourWindow?.nextDate && alignToDay ? "Tomorrow, " + label
