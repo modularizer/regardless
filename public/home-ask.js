@@ -25,6 +25,7 @@ import { webCitationLink } from "./home-ask-web.js";
 import { askPromptText, cleanAskLanguage } from "./home-ask-language.js";
 /** A conversational rail. Result references own snapshots or validated view descriptors, not live DOM. */
 import { createAskGroqConnection } from "./home-ask-groq.js";
+import { checksum } from "./home-ask-checksum.js";
 import {
   anchorAskToReference,
   exactSnowStreak,
@@ -328,7 +329,7 @@ export function mountHomeAsk({ context, plan, open, clear, profile, onQuestion, 
   });
   const modelKey = "regardless.home-ask.selected-model:" + profile;
   const browserOnly = document.documentElement.dataset.runtime === "browser";
-  const groq = createAskGroqConnection();
+  const groq = createAskGroqConnection(undefined, browserOnly ? checksum() : null);
   const connect = document.querySelector("#home-ask-connect");
   const groqForm = connect.querySelector("[data-ask-groq-connect]");
   const groqInput = groqForm.querySelector("input");
@@ -380,7 +381,7 @@ export function mountHomeAsk({ context, plan, open, clear, profile, onQuestion, 
           off: "AI off",
           checking: "Finding models…",
           unavailable: "Model unavailable",
-          unselected: available.size ? "Choose model" : "Connect AI",
+          unselected: available.size ? "Choose model" : "AI unavailable",
         }[modelState];
     const options = [...available.values()];
     programProviders.clear();
@@ -440,14 +441,11 @@ export function mountHomeAsk({ context, plan, open, clear, profile, onQuestion, 
       }
       if (!options.length && discovered) {
         const note = node("p", "home-ask-model-row", browserOnly
-          ? "No AI provider connected. Exact weather searches still work."
+          ? "AI is unavailable on this deployment. Exact weather searches still work."
           : "No models connected to this host. Connect Groq or set up a local model.");
         setup.append(note);
       }
-      if (!["host-groq", "session-groq", "browser-groq"].some((id) => available.has(id))) setup.append(row("Connect Groq…", "setup-groq"));
-      if (browserOnly && browserSetup) {
-        setup.append(row("Connect Cloudflare…","setup-cloudflare"));
-      }
+      if (!browserOnly && !["host-groq", "session-groq", "browser-groq"].some((id) => available.has(id))) setup.append(row("Connect Groq…", "setup-groq"));
       if (!browserOnly && !options.some((choice) => choice.program === "Ollama")) setup.append(row("Set up Ollama…", "setup-ollama"));
       if (catalog.superuser === true) setup.append(row("Installed AI tools…", "setup-runners"));
       setup.append(row("Refresh models", "setup-refresh"));
@@ -1776,7 +1774,7 @@ export function mountHomeAsk({ context, plan, open, clear, profile, onQuestion, 
       }
       if (directResearch || card?.view === "workflow" || tryResearch) {
         if (!chosenModel || !researchScope) {
-          response.textContent = "Choose an AI model to run a multi-step research request.";
+          response.textContent = modelState === "off" ? "AI is off." : browserOnly ? "AI is unavailable on this deployment. Exact weather searches still work." : "No AI model is available for this research request.";
           showMobileReply(response.textContent);
           status(response.textContent);
           return;
@@ -1890,7 +1888,7 @@ export function mountHomeAsk({ context, plan, open, clear, profile, onQuestion, 
           ? requestsPlot(question) ? "I couldn’t build a chart from that request. Check Plan details for what was tried." : "I couldn’t turn that into a checked weather query. See Plan details for what was tried."
           : modelState === "off" ? (firstQuestion ? "AI is off. Try an exact search like “hourly wind tomorrow.”" : "AI is off. Use an exact query path here, or start a new chat for a built-in search.")
             : modelState === "unavailable" ? "Your saved model is unavailable. Choose another model above Ask."
-              : "Choose a model for open-ended questions. Exact searches like “hourly wind tomorrow” work without one.";
+              : browserOnly ? "AI is unavailable on this deployment. Exact weather searches still work." : "Choose a model for open-ended questions. Exact searches like “hourly wind tomorrow” work without one.";
         status(response.textContent);
         return;
       }
