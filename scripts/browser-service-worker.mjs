@@ -1,16 +1,44 @@
 /** Generate the static shell worker; provider records remain in IndexedDB. */
 import { appPagePath, unknownWeatherPath } from "../public/weather-path.js";
+import { readFile } from "node:fs/promises";
+import { join, posix } from "node:path";
+import ts from "typescript";
 
-export function browserServiceWorker(entries, lazyAssets, revision) {
+/** Cache the actual home entry graph atomically, not every optional feature,
+ * download, image, OCR engine or report in the repository. */
+export async function browserShellEntries(output, entries, runtime) {
+  const known = new Set(entries), required = new Set();
+  const html = await readFile(join(output, "index.html"), "utf8");
+  const roots = ["index.html", runtime, "pwa.js", "home-weather.js"];
+  for (const match of html.matchAll(/"href":"\.\/([^"]+)"/g)) {
+    if (known.has(match[1])) roots.push(match[1]);
+  }
+  async function visit(path) {
+    if (required.has(path)) return;
+    if (!known.has(path)) throw new Error("Missing required browser shell asset: " + path);
+    required.add(path);
+    if (!path.endsWith(".js")) return;
+    const content = await readFile(join(output, path), "utf8");
+    for (const { fileName } of ts.preProcessFile(content, true, true).importedFiles) {
+      if (!fileName.startsWith(".")) continue;
+      const relative = posix.normalize(posix.join(posix.dirname(path), fileName));
+      await visit(relative);
+    }
+  }
+  for (const path of roots) await visit(path);
+  return [...required].sort();
+}
+
+export function browserServiceWorker(entries, coreEntries, revision) {
   return `/* Generated static-only offline shell. Weather data belongs exclusively in IndexedDB. */
 const root = new URL("./", self.registration.scope);
 const prefix = "regardless-browser-shell:" + root.pathname + ":";
 const name = prefix + ${JSON.stringify(revision)};
 const assets = new Set(${JSON.stringify(entries)}.map(path => new URL(path, root).href));
-const lazy = new Set(${JSON.stringify(lazyAssets)}.map(path => new URL(path, root).href));
+const core = new Set(${JSON.stringify(coreEntries)}.map(path => new URL(path, root).href));
 self.addEventListener("install", event => event.waitUntil((async () => {
   const cache = await caches.open(name);
-  await cache.addAll([...assets].filter(url => !lazy.has(url)).map(url => new Request(url, { credentials: "omit", cache: "reload" })));
+  await cache.addAll([...core].map(url => new Request(url, { credentials: "omit", cache: "reload" })));
   // Activate the repaired shell without reloading pages or discarding active drafts.
   await self.skipWaiting();
 })()));
@@ -45,11 +73,17 @@ self.addEventListener("fetch", event => {
     if (prior) return navigation && prior.redirected
       ? new Response(prior.body, { status: prior.status, statusText: prior.statusText, headers: prior.headers })
       : prior;
-    const response = await fetch(request);
-    if (lazy.has(key) && response.ok) {
-      try { await cache.put(key, response.clone()); } catch { /* OCR can finish even if future offline caching fails. */ }
+    // Cache missing known static assets on first use. Do not store arbitrary
+    // fetches, provider data, private responses or distribution downloads.
+    const response = await fetch(new Request(key, { credentials: "omit", cache: "reload" }));
+    if (response.ok && new URL(response.url || key).origin === root.origin &&
+        !/\\b(?:private|no-store)\\b/i.test(response.headers.get("cache-control") || "") &&
+        !new URL(key).pathname.startsWith(new URL("downloads/", root).pathname)) {
+      try { await cache.put(key, response.clone()); } catch { /* A quota failure cannot prevent using a valid static response. */ }
     }
-    return response;
+    return navigation && response.redirected
+      ? new Response(response.body, { status: response.status, statusText: response.statusText, headers: response.headers })
+      : response;
   })());
 });
 `;
