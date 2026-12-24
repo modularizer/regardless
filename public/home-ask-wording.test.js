@@ -74,3 +74,22 @@ it("routes grouped or compound natural requests to the selected model, even when
   expect(automaticAskCard("/stats/snow/days-by-winter/in/past/last-50-winters",{today:"2026-12-18"},{firstQuestion:false}))
     .toMatchObject({view:"search"});
 });
+
+it("recognizes the unqualified most-recent snowfall request without requiring a model", () => {
+  for (const question of [
+    "When was the last time we got snow",
+    "When was the last day we received snowfall?",
+    "When did we last see snow?",
+    "When was the last time it snowed?"
+  ]) {
+    expect(automaticAskCard(question, {today}, {firstQuestion:true}))
+      .toEqual({view:"search",path:"/last-snow"});
+  }
+  for(const question of [
+    "When was the last time we got snow and then sunshine?",
+    "When was the last time we got snow in July?",
+    "When was the last time we got snow in three consecutive days?"
+  ]) {
+    expect(automaticAskCard(question, {today}, {firstQuestion:true})).toBeNull();
+  }
+});
