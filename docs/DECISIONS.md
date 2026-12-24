@@ -142,3 +142,11 @@ Storm reports are still useful for looking up individual events, but are
 irregular and can be unavailable independently of NOAA's daily station data.
 Never make daily coverage depend on storm report availability or treat a storm
 report as a daily measurement. Existing storm-series data stays intact.
+
+## Browser release shell and location-first loading
+
+The public custom domain and GitHub Pages were checked on Dec 22 against the synced public release. The HTML differed only by Cloudflare's injected script; the forecast JS, CSS and runtime matched byte-for-byte. A real 390×844 Chromium session retrieved weather for a simulated Bend device location, displayed the skeleton, then incorrectly collapsed it during unresolved GPS/time-zone lookup. A warm reload displayed cached readings at about one second while fresh data followed. The live worker's 429-file atomic install was still pending after 27 seconds; this can delay an update of an existing cache. The actual cache on any particular phone was not inspected.
+
+Keep the full skeleton during permission/GPS/time-zone resolution, with real device-local date/hour labels and shared short two-hour formatting. Show the location recovery interface only after a terminal failure or deliberate absence of location. Cache first for the exact versioned HTML and required transitive home entry graph (102 files, about 2.1 MB in the tested build), and cache other known static assets on demand. Optional pages/downloads must not block worker installation. Recheck the worker on navigation without force-reloading drafts or deleting IndexedDB. A missing essential module fails the build; provider data never enters the static shell cache.
+
+Verified the old worker upgrading to the new worker in an actual 390×844 Chromium browser with an optional static asset deliberately unavailable, preserving an existing IndexedDB record and showing the full skeleton during delayed location resolution. Terminal location denial releases the skeleton. Unit tests cover the exact shell graph, optional/private asset treatment, location phases, cache race, preloading and shared clock labels. The private change still requires an explicit public release; an actual phone's existing worker state was not available.
