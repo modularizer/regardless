@@ -116,3 +116,20 @@ test("Groq selects app controls from their own strict action schema",async()=>{
   assert.deepEqual(await groq.plan({...payload,question:"Could you bring up the knot library for me?"}),
     {status:"ready",card:{view:"app",path:"knots"}});
 });
+
+test("the original intentionally public browser connection starts ready without visitor setup", async () => {
+  const { checksum } = await import("./home-ask-checksum.js");
+  let calls = 0;
+  const tab = createAskGroqConnection(async (url, req) => {
+    calls++;
+    assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+    // Never echo the real published credential in failure output.
+    assert.ok(req.headers.Authorization === "Bearer " + checksum());
+    assert.equal(JSON.parse(req.body).model, "openai/gpt-oss-20b");
+    return Response.json({choices:[{finish_reason:"stop",message:{role:"assistant",content:JSON.stringify(view)}}]});
+  }, checksum());
+  assert.equal(tab.model()?.id, "session-groq");
+  assert.equal(calls, 0);
+  assert.deepEqual(await tab.plan(payload), {status:"ready",card:{view:"forecast"}});
+  assert.equal(calls, 1);
+});
