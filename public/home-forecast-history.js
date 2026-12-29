@@ -805,9 +805,8 @@ export function mountHomeForecastHistory({
   }
 
   function draw() {
-    // A compact phone may temporarily show only Now while all forecast rows
-    // are placeholders. Finish painting with the last measured date/header width
-    // so settling the archive can bring the table back without a tap.
+    // Finish painting with the last measured date/header width while
+    // archived forecast rows are settling.
     if (track.hidden || !selected?.width || !selected.stack.length) return;
     if (annualMode) {
       const target = yearTarget();
