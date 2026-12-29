@@ -14,6 +14,7 @@ const fixture = `
 import { mountHomeDayCarousel } from "/home-day-carousel.js";
 import { mountHomeForecastHistory } from "/home-forecast-history.js";
 import { fitHomeWeatherCard } from "/home-card-fit.js";
+import { inlineTodayWeatherChart } from "/home-weather-preview.js";
 
 const today = "2026-12-20";
 const shift = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
@@ -56,6 +57,16 @@ fitHomeWeatherCard(sky, document.querySelector(".home-scroll"));
 carousel.reset(today);
 carousel.forecast(Array.from({length: 11}, (_, i) => sample(shift(today, i), i)));
 window.fixtureCarousel = carousel;
+window.showHourlyOverview = () => {
+  const graph = document.createElement("div");
+  graph.className = "home-today-graphs";
+  graph.append(...inlineTodayWeatherChart({
+    hourly: Array.from({length: 24}, (_, hour) => [2 + Math.sin(hour / 4) * 5, hour % 5 ? 0 : 1, 0, 10 + hour / 2]),
+    nowHour: 12.5,
+    hasReadings: true,
+  }));
+  document.getElementById("home-now").append(graph);
+};
 window.testReady = true;
 `;
 
@@ -127,7 +138,8 @@ async function run() {
   await window.loadURL(origin + "/");
   window.setContentSize(390, 844);
   for (let i = 0; i < 120; i++) {
-    if (await window.webContents.executeJavaScript('innerWidth === 390 && window.testReady && !!document.querySelector(".revision-hits")')) break;
+    if (await window.webContents.executeJavaScript('innerWidth === 390 && window.testReady && !!document.querySelector(".revision-hits")'))
+      break;
     await pause(50);
   }
   const normal = await measure();
@@ -157,7 +169,47 @@ async function run() {
   const later = await measure();
   assert.equal(later.date, "2026-12-25");
   assert.ok(later.visible);
-  console.log({ normal, close, wide, later });
+  await window.webContents.executeJavaScript('window.fixtureCarousel.selectFromHistory("2026-12-20"); window.showHourlyOverview()');
+  await pause(250);
+  await click("[data-grid-zoom-in]");
+  await pause(250);
+  window.setContentSize(390, 500);
+  await pause(400);
+  const compact = await window.webContents.executeJavaScript(`(() => {
+    const scroll = document.querySelector(".home-scroll");
+    const now = document.querySelector("#home-now");
+    const chart = now.querySelector(".home-hourly-overview");
+    const grid = document.querySelector("#home-forecast-history");
+    const visible = element => element.getBoundingClientRect().height > 0 && getComputedStyle(element).display !== "none";
+    const result = {
+      current: visible(now.querySelector(".home-selected-values")),
+      hourly: visible(chart),
+      forecast: visible(grid),
+      toggle: !!document.querySelector(".home-card-fit-switch,[data-fit-pane]"),
+      scrollable: scroll.scrollHeight > scroll.clientHeight,
+      height: innerHeight,
+      gridHeight: grid.getBoundingClientRect().height,
+    };
+    scroll.scrollTop = 0;
+    return result;
+  })()`);
+  assert.equal(compact.height, 500);
+  assert.ok(compact.current && compact.hourly && compact.forecast && compact.scrollable && !compact.toggle, JSON.stringify(compact));
+  await capture("now-and-forecast-top");
+  const reachable = await window.webContents.executeJavaScript(`(() => {
+    const scroll = document.querySelector(".home-scroll");
+    const grid = document.querySelector("#home-forecast-history");
+    grid.scrollIntoView({ block: "end" });
+    return { scrollTop: scroll.scrollTop, bottom: grid.getBoundingClientRect().bottom, viewportBottom: scroll.getBoundingClientRect().bottom };
+  })()`);
+  await pause(300);
+  assert.ok(reachable.scrollTop > 0 && reachable.bottom <= reachable.viewportBottom + 2, JSON.stringify(reachable));
+  await capture("now-and-forecast-grid");
+  window.setContentSize(390, 844);
+  await window.webContents.executeJavaScript('document.querySelector(".home-scroll").scrollTop=0');
+  await pause(350);
+  await capture("now-and-forecast-phone");
+  console.log({ normal, close, wide, later, compact, reachable });
 }
 const timer = setTimeout(() => app.exit(1), 20000);
 void run().then(
