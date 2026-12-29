@@ -2341,31 +2341,37 @@ button.home-hour[aria-current="time"] { background: #abd9fc1b; }
   background: #b9d8f126;
 }
 
-/* Grid zoom is a data-density control, not page scaling. Dates remain on
-   the same native horizontal scroller and the rows keep their real leads. */
+/* Zoom shares the existing forecast toolbar. It never adds a grid row. */
 .home-grid-zoom {
-  display: flex;
-  justify-content: flex-end;
-  gap: 4px;
-  margin: 0 1px 4px;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  gap: 0;
+  border: 1px solid var(--home-border);
+  border-radius: 9px;
+  overflow: hidden;
+  background: #182a3b80;
 }
 .home-grid-zoom button {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 32px;
-  min-height: 32px;
+  inline-size: 34px;
+  block-size: 34px;
+  min-block-size: 0;
   padding: 0;
-  border: 1px solid var(--home-border);
-  border-radius: 8px;
+  border: 0;
+  border-radius: 0;
   color: var(--home-text);
-  background: #182a3b80;
+  background: transparent;
+}
+.home-grid-zoom button + button {
+  border-inline-start: 1px solid var(--home-border);
 }
 .home-grid-zoom button:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.home-grid-zoom button:not(:disabled):hover {
+.home-grid-zoom button:not(:disabled):is(:hover, :focus-visible) {
   background: #89c3ff2b;
 }
 .home-grid-zoom button svg {
@@ -2376,22 +2382,34 @@ button.home-hour[aria-current="time"] { background: #abd9fc1b; }
   stroke-width: 1.8;
   stroke-linecap: round;
 }
-#home-week.timeline-open .home-grid-zoom {
+.home-knots-open .home-grid-zoom,
+.home-forecast-primary:has(#home-week[hidden], #home-week.timeline-open, .home-sky[data-ask-face], .home-sky[data-surf]) .home-grid-zoom {
   display: none;
+}
+@media (max-width: 759px) {
+  .home-grid-zoom button {
+    inline-size: 32px;
+    block-size: 42px;
+  }
+}
+@media (max-width: 359px) {
+  .home-date-tools:has(.home-grid-zoom:not([hidden])) .home-wordmark-phone b {
+    display: none;
+  }
 }
 #home-week[data-history-scale="day"]:not([data-annual-comparison], .timeline-open) .home-day-track {
   --carousel-columns: var(--forecast-zoom-columns, 4);
 }
 #home-week[data-history-scale="day"][data-grid-zoom="0"]:not([data-annual-comparison]) {
   --revision-height: 520px;
-  --chart-height: max(calc(var(--history-rows) * 58px), calc(var(--revision-height) / 8 * var(--history-rows)));
+  --daily-row-floor: 62px;
 }
 #home-week[data-history-scale="day"][data-grid-zoom="1"]:not([data-annual-comparison]) {
   --revision-height: 440px;
-  --chart-height: max(calc(var(--history-rows) * 45px), calc(var(--revision-height) / 8 * var(--history-rows)));
+  --daily-row-floor: 52px;
 }
 #home-week[data-history-scale="day"][data-grid-zoom="2"]:not([data-annual-comparison]) {
-  --chart-height: max(calc(var(--history-rows) * 35px), calc(var(--revision-height) / 8 * var(--history-rows)));
+  --daily-row-floor: 39px;
 }
 #home-week:is([data-grid-zoom="0"], [data-grid-zoom="1"]):not([data-annual-comparison], .timeline-open) .home-day-track .week-calendar-date {
   font-size: 0.92rem;
@@ -2414,4 +2432,79 @@ button.home-hour[aria-current="time"] { background: #abd9fc1b; }
   #home-week[data-grid-zoom="3"][data-history-scale="day"]:not([data-annual-comparison], .timeline-open) .home-day-track {
     --carousel-columns: 7;
   }
+}
+
+
+/* Daily lead rows must accommodate complete weather readings before any
+   artwork can be squeezed. The fit pass measures the wrapped text, and
+   lets the page scroll instead of cutting through amounts or wind. */
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) .revision-cell-mark:has(.revision-cell-temperatures):has(.revision-cell-footer) {
+  grid-template-rows: minmax(max-content, 1fr) max-content;
+}
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) .revision-cell-footer {
+  flex-wrap: wrap;
+  align-content: center;
+  min-inline-size: 0;
+}
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) .home-cell-amounts {
+  flex-wrap: wrap;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) .home-cell-amount {
+  white-space: nowrap;
+}
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) .revision-cell-wind {
+  flex-wrap: wrap;
+  justify-content: center;
+  max-inline-size: 100%;
+}
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) button:has(.revision-storm-timing) .revision-cell-mark {
+  padding-block-end: 8px;
+}
+#home-week:is([data-grid-zoom="0"], [data-grid-zoom="1"]):not([data-annual-comparison]) .home-cell-amounts {
+  font-size: 0.68rem;
+}
+
+
+/* The icon's intrinsic row height is fixed by density, not a percentage
+   of a shrinking grid track. Otherwise the SVG can silently steal the
+   space reserved for the temperature and the wrapped weather footer. */
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) {
+  --daily-cell-icon: 20px;
+  --chart-height: max(
+    calc(var(--history-rows) * var(--daily-row-floor, 29px) + 1px),
+    calc(var(--revision-height) / 8 * var(--history-rows))
+  );
+}
+#home-week[data-history-scale="day"][data-grid-zoom="0"]:not([data-annual-comparison]) {
+  --daily-cell-icon: 34px;
+}
+#home-week[data-history-scale="day"][data-grid-zoom="1"]:not([data-annual-comparison]) {
+  --daily-cell-icon: 28px;
+}
+#home-week[data-history-scale="day"][data-grid-zoom="2"]:not([data-annual-comparison]) {
+  --daily-cell-icon: 23px;
+}
+#home-week[data-history-scale="day"][data-grid-zoom="3"]:not([data-annual-comparison]) {
+  --daily-row-floor: 29px;
+}
+@media (max-width: 560px) {
+  #home-week[data-history-scale="day"][data-grid-zoom="0"]:not([data-annual-comparison]) {
+    --daily-row-floor: 84px;
+  }
+  #home-week[data-history-scale="day"][data-grid-zoom="1"]:not([data-annual-comparison]) {
+    --daily-row-floor: 66px;
+  }
+  #home-week[data-history-scale="day"][data-grid-zoom="2"]:not([data-annual-comparison]) {
+    --daily-row-floor: 58px;
+  }
+  #home-week[data-history-scale="day"][data-grid-zoom="3"]:not([data-annual-comparison]) {
+    --daily-row-floor: 56px;
+  }
+}
+#home-week[data-history-scale="day"]:not([data-annual-comparison]) .revision-cell-mark > svg {
+  width: min(100%, calc(var(--daily-cell-icon) * 1.35));
+  height: var(--daily-cell-icon);
+  max-height: var(--daily-cell-icon);
 }
