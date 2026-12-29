@@ -32,6 +32,11 @@ date stays visible and swipe navigation still reaches all earlier and later
 dates. The latest forecast is never moved to the wrong lead to fit the
 zoom; when necessary its actual row is retained. Your zoom is remembered
 locally, and an explicit history-depth link overrides the local choice.
+The controls share the existing top toolbar rather than consuming a separate
+forecast row. The date/lead artwork and hit targets retain equal-height rows.
+Each density reserves enough height for its actual temperature, icon, wrapped
+rain/snow amounts, wind and timing marks, including when some rows are still
+loading. A short viewport scrolls normally instead of clipping the details.
 
 The grid icon toggles forecast history beneath the same day tiles, on the same scroll track. With history open, the day tiles become date-only headers. Row 0 is for actual readings or explicitly marked historical estimates, never a prediction. The newest forecast appears on its corresponding days-before row for each future date, with its own provenance. Collapse history to see the compact forecast tiles again. Use **Art / Cells** to switch between the continuous artwork and conventional weather icons and temperatures without changing the date columns. Hover, keyboard-focus, or tap a reading to see a styled weather preview anchored to that cell. Escape or a tap outside dismisses it. The shared forecast paint looks the same as in the forecast workspace. Measurements already loaded by the day strip paint immediately, even if the forecast archive times out. Outlined marks identify estimates; unfinished days do not have actuals.
 
