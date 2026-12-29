@@ -504,6 +504,7 @@ const revisionCard = mountHomeForecastHistory({
   selectDate: (date) => carousel.selectFromHistory(date),
   initial: initialView,
   onViewChange: recordWeatherView,
+  onZoomChange: () => carousel.resizeForZoom(),
 });
 weatherView = revisionCard.view();
 const carousel = mountHomeDayCarousel({
