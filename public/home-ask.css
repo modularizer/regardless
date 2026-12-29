@@ -1448,8 +1448,11 @@ button.home-ask-model-row:focus-visible {
   min-block-size:min(var(--ask-card-min-height,0px),var(--fit-card-room,100dvh));
 }
 .home-sky[style*="--fit-history-height"] :is(#home-week,#home-period-view) {
-  --chart-height:var(--fit-history-height) !important;
-  --revision-height:calc(var(--fit-history-height) * 8 / var(--history-rows)) !important;
+  --chart-height: max(
+    var(--fit-history-height),
+    calc(var(--history-rows) * var(--daily-row-floor, 0px) + 1px)
+  ) !important;
+  --revision-height: calc(var(--chart-height) * 8 / var(--history-rows)) !important;
 }
 .home-sky[style*="--fit-hero-height"] .weather-ask-sky-hero {
   min-block-size:var(--fit-hero-height);
