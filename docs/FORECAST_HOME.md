@@ -24,6 +24,15 @@ The same DOM renderer (`renderSameDateWeather(host, comparison)`) works in both 
 
 ## Forecast history by lead
 
+The grid starts with four date columns and five days of forecast history on
+a phone, at a larger readable size. The magnifying-glass controls zoom both
+axes together: 3/3, 4/5, 6/7 and 8/10 (date columns/days of history; the
+widest view uses seven columns on especially narrow phones). The selected
+date stays visible and swipe navigation still reaches all earlier and later
+dates. The latest forecast is never moved to the wrong lead to fit the
+zoom; when necessary its actual row is retained. Your zoom is remembered
+locally, and an explicit history-depth link overrides the local choice.
+
 The grid icon toggles forecast history beneath the same day tiles, on the same scroll track. With history open, the day tiles become date-only headers. Row 0 is for actual readings or explicitly marked historical estimates, never a prediction. The newest forecast appears on its corresponding days-before row for each future date, with its own provenance. Collapse history to see the compact forecast tiles again. Use **Art / Cells** to switch between the continuous artwork and conventional weather icons and temperatures without changing the date columns. Hover, keyboard-focus, or tap a reading to see a styled weather preview anchored to that cell. Escape or a tap outside dismisses it. The shared forecast paint looks the same as in the forecast workspace. Measurements already loaded by the day strip paint immediately, even if the forecast archive times out. Outlined marks identify estimates; unfinished days do not have actuals.
 
 `GET /homeForecastHistory?latitude=40.7128&longitude=-74.0060&timezone=America%2FNew_York&end=2026-12-16` returns up to eight dates ending on the requested day, their available observations/estimates and source provenance, and NOAA GFS fixed-lead revisions from the [Open-Meteo Previous Runs archive](https://open-meteo.com/en/docs/previous-runs-api). The public endpoint defaults to four past days, today, and the next three; Home uses the visible dates and passes `includeActuals=0` because the day strip already loads the actuals. A lead is the number of 24-hour offsets before the valid forecast hour, not a single model run or a local capture. Temperature highs and lows require a complete local day; midnight-ending precipitation belongs to the previous day. Rows do not reveal predictions from future runs. The top row is blank for unfinished days. Station values and historical estimates are distinguished; an outlined dot marks an estimate.
