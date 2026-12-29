@@ -152,6 +152,7 @@
                     <span>Forecast history</span>
                     <div class="forecast-menu-options" role="group" aria-label="Maximum forecast lead">
                       <button type="button" data-horizon="3" aria-pressed="false">3 days</button>
+                      <button type="button" data-horizon="5" aria-pressed="false">5 days</button>
                       <button type="button" data-horizon="7" aria-pressed="false">7 days</button>
                       <button type="button" data-horizon="10" aria-pressed="true">10 days</button>
                     </div>
@@ -260,6 +261,14 @@
             <section id="home-calendar-grid" aria-label="Upcoming events forecast" hidden></section>
             <div class="home-week" id="home-week" hidden>
               <span id="home-week-status" class="home-weather-status" role="status"></span>
+              <div class="home-grid-zoom" id="home-grid-zoom" role="group" aria-label="Forecast grid zoom">
+                <button type="button" data-grid-zoom-out aria-label="Zoom out forecast grid" title="Zoom out" aria-controls="home-day-track">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6"/></svg>
+                </button>
+                <button type="button" data-grid-zoom-in aria-label="Zoom in forecast grid" title="Zoom in" aria-controls="home-day-track">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6m-3-3v6"/></svg>
+                </button>
+              </div>
               <p id="home-link-date-note" role="status" hidden></p>
               <div class="home-day-slider" aria-label="Browse weather dates">
                 <button
