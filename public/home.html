@@ -79,6 +79,14 @@
               <button type="button" id="home-tab-agent-stop" aria-label="Disconnect the paired agent" title="Disconnect the paired agent" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14v10H5zM9 21h6m-3-4v4M3 3l18 18"/></svg>
               </button>
+              <div class="home-grid-zoom" id="home-grid-zoom" role="group" aria-label="Forecast grid zoom" hidden>
+                <button type="button" data-grid-zoom-out aria-label="Zoom out forecast grid" title="Zoom out" aria-controls="home-day-track">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6"/></svg>
+                </button>
+                <button type="button" data-grid-zoom-in aria-label="Zoom in forecast grid" title="Zoom in" aria-controls="home-day-track">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6m-3-3v6"/></svg>
+                </button>
+              </div>
               <button
                 id="home-forecast-menu-toggle"
                 type="button"
@@ -261,14 +269,6 @@
             <section id="home-calendar-grid" aria-label="Upcoming events forecast" hidden></section>
             <div class="home-week" id="home-week" hidden>
               <span id="home-week-status" class="home-weather-status" role="status"></span>
-              <div class="home-grid-zoom" id="home-grid-zoom" role="group" aria-label="Forecast grid zoom">
-                <button type="button" data-grid-zoom-out aria-label="Zoom out forecast grid" title="Zoom out" aria-controls="home-day-track">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6"/></svg>
-                </button>
-                <button type="button" data-grid-zoom-in aria-label="Zoom in forecast grid" title="Zoom in" aria-controls="home-day-track">
-                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m14.5 14.5 5 5M7 10h6m-3-3v6"/></svg>
-                </button>
-              </div>
               <p id="home-link-date-note" role="status" hidden></p>
               <div class="home-day-slider" aria-label="Browse weather dates">
                 <button
