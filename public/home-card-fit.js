@@ -107,7 +107,10 @@ export function fitHomeWeatherCard(card, scroll) {
       const rows=Number(frame && getComputedStyle(frame).getPropertyValue("--history-rows"))||1;
       const awaiting=Number(frame && getComputedStyle(frame).getPropertyValue("--history-awaiting-rows"))||0;
       const overflow=Math.ceil(card.getBoundingClientRect().height-room);
-      const rowFloor=(rows-awaiting)*floor+awaiting*Math.min(floor,13);
+      const zoom = frame?.dataset.historyScale === "day" && !frame.hasAttribute("data-annual-comparison")
+        ? Number(frame.dataset.gridZoom) : 3;
+      const minimum = Math.max(floor, zoom === 0 ? 58 : zoom === 1 ? 45 : zoom === 2 ? 35 : 0);
+      const rowFloor=(rows-awaiting)*minimum+awaiting*Math.min(minimum,13);
       const result=fitWeatherSurfaces({overflow,grid,hero:heroHeight,gridMin:Math.min(grid,rowFloor),
         heroMin:Math.min(heroHeight,104)});
       if(grid && result.grid<grid) card.style.setProperty("--fit-history-height",result.grid+"px");
@@ -149,7 +152,7 @@ export function fitHomeWeatherCard(card, scroll) {
   // Switches can change the chosen children before the outer box changes.
   const state=new MutationObserver(records=>{if(records.some(record=>!buttonRow.contains(record.target) && !record.target.closest?.(".home-card-fit-more"))) schedule();});
   state.observe(card,{subtree:true,childList:true,attributes:true,
-    attributeFilter:["hidden","open","data-ask-face","data-home-mode","data-history-scale","data-history-depth","data-history-view"]});
+    attributeFilter:["hidden","open","data-ask-face","data-home-mode","data-history-scale","data-history-depth","data-history-view","data-grid-zoom"]});
   window.visualViewport?.addEventListener("resize",schedule);
   document.fonts?.ready.then(schedule);
   schedule();
