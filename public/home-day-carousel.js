@@ -40,23 +40,24 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
   const entries = new Map();
   const nodes = new Map();
   const preload = createDatePreload({
-    has: date => ["station", "estimate"].includes(entries.get(date)?.kind),
+    has: (date) => ["station", "estimate"].includes(entries.get(date)?.kind),
     load: ({ end, count, priority }, signal) => read(end, count, signal, priority),
     data({ days }, { dates, visible }) {
-      const byDate = new Map(days.map(day => [day.date, day]));
+      const byDate = new Map(days.map((day) => [day.date, day]));
       for (const date of dates) {
         if (!byDate.has(date) && entries.has(date) && entries.get(date)?.kind !== "loading") continue;
         if (byDate.has(date) || nodes.has(date)) replaceTile(date, byDate.get(date) ?? { date, kind: "missing" });
       }
       // The DOM owns navigated tiles; discard distant speculative-only rows.
-      const candidates = [...entries.keys()].filter(date => !nodes.has(date));
+      const candidates = [...entries.keys()].filter((date) => !nodes.has(date));
       for (const date of candidates.slice(0, Math.max(0, candidates.length - 32))) entries.delete(date);
       if (visible || dates.includes(selected)) updateStatus();
     },
     failed(_error, { dates, visible }) {
-      for (const date of dates) if (nodes.has(date) && entries.get(date)?.kind === "loading") {
-        replaceTile(date, { date, kind: "missing" });
-      }
+      for (const date of dates)
+        if (nodes.has(date) && entries.get(date)?.kind === "loading") {
+          replaceTile(date, { date, kind: "missing" });
+        }
       if (visible) updateStatus();
     },
   });
@@ -336,7 +337,9 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
       else refill(anchor);
       return true;
     },
-    entry(date) { return entries.get(date); },
+    entry(date) {
+      return entries.get(date);
+    },
     selectFromHistory(date) {
       if (!nodes.has(date)) return;
       choose(date);
@@ -350,6 +353,19 @@ export function mountHomeDayCarousel({ read, showHistory, showDay, previewDate }
       buttonFor(date)?.focus({ preventScroll: true });
       track.scrollIntoView({ block: "nearest", inline: "nearest" });
       return true;
+    },
+    resizeForZoom() {
+      if (viewPaused || !today || !selected || !active || !track.clientWidth) return;
+      const { capacity } = viewport();
+      // Keep the current selection on screen when cell width changes.
+      // Horizontal scroll position is a pixel coordinate, not a date.
+      const last = dateShift(active, capacity - 1);
+      const first = selected >= active && selected <= last ? active : [floor, dateShift(selected, -Math.floor(capacity / 2))].sort().at(-1);
+      if (nodes.has(first)) {
+        scrollToDate(first, "instant");
+      } else {
+        refill(first);
+      }
     },
     refresh: () => updateStatus(),
     forecast(days, source = "Open-Meteo") {
