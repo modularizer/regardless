@@ -53,13 +53,14 @@ export function searchMatchActual(day, match) {
   if (day.kind !== "station" && day.kind !== "estimate") return match;
   const measurements = {};
   for (const metric of ["rainMm", "snowfallCm", "precipitationMm"]) {
-    if (Number.isFinite(match[metric]) && (day.kind === "estimate" || !Number.isFinite(day[metric])))
-      measurements[metric] = match[metric];
+    if (Number.isFinite(match[metric]) && (day.kind === "estimate" || !Number.isFinite(day[metric]))) measurements[metric] = match[metric];
   }
   if (!Object.keys(measurements).length) return day;
   const estimatedContext = day.kind === "estimate";
   return {
-    ...day, ...measurements, estimatedContext,
+    ...day,
+    ...measurements,
+    estimatedContext,
     ...(estimatedContext ? { temperatureEstimated: Number.isFinite(day.high) || Number.isFinite(day.low), hourly: undefined } : {}),
     source: [...new Set([match.source, day.source].filter(Boolean))].join(" + "),
   };
@@ -120,19 +121,27 @@ export function availableWeatherRows(leads, columns, visible, pending = () => fa
 /** Index ERA5 readings against the same columns the forecast track already has, not a second grid. */
 export function annualForecastRows(data) {
   if (!Array.isArray(data?.columns) || !Array.isArray(data?.rows)) return null;
-  const rows = data.rows.filter(row => Number.isInteger(row?.yearsAgo) && row.yearsAgo > 0 && Array.isArray(row.cells));
-  const leads = [0, ...rows.map(row => row.yearsAgo)];
-  const byDate = new Map(data.columns.map((date, column) => [
-    date, new Map(rows.map(row => {
-      const cell = row.cells[column];
-      return [row.yearsAgo, cell?.weather && cell.date ? { ...cell.weather, date: cell.date, kind: "estimate", source: data.source } : null];
-    })),
-  ]));
+  const rows = data.rows.filter((row) => Number.isInteger(row?.yearsAgo) && row.yearsAgo > 0 && Array.isArray(row.cells));
+  const leads = [0, ...rows.map((row) => row.yearsAgo)];
+  const byDate = new Map(
+    data.columns.map((date, column) => [
+      date,
+      new Map(
+        rows.map((row) => {
+          const cell = row.cells[column];
+          return [
+            row.yearsAgo,
+            cell?.weather && cell.date ? { ...cell.weather, date: cell.date, kind: "estimate", source: data.source } : null,
+          ];
+        }),
+      ),
+    ]),
+  );
   return { leads, byDate, source: data.source ?? "ERA5 via Open-Meteo" };
 }
 
 export function annualYearLabel(dates, yearsAgo) {
-  const years = [...new Set(dates.map(date => Number(date.slice(0, 4)) - yearsAgo))];
+  const years = [...new Set(dates.map((date) => Number(date.slice(0, 4)) - yearsAgo))];
   return years.length > 1 ? years[0] + "/" + String(years.at(-1)).slice(-2) : String(years[0] ?? "");
 }
 
@@ -148,19 +157,25 @@ function paintLeadKey(host, leads, period, annualYears) {
   if (!key) return;
   key.hidden = !leads.length;
   key.style.setProperty("--lead-label-rows", leads.length);
-  key.replaceChildren(...leads.map((lead) => {
-    const label = make("span");
-    label.dataset.leadLabel = String(lead);
-    label.textContent = annualYears ? annualYearLabel(annualYears, lead) : lead < 0 ? "Now" : lead + "d";
-    return label;
-  }));
+  key.replaceChildren(
+    ...leads.map((lead) => {
+      const label = make("span");
+      label.dataset.leadLabel = String(lead);
+      label.textContent = annualYears ? annualYearLabel(annualYears, lead) : lead < 0 ? "Now" : lead + "d";
+      return label;
+    }),
+  );
 }
 
 function paint(host, geometry, byDate, source, mode) {
   const { stack, width, offset, today, selected, period, annual } = geometry;
   const dayFor = (col) => (period ? selected : stack[col].date);
-  const opacityAt = (col, row) => annual ? 1 : forecastVintageOpacity(forecastVintageAge(dayFor(col), today, leads[row]));
-  const allLeads = annual?.leads ?? [0, ...(geometry.includeLatest ? [-1] : []), ...Array.from({ length: geometry.horizon ?? 10 }, (_, i) => i + 1)];
+  const opacityAt = (col, row) => (annual ? 1 : forecastVintageOpacity(forecastVintageAge(dayFor(col), today, leads[row])));
+  const allLeads = annual?.leads ?? [
+    0,
+    ...(geometry.includeLatest ? [-1] : []),
+    ...Array.from({ length: geometry.horizon ?? 10 }, (_, i) => i + 1),
+  ];
   const active = document.activeElement?.dataset?.historyCell;
   const impossibleLead = (col, lead) => {
     if (annual) return false;
@@ -179,21 +194,31 @@ function paint(host, geometry, byDate, source, mode) {
     if (period || annual || impossibleLead(col, lead)) return false;
     const day = stack[col];
     if (!geometry.visible.includes(day.date)) return false;
-    return lead === 0 ? day.date < today && day.kind === "loading" :
-      lead > 0 && lead <= (geometry.archiveHorizon ?? Infinity) && geometry.archivePending?.(day.date) === true;
+    return lead === 0
+      ? day.date < today && day.kind === "loading"
+      : lead > 0 && lead <= (geometry.archiveHorizon ?? Infinity) && geometry.archivePending?.(day.date) === true;
   };
-  const displayed = annual?.chosen ? allLeads.map((lead,row)=>({lead,row})) :
-    availableWeatherRows(allLeads, columns, col => period || geometry.visible.includes(stack[col].date), loading);
-  if (!annual && !period && geometry.todayDetail && stack.some(({ date }) => date === today && geometry.visible.includes(date)) &&
-      !displayed.some(({ lead }) => lead === 0)) displayed.unshift({ lead: 0, row: 0 });
+  const displayed = annual?.chosen
+    ? allLeads.map((lead, row) => ({ lead, row }))
+    : availableWeatherRows(allLeads, columns, (col) => period || geometry.visible.includes(stack[col].date), loading);
+  if (
+    !annual &&
+    !period &&
+    geometry.todayDetail &&
+    stack.some(({ date }) => date === today && geometry.visible.includes(date)) &&
+    !displayed.some(({ lead }) => lead === 0)
+  )
+    displayed.unshift({ lead: 0, row: 0 });
   const leads = displayed.map(({ lead }) => lead);
   const impossible = (col, row) => impossibleLead(col, leads[row]);
   const matrix = displayed.map(({ row }) => columns.map((column) => ({ day: column[row] })));
   const frame = host.closest(period ? "#home-period-view" : ".home-week");
   frame.style.setProperty("--history-rows", Math.max(1, matrix.length));
-  const awaitingRows = displayed.filter(({ row, lead }) =>
-    !columns.some((column, col) => (period || geometry.visible.includes(stack[col].date)) && hasWeatherReading(column[row])) &&
-    columns.some((_, col) => loading(col, lead))).length;
+  const awaitingRows = displayed.filter(
+    ({ row, lead }) =>
+      !columns.some((column, col) => (period || geometry.visible.includes(stack[col].date)) && hasWeatherReading(column[row])) &&
+      columns.some((_, col) => loading(col, lead)),
+  ).length;
   frame.style.setProperty("--history-awaiting-rows", awaitingRows);
   frame.dataset.historyDepth = String(matrix.length > 8 ? 10 : 7);
   paintLeadKey(host, leads, period, annual && geometry.visible);
@@ -215,7 +240,8 @@ function paint(host, geometry, byDate, source, mode) {
   }
   if (!period) ribbon.dataset.selectedColumn = selected;
   const scene =
-    !period && !annual &&
+    !period &&
+    !annual &&
     latestWeatherScene(
       stack,
       matrix.length,
@@ -257,7 +283,7 @@ function paint(host, geometry, byDate, source, mode) {
       band.style.gridColumn = String(col + 1);
       const first = leads.findIndex((lead, row) => !impossible(col, row) && (annual || lead !== 0 || date <= today));
       if (first < 0) return;
-      band.style.gridRow = (first + 1) + " / -1";
+      band.style.gridRow = first + 1 + " / -1";
       weekends.append(band);
     });
     if (weekends.childElementCount) ribbon.append(weekends);
@@ -272,12 +298,13 @@ function paint(host, geometry, byDate, source, mode) {
     extraRow: geometry.includeLatest,
   };
   if (mode === "art") {
-    const hideArt = (col, row) => impossible(col, row) || (!annual ? isFinalWeatherCell(matrix[row][col].day, leads[row]) : leads[row] === 0 && hasWeatherReading(matrix[row][col].day));
+    const hideArt = (col, row) =>
+      impossible(col, row) ||
+      (!annual ? isFinalWeatherCell(matrix[row][col].day, leads[row]) : leads[row] === 0 && hasWeatherReading(matrix[row][col].day));
     ribbon.append(clipAvailableWeather(leadAtlas(matrix, vintage), matrix, hideArt));
   }
-  const finalAt = (col, row) => annual
-    ? leads[row] === 0 && hasWeatherReading(matrix[row][col].day)
-    : isFinalWeatherCell(matrix[row][col].day, leads[row]);
+  const finalAt = (col, row) =>
+    annual ? leads[row] === 0 && hasWeatherReading(matrix[row][col].day) : isFinalWeatherCell(matrix[row][col].day, leads[row]);
   const latest = (col, row) => !annual && leads[row] !== 0 && finalAt(col, row);
   const volatility = homeForecastBoundaryOptions(matrix, leads, impossible, geometry.forecastSource, opacityAt, period);
   const traces =
@@ -320,15 +347,29 @@ function paint(host, geometry, byDate, source, mode) {
         continue;
       }
       const model = annual
-        ? { annual: true, day: reading, date: lead === 0 ? date : reading?.date ?? date,
-            label: lead > 0 ? annualYearLabel([date], lead) + " · Historical estimate" :
-              date >= today ? "Selected year · Forecast" : reading?.kind === "estimate" ? "Selected year · Historical estimate" : "Selected year",
+        ? {
+            annual: true,
+            day: reading,
+            date: lead === 0 ? date : (reading?.date ?? date),
+            label:
+              lead > 0
+                ? annualYearLabel([date], lead) + " · Historical estimate"
+                : date >= today
+                  ? "Selected year · Forecast"
+                  : reading?.kind === "estimate"
+                    ? "Selected year · Historical estimate"
+                    : "Selected year",
             source: lead === 0 ? reading?.source : annual.source,
-            missing: hasWeatherReading(reading) ? "" : "No reading for this date" }
+            missing: hasWeatherReading(reading) ? "" : "No reading for this date",
+          }
         : period
-        ? periodCellPreview(reading, selected, stack[i].clock, lead, source, period)
-        : historicalCellModel(reading, date, lead, today, source);
-      if ((period || annual) && ((!annual && lead !== 0) || reading?.kind === "station" || reading?.observed || (annual && reading?.hourly?.length)) && !model.missing) {
+          ? periodCellPreview(reading, selected, stack[i].clock, lead, source, period)
+          : historicalCellModel(reading, date, lead, today, source);
+      if (
+        (period || annual) &&
+        ((!annual && lead !== 0) || reading?.kind === "station" || reading?.observed || (annual && reading?.hourly?.length)) &&
+        !model.missing
+      ) {
         model.showHourly = true;
         model.hourly = period ? geometry.hourlyByLead?.get(lead) : reading?.hourly;
       }
@@ -336,13 +377,19 @@ function paint(host, geometry, byDate, source, mode) {
       hit.type = "button";
       hit.dataset.historyCell = date + ":" + lead;
       hit.dataset.forecastColumn = date;
-      hit.dataset.weatherCell = annual && lead > 0 ? "year-" + (Number(date.slice(0, 4)) - lead) :
-        lead === 0 ? "actual" : lead === -1 ? "latest" : lead + "d";
+      hit.dataset.weatherCell =
+        annual && lead > 0 ? "year-" + (Number(date.slice(0, 4)) - lead) : lead === 0 ? "actual" : lead === -1 ? "latest" : lead + "d";
       if (!period && !annual) {
         hit.dataset.gridLead = String(lead);
         if (hasWeatherReading(reading)) {
-          hit.dataset.gridReading = reading?.observed || reading?.kind === "station" ? "station" :
-            reading?.kind === "estimate" ? "estimate" : lead === 0 ? "current" : "forecast";
+          hit.dataset.gridReading =
+            reading?.observed || reading?.kind === "station"
+              ? "station"
+              : reading?.kind === "estimate"
+                ? "estimate"
+                : lead === 0
+                  ? "current"
+                  : "forecast";
         }
         if (latest(i, row)) hit.dataset.gridLatest = "";
       }
@@ -389,8 +436,7 @@ function paint(host, geometry, byDate, source, mode) {
   }
   ribbon.append(hits);
   const boundaryOptions = annual
-    ? { ...volatility, showStorms: false, firstHorizontalRow: 1,
-        eligible: (col, row) => hasWeatherReading(matrix[row]?.[col]?.day) }
+    ? { ...volatility, showStorms: false, firstHorizontalRow: 1, eligible: (col, row) => hasWeatherReading(matrix[row]?.[col]?.day) }
     : { ...volatility, showStorms: !period && !traces };
   const boundaries = renderForecastVolatility(matrix, boundaryOptions);
   traces?.append(ribbon);
@@ -399,7 +445,38 @@ function paint(host, geometry, byDate, source, mode) {
   if (active) [...hits.children].find((item) => item.dataset.historyCell === active)?.focus({ preventScroll: true });
 }
 
-export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone, selectDate, initial = {}, onViewChange = () => {} }) {
+/** A zoom step scales both calendar axes, while keeping the data and
+ * actual forecast issue lead unchanged. Explicit history URLs win over
+ * the device's saved zoom preference. */
+export const FORECAST_ZOOM = Object.freeze([
+  Object.freeze({ columns: 3, days: 3 }),
+  Object.freeze({ columns: 4, days: 5 }),
+  Object.freeze({ columns: 6, days: 7 }),
+  Object.freeze({ columns: 8, days: 10 }),
+]);
+
+export function forecastZoomLevel(days, saved, compact) {
+  const explicit = FORECAST_ZOOM.findIndex((step) => step.days === days);
+  if (explicit >= 0) return explicit;
+  if (Number.isInteger(saved) && saved >= 0 && saved < FORECAST_ZOOM.length) return saved;
+  return compact ? 1 : 3;
+}
+
+export function visibleForecastDepth(horizon, stack, visible) {
+  const dates = new Set(visible);
+  return Math.max(horizon, ...stack.filter((day) => dates.has(day.date)).map((day) => day.forecastLead ?? 0));
+}
+
+export function mountHomeForecastHistory({
+  load,
+  loadPeriod,
+  loadYears,
+  timezone,
+  selectDate,
+  initial = {},
+  onViewChange = () => {},
+  onZoomChange = () => {},
+}) {
   const track = document.getElementById("home-forecast-history");
   const detail = document.querySelector("[data-revision-detail]");
   const syncHighlight = mountColumnHighlight(document.getElementById("home-days"), track, selectDate);
@@ -413,24 +490,70 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
   const yearTools = document.querySelector(".home-year-tools");
   const yearDetail = yearTools.querySelector("[data-year-detail]");
   const yearButtonOpen = yearTools.querySelector("[data-year-picker]");
-  const yearPicker=document.getElementById("home-year-picker");
-  const yearChoices=yearPicker.querySelector(".home-year-pick-grid");
-  const yearEntry=yearPicker.querySelector("[data-year-entry]");
-  const yearInput=yearEntry.querySelector("input");
-  const yearPickStatus=yearPicker.querySelector("[data-year-pick-status]");
+  const yearPicker = document.getElementById("home-year-picker");
+  const yearChoices = yearPicker.querySelector(".home-year-pick-grid");
+  const yearEntry = yearPicker.querySelector("[data-year-entry]");
+  const yearInput = yearEntry.querySelector("input");
+  const yearPickStatus = yearPicker.querySelector("[data-year-pick-status]");
   const yearRetry = yearTools.querySelector("[data-year-retry]");
   const yearButton = document.getElementById("home-compare-open");
   const yearCache = new Map();
-  let annualMode = initial.view === "years", annualMore = initial.years === "all", annualYears=comparisonYears(initial.years),
-    annualRequest, annualWait, annualError;
-  let periodSize = [1,3,6,12].includes(initial.hours) ? initial.hours : 0;
-  let horizon = [3,7,10].includes(initial.days) ? initial.days : 10;
+  let annualMode = initial.view === "years",
+    annualMore = initial.years === "all",
+    annualYears = comparisonYears(initial.years),
+    annualRequest,
+    annualWait,
+    annualError;
+  let periodSize = [1, 3, 6, 12].includes(initial.hours) ? initial.hours : 0;
+  const zoomTools = document.getElementById("home-grid-zoom");
+  const zoomOut = zoomTools?.querySelector("[data-grid-zoom-out]");
+  const zoomIn = zoomTools?.querySelector("[data-grid-zoom-in]");
+  const zoomPreference = "regardless.home.forecast-grid.zoom.v1";
+  const compactGrid = window.matchMedia("(max-width: 560px)");
+  let savedZoom;
+  try {
+    const saved = localStorage.getItem(zoomPreference);
+    if (saved !== null) savedZoom = Number(saved);
+  } catch {
+    /* The grid works without storage. */
+  }
+  let zoom = forecastZoomLevel(initial.days, savedZoom, compactGrid.matches);
+  let automaticZoom =
+    FORECAST_ZOOM.every((step) => step.days !== initial.days) &&
+    !(Number.isInteger(savedZoom) && savedZoom >= 0 && savedZoom < FORECAST_ZOOM.length);
+  let horizon = FORECAST_ZOOM[zoom].days;
+
+  function setZoom(level, remember = true) {
+    if (!Number.isInteger(level) || level < 0 || level >= FORECAST_ZOOM.length || level === zoom) return;
+    zoom = level;
+    horizon = FORECAST_ZOOM[zoom].days;
+    if (remember) {
+      automaticZoom = false;
+      try {
+        localStorage.setItem(zoomPreference, String(zoom));
+      } catch {
+        /* Keep the session choice. */
+      }
+    }
+    painted = undefined;
+    applyMode();
+    onZoomChange();
+    onViewChange();
+  }
+  zoomOut?.addEventListener("click", () => setZoom(zoom + 1));
+  zoomIn?.addEventListener("click", () => setZoom(zoom - 1));
+  compactGrid.addEventListener("change", () => {
+    if (automaticZoom) setZoom(forecastZoomLevel(undefined, undefined, compactGrid.matches), false);
+  });
   let periodPending, periodTicket, periodResult;
   bindPeriodOptions(axisPanel, (key, value) => {
-    if (key === "period") periodSize = value;
-    else horizon = value;
-    applyMode();
-    onViewChange();
+    if (key === "period") {
+      periodSize = value;
+      applyMode();
+      onViewChange();
+    } else {
+      setZoom(FORECAST_ZOOM.findIndex((step) => step.days === value));
+    }
   });
   const periodHasLatest = () => selected?.selected >= selected?.today;
   const renderPeriods = periodGrid({ periodView, periodHours, periodChart, timezone, detail });
@@ -472,8 +595,8 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
   const scenePanel = document.getElementById("home-scenes");
   const sceneButtons = [...(scenePanel?.querySelectorAll("button[data-outlook-scene]") ?? [])];
   let outlookScene = "valley";
-  const updateSceneButtons = () => sceneButtons.forEach((button) =>
-    button.setAttribute("aria-pressed", String(button.dataset.outlookScene === outlookScene)));
+  const updateSceneButtons = () =>
+    sceneButtons.forEach((button) => button.setAttribute("aria-pressed", String(button.dataset.outlookScene === outlookScene)));
 
   let mode = "fields";
   try {
@@ -485,8 +608,14 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
     // This view still works when private browsing blocks storage.
   }
   if (["fields", "art", "cells", "single"].includes(initial.view)) mode = initial.view;
-  if (sceneButtons.some(button => button.dataset.outlookScene === initial.landscape)) outlookScene = initial.landscape;
-  const view = () => ({ view: annualMode ? "years" : mode, hours: periodSize, days: horizon, landscape: outlookScene, years: annualMode ? yearSelection() : null });
+  if (sceneButtons.some((button) => button.dataset.outlookScene === initial.landscape)) outlookScene = initial.landscape;
+  const view = () => ({
+    view: annualMode ? "years" : mode,
+    hours: periodSize,
+    days: horizon,
+    landscape: outlookScene,
+    years: annualMode ? yearSelection() : null,
+  });
   let searchMatch, settledEnd;
   let selected,
     place,
@@ -495,52 +624,61 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
     revision = 0,
     painted,
     source = "NOAA GFS · Open-Meteo";
-  const defaultLeads=()=>annualMore ? [...Array.from({length:10},(_,i)=>i+1),20] : [1,2,5,10,20];
-  const yearSelection=()=>annualYears ? annualYears.join(",")||"none" : annualMore ? "all" : null;
-  const focusYear=()=>Number((selected?.selected ?? selected?.today ?? "").slice(0,4));
-  const activeYears=()=>annualYears?.filter(year=>year<focusYear()) ??
-    defaultLeads().map(lead=>focusYear()-lead).filter(year=>year>=1940);
+  const defaultLeads = () => (annualMore ? [...Array.from({ length: 10 }, (_, i) => i + 1), 20] : [1, 2, 5, 10, 20]);
+  const yearSelection = () => (annualYears ? annualYears.join(",") || "none" : annualMore ? "all" : null);
+  const focusYear = () => Number((selected?.selected ?? selected?.today ?? "").slice(0, 4));
+  const activeYears = () =>
+    annualYears?.filter((year) => year < focusYear()) ??
+    defaultLeads()
+      .map((lead) => focusYear() - lead)
+      .filter((year) => year >= 1940);
   function refreshYearPicker() {
-    const years=activeYears();
-    yearButtonOpen.textContent=annualYears ? "Years · "+years.length : "Years";
-    if(!yearPicker.open)return;
-    for(const button of yearChoices.children)button.setAttribute("aria-pressed",String(years.includes(Number(button.textContent))));
-    yearPickStatus.textContent=years.length+" selected";
+    const years = activeYears();
+    yearButtonOpen.textContent = annualYears ? "Years · " + years.length : "Years";
+    if (!yearPicker.open) return;
+    for (const button of yearChoices.children) button.setAttribute("aria-pressed", String(years.includes(Number(button.textContent))));
+    yearPickStatus.textContent = years.length + " selected";
   }
   function setYears(years) {
-    annualYears=years;
-    annualMore=false;
-    painted=undefined;
+    annualYears = years;
+    annualMore = false;
+    painted = undefined;
     refreshYearPicker();
     draw();
     queueYears();
     onViewChange();
   }
-  yearButtonOpen.addEventListener("click",()=>{
-    const buttons=Array.from({length:Math.max(0,focusYear()-1940)},(_,i)=>{
-      const year=focusYear()-1-i;
-      const button=make("button");
-      button.type="button";
-      button.textContent=String(year);
-      button.onclick=()=>{
-        const picks=activeYears();
-        if(!picks.includes(year) && picks.length>=12){yearPickStatus.textContent="Choose up to 12 years.";return;}
-        setYears((picks.includes(year) ? picks.filter(y=>y!==year) : [...picks,year]).sort((a,b)=>b-a));
+  yearButtonOpen.addEventListener("click", () => {
+    const buttons = Array.from({ length: Math.max(0, focusYear() - 1940) }, (_, i) => {
+      const year = focusYear() - 1 - i;
+      const button = make("button");
+      button.type = "button";
+      button.textContent = String(year);
+      button.onclick = () => {
+        const picks = activeYears();
+        if (!picks.includes(year) && picks.length >= 12) {
+          yearPickStatus.textContent = "Choose up to 12 years.";
+          return;
+        }
+        setYears((picks.includes(year) ? picks.filter((y) => y !== year) : [...picks, year]).sort((a, b) => b - a));
       };
       return button;
     });
     yearChoices.replaceChildren(...buttons);
-    yearInput.value="";
+    yearInput.value = "";
     yearPicker.showModal();
     refreshYearPicker();
-    yearChoices.scrollTop=0;
+    yearChoices.scrollTop = 0;
   });
-  yearPicker.querySelector("[data-year-default]").onclick=()=>setYears(null);
-  yearEntry.addEventListener("submit",event=>{
+  yearPicker.querySelector("[data-year-default]").onclick = () => setYears(null);
+  yearEntry.addEventListener("submit", (event) => {
     event.preventDefault();
-    const list=yearInput.value.trim().replace(/\s*,\s*|\s+/g,",");
-    const picks=comparisonYears(list,focusYear());
-    if(!picks || !picks.length){yearPickStatus.textContent="Enter up to 12 years earlier than "+focusYear()+".";return;}
+    const list = yearInput.value.trim().replace(/\s*,\s*|\s+/g, ",");
+    const picks = comparisonYears(list, focusYear());
+    if (!picks || !picks.length) {
+      yearPickStatus.textContent = "Enter up to 12 years earlier than " + focusYear() + ".";
+      return;
+    }
     setYears(picks);
     yearPicker.close();
   });
@@ -551,17 +689,27 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
     const extra = Math.min(4, 12 - columns.length);
     const padding = Math.max(0, Math.floor(extra / 2));
     const start = new Date(Date.parse(columns[0]) - padding * dayMs).toISOString().slice(0, 10);
-    const targetYear=date.slice(0,4);
-    const years=annualYears ? annualYears.filter(y=>y<Number(targetYear)).join(",")||"none" : null;
-    const variant=targetYear+":"+(years??"default");
-    return { key: place + "/" + variant + "/" + columns.join("/"), variant, ...(years ? {years} : {}), visible: columns, date, start,
-      columns: String(Math.min(12, columns.length + Math.max(0, extra))) };
+    const targetYear = date.slice(0, 4);
+    const years = annualYears ? annualYears.filter((y) => y < Number(targetYear)).join(",") || "none" : null;
+    const variant = targetYear + ":" + (years ?? "default");
+    return {
+      key: place + "/" + variant + "/" + columns.join("/"),
+      variant,
+      ...(years ? { years } : {}),
+      visible: columns,
+      date,
+      start,
+      columns: String(Math.min(12, columns.length + Math.max(0, extra))),
+    };
   }
   function savedYears(target) {
     if (yearCache.has(target.key)) return yearCache.get(target.key);
     // Each read includes nearby dates so one swipe does not require another provider fetch.
-    return [...yearCache.entries()].reverse().find(([key, annual]) =>
-      key.startsWith(place + "/" + target.variant + "/") && target.visible.every(date => annual.byDate.has(date)))?.[1];
+    return [...yearCache.entries()]
+      .reverse()
+      .find(
+        ([key, annual]) => key.startsWith(place + "/" + target.variant + "/") && target.visible.every((date) => annual.byDate.has(date)),
+      )?.[1];
   }
   function yearStatus() {
     const target = yearTarget();
@@ -571,25 +719,46 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
       yearDetail.textContent = target ? "Year comparisons start in 1940." : "Loading past years…";
       return;
     }
-    if (annualError === target.key) { yearDetail.textContent = "Past years unavailable."; return; }
-    if(target.years==="none"){yearDetail.textContent="";return;}
+    if (annualError === target.key) {
+      yearDetail.textContent = "Past years unavailable.";
+      return;
+    }
+    if (target.years === "none") {
+      yearDetail.textContent = "";
+      return;
+    }
     const exact = savedYears(target);
-    if (!exact) { yearDetail.textContent = "Loading past years…"; return; }
+    if (!exact) {
+      yearDetail.textContent = "Loading past years…";
+      return;
+    }
     const readings = exact.byDate.get(target.date);
-    const highs = exact.leads.filter(lead => lead >= 1 && lead <= 10)
-      .map(lead => readings?.get(lead)?.high).filter(Number.isFinite);
+    const highs = exact.leads
+      .filter((lead) => lead >= 1 && lead <= 10)
+      .map((lead) => readings?.get(lead)?.high)
+      .filter(Number.isFinite);
     const avg = !annualYears && highs.length ? highs.reduce((sum, high) => sum + high, 0) / highs.length : null;
-    yearDetail.textContent = (avg === null ? "" : dateText(target.date, { month: "short", day: "numeric" }) +
-      " 10-year average high: " + temp(avg) + "F" + (highs.length < 10 ? " (" + highs.length + " dates)" : "") + " · ") + "Past years: ERA5 estimates.";
+    yearDetail.textContent =
+      (avg === null
+        ? ""
+        : dateText(target.date, { month: "short", day: "numeric" }) +
+          " 10-year average high: " +
+          temp(avg) +
+          "F" +
+          (highs.length < 10 ? " (" + highs.length + " dates)" : "") +
+          " · ") + "Past years: ERA5 estimates.";
   }
   function queueYears() {
     if (!annualMode) return;
     clearTimeout(annualWait);
     const target = yearTarget();
-    if (annualRequest && annualRequest.key !== target?.key) { annualRequest.controller.abort(); annualRequest = null; }
+    if (annualRequest && annualRequest.key !== target?.key) {
+      annualRequest.controller.abort();
+      annualRequest = null;
+    }
     const cached = target && savedYears(target);
     yearStatus();
-    if (!target || target.date < "1940-01-01" || target.years==="none" || cached || annualRequest || annualError === target.key) return;
+    if (!target || target.date < "1940-01-01" || target.years === "none" || cached || annualRequest || annualError === target.key) return;
     annualWait = setTimeout(async () => {
       if (!annualMode || yearTarget()?.key !== target.key) return;
       const request = { key: target.key, controller: new AbortController() };
@@ -607,11 +776,17 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
       } catch {
         if (annualRequest === request && !request.controller.signal.aborted) annualError = request.key;
       } finally {
-        if (annualRequest === request) { annualRequest = null; yearStatus(); }
+        if (annualRequest === request) {
+          annualRequest = null;
+          yearStatus();
+        }
       }
     }, 140);
   }
-  yearRetry.addEventListener("click", () => { annualError = null; queueYears(); });
+  yearRetry.addEventListener("click", () => {
+    annualError = null;
+    queueYears();
+  });
 
   function archiveDetail() {
     if (annualMode || periodSize) return;
@@ -638,10 +813,26 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
       const target = yearTarget();
       const data = target?.date >= "1940-01-01" ? savedYears(target) : null;
       const all = data ?? { leads: [0], byDate: new Map(), source: "ERA5 via Open-Meteo" };
-      const annual = annualYears ? {...all,chosen:true,leads:[0,...activeYears().map(year=>focusYear()-year)]} :
-        annualMore ? all : { ...all, leads: all.leads.filter(lead => [0, ...defaultLeads()].includes(lead)) };
-      const key = "years/" + revision + "/" + target?.key + "/" + selected.selected + "/" + selected.offset + "/" +
-        selected.width + "/" + yearSelection() + "/" + selected.stack.map(day => [day.date, day.high, day.low, day.condition]).join("|");
+      const annual = annualYears
+        ? { ...all, chosen: true, leads: [0, ...activeYears().map((year) => focusYear() - year)] }
+        : annualMore
+          ? all
+          : { ...all, leads: all.leads.filter((lead) => [0, ...defaultLeads()].includes(lead)) };
+      const key =
+        "years/" +
+        revision +
+        "/" +
+        target?.key +
+        "/" +
+        selected.selected +
+        "/" +
+        selected.offset +
+        "/" +
+        selected.width +
+        "/" +
+        yearSelection() +
+        "/" +
+        selected.stack.map((day) => [day.date, day.high, day.low, day.condition]).join("|");
       if (painted === key) return;
       painted = key;
       paint(track, { ...selected, annual }, byDate, annual.source, "fields");
@@ -649,7 +840,7 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
       return;
     }
     const { stack, offset, width } = selected;
-    const depth = Math.max(horizon, ...stack.map((day) => day.forecastLead ?? 0));
+    const depth = visibleForecastDepth(horizon, stack, selected.visible);
     const key =
       stack
         .map((item) =>
@@ -670,7 +861,16 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
           ].join(":"),
         )
         .join("|") +
-      JSON.stringify(stack.map((day) => [day.stormTiming, day.daylight, day.moonlight, day.moonPhases, day.hourly, selected.outlookHours?.get(day.date)])) +
+      JSON.stringify(
+        stack.map((day) => [
+          day.stormTiming,
+          day.daylight,
+          day.moonlight,
+          day.moonPhases,
+          day.hourly,
+          selected.outlookHours?.get(day.date),
+        ]),
+      ) +
       selected.visible.join("/") +
       "/" +
       offset +
@@ -691,18 +891,32 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
       "/" +
       horizon +
       "/" +
-      mode + "/" + outlookScene;
+      mode +
+      "/" +
+      outlookScene;
     if (key === painted) return;
     painted = key;
-    paint(track, { ...selected, horizon: depth, archiveHorizon: horizon, outlookScene, match: searchMatch,
-      archivePending: date => !loaded.has(date) && !attempted.has(date) }, byDate, source, mode);
+    paint(
+      track,
+      {
+        ...selected,
+        horizon: depth,
+        archiveHorizon: horizon,
+        outlookScene,
+        match: searchMatch,
+        archivePending: (date) => !loaded.has(date) && !attempted.has(date),
+      },
+      byDate,
+      source,
+      mode,
+    );
     syncHighlight();
     archiveDetail();
   }
   // The history API returns an eight-day pack ending at the supplied date.
   // Reuse its neighboring dates before requesting overlapping packs.
   const historyPreload = createDatePreload({
-    has: date => loaded.has(date),
+    has: (date) => loaded.has(date),
     load: ({ end, priority }, signal) => load(end, signal, priority),
     data(answer, { visible, dates }) {
       markAttempted(dates);
@@ -757,6 +971,11 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
     const previous = week.dataset.historyScale;
     week.dataset.historyScale = subdaily ? "period" : "day";
     week.dataset.historyView = annualMode ? "fields" : mode;
+    week.dataset.gridZoom = String(zoom);
+    week.style.setProperty("--forecast-zoom-columns", FORECAST_ZOOM[zoom].columns);
+    if (zoomTools) zoomTools.hidden = annualMode || subdaily;
+    if (zoomOut) zoomOut.disabled = zoom === FORECAST_ZOOM.length - 1;
+    if (zoomIn) zoomIn.disabled = zoom === 0;
     week.toggleAttribute("data-annual-comparison", annualMode);
     track.setAttribute("aria-label", annualMode ? "Same dates across past years" : "Forecast history");
     yearTools.hidden = !annualMode;
@@ -805,13 +1024,18 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
       applyMode();
       onViewChange();
     });
-  for (const button of sceneButtons) button.addEventListener("click", () => {
-    outlookScene = button.dataset.outlookScene;
-    try { localStorage.setItem(scenePreference, outlookScene); } catch { /* Maintain this session's choice. */ }
-    updateSceneButtons();
-    draw();
-    onViewChange();
-  });
+  for (const button of sceneButtons)
+    button.addEventListener("click", () => {
+      outlookScene = button.dataset.outlookScene;
+      try {
+        localStorage.setItem(scenePreference, outlookScene);
+      } catch {
+        /* Maintain this session's choice. */
+      }
+      updateSceneButtons();
+      draw();
+      onViewChange();
+    });
   updateSceneButtons();
   applyMode();
   new ResizeObserver(() => requestAnimationFrame(draw)).observe(track);
@@ -861,15 +1085,17 @@ export function mountHomeForecastHistory({ load, loadPeriod, loadYears, timezone
       };
     },
     comparisonCard(question) {
-      if(!annualMode || !selected?.selected)return null;
-      const list=/^(?:(?:use|compare|select|show) (?:the years )?)(\d{4}(?:(?:\s*,\s*|\s+(?:and\s+)?)\d{4}){0,11})[.!]?$/i.exec(question.trim())?.[1];
-      if(!list)return null;
-      const years=comparisonYears(list.replace(/\s*,\s*|\s+(?:and\s+)?/gi,","),focusYear());
-      return years?.length ? {view:"years",date:selected.selected,years:years.join(",")} : null;
+      if (!annualMode || !selected?.selected) return null;
+      const list = /^(?:(?:use|compare|select|show) (?:the years )?)(\d{4}(?:(?:\s*,\s*|\s+(?:and\s+)?)\d{4}){0,11})[.!]?$/i.exec(
+        question.trim(),
+      )?.[1];
+      if (!list) return null;
+      const years = comparisonYears(list.replace(/\s*,\s*|\s+(?:and\s+)?/gi, ","), focusYear());
+      return years?.length ? { view: "years", date: selected.selected, years: years.join(",") } : null;
     },
     setYears(value) {
-      const years=comparisonYears(value);
-      if(years)setYears(years);
+      const years = comparisonYears(value);
+      if (years) setYears(years);
     },
     toggleYears(on = !annualMode) {
       if (on === annualMode) return;
