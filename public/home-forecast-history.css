@@ -2340,3 +2340,78 @@ button.home-hour[aria-current="time"] { background: #abd9fc1b; }
   border-radius: 50%;
   background: #b9d8f126;
 }
+
+/* Grid zoom is a data-density control, not page scaling. Dates remain on
+   the same native horizontal scroller and the rows keep their real leads. */
+.home-grid-zoom {
+  display: flex;
+  justify-content: flex-end;
+  gap: 4px;
+  margin: 0 1px 4px;
+}
+.home-grid-zoom button {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--home-border);
+  border-radius: 8px;
+  color: var(--home-text);
+  background: #182a3b80;
+}
+.home-grid-zoom button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.home-grid-zoom button:not(:disabled):hover {
+  background: #89c3ff2b;
+}
+.home-grid-zoom button svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+}
+#home-week.timeline-open .home-grid-zoom {
+  display: none;
+}
+#home-week[data-history-scale="day"]:not([data-annual-comparison], .timeline-open) .home-day-track {
+  --carousel-columns: var(--forecast-zoom-columns, 4);
+}
+#home-week[data-history-scale="day"][data-grid-zoom="0"]:not([data-annual-comparison]) {
+  --revision-height: 520px;
+  --chart-height: max(calc(var(--history-rows) * 58px), calc(var(--revision-height) / 8 * var(--history-rows)));
+}
+#home-week[data-history-scale="day"][data-grid-zoom="1"]:not([data-annual-comparison]) {
+  --revision-height: 440px;
+  --chart-height: max(calc(var(--history-rows) * 45px), calc(var(--revision-height) / 8 * var(--history-rows)));
+}
+#home-week[data-history-scale="day"][data-grid-zoom="2"]:not([data-annual-comparison]) {
+  --chart-height: max(calc(var(--history-rows) * 35px), calc(var(--revision-height) / 8 * var(--history-rows)));
+}
+#home-week:is([data-grid-zoom="0"], [data-grid-zoom="1"]):not([data-annual-comparison], .timeline-open) .home-day-track .week-calendar-date {
+  font-size: 0.92rem;
+}
+#home-week:is([data-grid-zoom="0"], [data-grid-zoom="1"]):not([data-annual-comparison], .timeline-open) .home-day-track .week-weekday {
+  font-size: 0.8rem;
+}
+#home-week:is([data-grid-zoom="0"], [data-grid-zoom="1"]):not([data-annual-comparison]) .home-day-track .revision-cell-temperatures {
+  font-size: 0.9rem;
+  gap: 3px;
+}
+#home-week:is([data-grid-zoom="0"], [data-grid-zoom="1"]):not([data-annual-comparison]) .home-day-track .revision-cell-temperatures > strong {
+  font-size: 1.08rem;
+}
+#home-week:is([data-grid-zoom="0"], [data-grid-zoom="1"]):not([data-annual-comparison]) .home-day-track .revision-cell-footer {
+  font-size: 0.68rem;
+  gap: 3px;
+}
+@media (max-width: 389px) {
+  #home-week[data-grid-zoom="3"][data-history-scale="day"]:not([data-annual-comparison], .timeline-open) .home-day-track {
+    --carousel-columns: 7;
+  }
+}
