@@ -1502,38 +1502,9 @@ button.home-ask-model-row:focus-visible {
 .home-card-compact .revision-cell-mark > svg {
   max-block-size:100%;
 }
-.home-sky[data-fit-pane="answer"] #home-week,
-.home-sky[data-fit-pane="forecast"] :is(#home-ask-result,#home-weather-search,#home-now,#home-sun-moon) {
-  display:none !important;
-}
-.home-card-fit-switch {
-  display:flex;
-  gap:.25rem;
-  inline-size:max-content;
-  margin:.22rem 0;
-  border-radius:9px;
-  padding:2px;
-  background:#1424378f;
-}
-.home-card-fit-switch button {
-  padding:.25rem .68rem;
-  min-block-size:25px;
-  border:1px solid transparent;
-  border-radius:7px;
-  background:transparent;
-  color:#d2e4f5;
-  font:620 .73rem/1.2 system-ui,sans-serif;
-  cursor:pointer;
-}
-.home-card-fit-switch button:is([aria-pressed="true"],:focus-visible) {
-  background:#9ed1ff27;
-  border-color:#b8dcffa1;
-  color:#f1f7ff;
-}
 @media(max-width:560px) {
   .home-card-compact .weather-ask-sky-hero { border-radius:12px; }
   .home-card-compact .home-hourly-panel { margin-block-start:4px !important; }
-  .home-sky[data-fit-pane] .home-card-fit-switch { grid-column:1 / -1; }
 }
 
 /* Shorter rows keep both temperatures legible. Extra readings remain on the cell preview. */
