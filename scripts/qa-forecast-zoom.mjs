@@ -20,8 +20,11 @@ const today = "2026-12-20";
 const shift = (date, days) => new Date(Date.parse(date) + days * 86400000).toISOString().slice(0, 10);
 const sample = (date, lead = 0) => ({
   date, condition: ["snow", "rain", "clear"][lead % 3],
-  high: 3 + lead, low: -4 + lead, rainMm: lead % 3 === 1 ? 5 : 0,
-  snowfallCm: lead % 3 === 0 ? 4 : 0, windKmh: 18, gustKmh: 29, forecastLead: lead,
+  high: 3 + lead, low: -4 + lead, rainMm: lead % 3 !== 2 ? 34.5 : 0,
+  snowfallCm: lead % 3 !== 2 ? 10.4 : 0,
+  snowAccumulationMm: lead % 3 !== 2 ? 84 : 0,
+  stormTiming: lead % 3 !== 2 ? [{kind: "rain", from: 0.25, to: 0.5, starts: date + "T06:00:00Z", ends: date + "T12:00:00Z"}] : [],
+  windKmh: 48, gustKmh: 96, forecastLead: lead,
 });
 const history = mountHomeForecastHistory({
   async load(end) {
@@ -109,6 +112,48 @@ async function measure() {
     };
   })()`);
 }
+async function inspectCells() {
+  await pause(350);
+  return window.webContents.executeJavaScript(`(() => {
+    const track = document.getElementById("home-day-track");
+    const tool = document.getElementById("home-grid-zoom");
+    const toolbar = document.querySelector(".home-date-tools");
+    const bounds = track.getBoundingClientRect();
+    const overflow = [];
+    let visible = 0, footers = 0, mixed = 0, timed = 0;
+    for (const cell of track.querySelectorAll("button[data-grid-reading]")) {
+      const hit = cell.getBoundingClientRect();
+      if (hit.right < bounds.left + 1 || hit.left > bounds.right - 1) continue;
+      const mark = cell.querySelector(".revision-cell-mark");
+      if (!mark?.getClientRects().length) continue;
+      visible++;
+      const rect = mark.getBoundingClientRect();
+      if (mark.querySelector("[data-amount=rain]") && mark.querySelector("[data-amount=snow]") && mark.querySelector(".revision-cell-wind")) mixed++;
+      const timing = cell.querySelector(".revision-storm-timing");
+      const footer = mark.querySelector(".revision-cell-footer");
+      if (timing && footer?.getClientRects().length) {
+        timed++;
+        if (footer.getBoundingClientRect().bottom > timing.getBoundingClientRect().top + 1) {
+          overflow.push({ reading: cell.dataset.historyCell, kind: "timing overlap", footer: footer.getBoundingClientRect().bottom - rect.top, timing: timing.getBoundingClientRect().top - rect.top });
+        }
+      }
+      for (const item of mark.querySelectorAll(".revision-cell-temperatures > *, .revision-cell-footer, .revision-cell-wind, .home-cell-amount")) {
+        if (!item.getClientRects().length) continue;
+        if (item.matches(".revision-cell-footer")) footers++;
+        const r = item.getBoundingClientRect();
+        if (r.top < Math.max(rect.top, hit.top)-1 || r.bottom > Math.min(rect.bottom, hit.bottom)+1 ||
+            r.left < Math.max(rect.left, hit.left)-1 || r.right > Math.min(rect.right, hit.right)+1) {
+          overflow.push({ reading: cell.dataset.historyCell, kind: item.className || item.tagName, text: item.textContent, item: [r.width,r.height,r.top-rect.top], mark: [rect.width,rect.height] });
+        }
+      }
+    }
+    const bar = toolbar.getBoundingClientRect(), controls = tool.getBoundingClientRect();
+    return { visible, footers, mixed, timed, overflow, toolbar: toolbar.contains(tool),
+      toolbarHeight: bar.height, tools: [controls.width, controls.height, controls.top-bar.top],
+      pageOverflow: document.documentElement.scrollWidth > innerWidth,
+      viewportWidth: innerWidth, density: Number(document.getElementById("home-week").dataset.gridZoom) };
+  })()`);
+}
 async function click(selector) {
   const { x, y } = await window.webContents.executeJavaScript(`(() => {
     const rect = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect();
@@ -120,6 +165,8 @@ async function click(selector) {
 }
 async function capture(name) {
   if (process.env.REG_QA_FORECAST_SCREENSHOTS) {
+    await window.webContents.executeJavaScript("new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))");
+    await pause(100);
     const image = await window.webContents.capturePage();
     await writeFile(process.env.REG_QA_FORECAST_SCREENSHOTS + "/" + name + ".png", image.toPNG());
   }
@@ -132,7 +179,7 @@ async function run() {
     show: false,
     width: 390,
     height: 844,
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false },
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
   });
   window.webContents.session.webRequest.onBeforeRequest((details, callback) => callback({ cancel: !details.url.startsWith(origin + "/") }));
   await window.loadURL(origin + "/");
@@ -142,6 +189,22 @@ async function run() {
       break;
     await pause(50);
   }
+  await window.webContents.executeJavaScript("window.showHourlyOverview()");
+  window.setContentSize(390, 650);
+  const reproduction = await inspectCells();
+  console.log("clipping reproduction", JSON.stringify(reproduction));
+  await capture("clipping-reproduction");
+  assert.ok(
+    reproduction.visible > 0 &&
+      reproduction.footers > 0 &&
+      reproduction.mixed > 0 &&
+      reproduction.timed > 0 &&
+      reproduction.overflow.length === 0,
+    JSON.stringify(reproduction),
+  );
+  assert.ok(reproduction.toolbar && reproduction.toolbarHeight <= 44 && !reproduction.pageOverflow, JSON.stringify(reproduction));
+  window.setContentSize(390, 844);
+  await window.webContents.executeJavaScript('document.querySelector(".home-today-graphs")?.remove()');
   const normal = await measure();
   assert.equal(normal.columns, 4);
   assert.equal(normal.date, "2026-12-20");
@@ -150,7 +213,7 @@ async function run() {
   await click("[data-grid-zoom-in]");
   const close = await measure();
   assert.equal(close.columns, 3);
-  assert.ok(close.rows < normal.rows && close.width > normal.width && close.height > normal.height);
+  assert.ok(close.rows < normal.rows && close.width > normal.width && close.height > normal.height, JSON.stringify({ normal, close }));
   assert.equal(close.date, normal.date);
   assert.ok(close.visible);
   await capture("zoom-in");
@@ -209,9 +272,51 @@ async function run() {
   await window.webContents.executeJavaScript('document.querySelector(".home-scroll").scrollTop=0');
   await pause(350);
   await capture("now-and-forecast-phone");
-  console.log({ normal, close, wide, later, compact, reachable });
+  // Check every density at narrow and broad phone widths with the
+  // hourly overview present. A clipped child is a failure even if the
+  // outer card or the date grid appears to fit.
+  const stress = [];
+  for (const width of [320, 360, 390, 430, 1024]) {
+    window.setContentSize(width, width > 760 ? 720 : 650);
+    await window.webContents.executeJavaScript('document.querySelector(".home-scroll").scrollTop=0');
+    await pause(250);
+    for (let i = 0; i < 3; i++) {
+      await click("[data-grid-zoom-in]");
+      await pause(100);
+    }
+    for (let zoom = 0; zoom < 4; zoom++) {
+      await pause(300);
+      const result = await inspectCells();
+      stress.push({
+        width,
+        zoom,
+        visible: result.visible,
+        footers: result.footers,
+        clipped: result.overflow.length,
+        toolbarHeight: result.toolbarHeight,
+      });
+      assert.ok(
+        result.viewportWidth === width &&
+          result.density === zoom &&
+          result.visible &&
+          result.footers &&
+          !result.overflow.length &&
+          result.toolbar &&
+          !result.pageOverflow,
+        JSON.stringify({ width, zoom, ...result, overflow: result.overflow.slice(0, 8), failures: result.overflow.length }),
+      );
+      if (width <= 430)
+        assert.ok(
+          result.toolbarHeight <= 44,
+          JSON.stringify({ width, zoom, ...result, overflow: result.overflow.slice(0, 8), failures: result.overflow.length }),
+        );
+      if (width === 390 || (width === 320 && zoom === 3)) await capture("fit-" + width + "-" + zoom);
+      if (zoom < 3) await click("[data-grid-zoom-out]");
+    }
+  }
+  console.log({ normal, close, wide, later, compact, reachable, stress });
 }
-const timer = setTimeout(() => app.exit(1), 20000);
+const timer = setTimeout(() => app.exit(1), 60000);
 void run().then(
   () => finish(0),
   (error) => {
